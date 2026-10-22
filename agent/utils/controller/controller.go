@@ -9,6 +9,7 @@ import (
 
 	"github.com/1Panel-dev/1Panel/agent/global"
 	"github.com/1Panel-dev/1Panel/agent/utils/controller/manager"
+	"github.com/1Panel-dev/1Panel/platform"
 )
 
 type Controller interface {
@@ -42,6 +43,9 @@ func New() (Controller, error) {
 }
 
 func Handle(operate, serviceName string) error {
+	if err := platform.CheckServiceOperation(serviceName); err != nil {
+		return err
+	}
 	service, err := LoadServiceName(serviceName)
 	if err != nil {
 		return err
@@ -144,6 +148,9 @@ func RestartPanel(core, agent, reload bool) {
 }
 
 func LoadServiceName(keyword string) (string, error) {
+	if resolved := platform.DockerService(keyword); platform.IsDSM() && resolved == platform.SynologyDockerService {
+		return resolved, nil
+	}
 	client, err := New()
 	if err != nil {
 		return "", err

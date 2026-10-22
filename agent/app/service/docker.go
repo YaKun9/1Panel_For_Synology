@@ -18,6 +18,7 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/utils/common"
 	"github.com/1Panel-dev/1Panel/agent/utils/controller"
 	"github.com/1Panel-dev/1Panel/agent/utils/docker"
+	"github.com/1Panel-dev/1Panel/platform"
 
 	dockerfirewall "github.com/1Panel-dev/1Panel/agent/utils/firewall/docker_guard"
 )
@@ -45,10 +46,10 @@ func loadDockerEngineVersion(ctx context.Context) string {
 			return version.Version
 		}
 	}
-	if !cmd.Which("dockerd") {
+	if !cmd.Which(platform.DockerCommand("dockerd")) {
 		return ""
 	}
-	stdout, err := cmd.NewCommandMgr(cmd.WithTimeout(20*time.Second)).RunWithStdout("dockerd", "--version")
+	stdout, err := cmd.NewCommandMgr(cmd.WithTimeout(20*time.Second)).RunWithStdout(platform.DockerCommand("dockerd"), "--version")
 	if err != nil {
 		return ""
 	}
@@ -80,6 +81,9 @@ func applyDockerFirewallBackendConfig(daemonMap map[string]interface{}, backend,
 }
 
 func (u *DockerService) UpdateFirewallBackend(backend string) error {
+	if err := platform.Require(platform.DockerDaemonWrite); err != nil {
+		return err
+	}
 	version := loadDockerEngineVersion(context.Background())
 	if backend == constant.FirewallProviderNftables && !dockerNftablesSupported(version) {
 		return fmt.Errorf("Docker Engine %s or later is required for the nftables firewall backend", dockerNftablesMinVersion)
@@ -171,7 +175,7 @@ type logOption struct {
 func (u *DockerService) LoadDockerStatus() *dto.DockerStatus {
 	ctx := context.Background()
 	var data dto.DockerStatus
-	if !cmd.Which("docker") {
+	if !cmd.Which(platform.DockerCommand("docker")) {
 		data.IsExist = false
 		return &data
 	}
@@ -253,6 +257,9 @@ func (u *DockerService) LoadDockerConf() (*dto.DaemonJsonConf, error) {
 }
 
 func (u *DockerService) UpdateConf(req dto.SettingUpdate, withRestart bool) error {
+	if err := platform.Require(platform.DockerDaemonWrite); err != nil {
+		return err
+	}
 	err := createIfNotExistDaemonJsonFile()
 	if err != nil {
 		return err
@@ -376,6 +383,9 @@ func createIfNotExistDaemonJsonFile() error {
 }
 
 func (u *DockerService) UpdateLogOption(req dto.LogOption) error {
+	if err := platform.Require(platform.DockerDaemonWrite); err != nil {
+		return err
+	}
 	err := createIfNotExistDaemonJsonFile()
 	if err != nil {
 		return err
@@ -407,6 +417,9 @@ func (u *DockerService) UpdateLogOption(req dto.LogOption) error {
 }
 
 func (u *DockerService) UpdateIpv6Option(req dto.Ipv6Option) error {
+	if err := platform.Require(platform.DockerDaemonWrite); err != nil {
+		return err
+	}
 	err := createIfNotExistDaemonJsonFile()
 	if err != nil {
 		return err
@@ -446,6 +459,9 @@ func (u *DockerService) UpdateIpv6Option(req dto.Ipv6Option) error {
 }
 
 func (u *DockerService) UpdateConfByFile(req dto.DaemonJsonUpdateByFile) error {
+	if err := platform.Require(platform.DockerDaemonWrite); err != nil {
+		return err
+	}
 	err := createIfNotExistDaemonJsonFile()
 	if err != nil {
 		return err
@@ -470,6 +486,9 @@ func (u *DockerService) UpdateConfByFile(req dto.DaemonJsonUpdateByFile) error {
 }
 
 func (u *DockerService) OperateDocker(req dto.DockerOperation) error {
+	if err := platform.Require(platform.DockerDaemonWrite); err != nil {
+		return err
+	}
 	service := "docker"
 	if req.Operation == "stop" {
 		isSocketActive, _ := controller.CheckExist("docker.socket")
@@ -543,10 +562,10 @@ func changeLogOption(daemonMap map[string]interface{}, logMaxFile, logMaxSize st
 }
 
 func validateDockerConfig() error {
-	if !cmd.Which("dockerd") {
+	if !cmd.Which(platform.DockerCommand("dockerd")) {
 		return nil
 	}
-	stdout, err := cmd.NewCommandMgr(cmd.WithTimeout(20*time.Second)).RunWithStdout("dockerd", "--validate")
+	stdout, err := cmd.NewCommandMgr(cmd.WithTimeout(20*time.Second)).RunWithStdout(platform.DockerCommand("dockerd"), "--validate", "--config-file", constant.DaemonJsonPath)
 	if strings.Contains(stdout, "unknown flag: --validate") {
 		return nil
 	}

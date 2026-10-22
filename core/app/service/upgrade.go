@@ -26,6 +26,7 @@ import (
 	"github.com/1Panel-dev/1Panel/core/utils/req_helper"
 	upgradeUtil "github.com/1Panel-dev/1Panel/core/utils/upgrade"
 	"github.com/1Panel-dev/1Panel/core/utils/xpack"
+	"github.com/1Panel-dev/1Panel/platform"
 	"golang.org/x/net/html"
 )
 
@@ -144,6 +145,9 @@ func (u *UpgradeService) LoadNotes(req dto.Upgrade) (string, error) {
 }
 
 func (u *UpgradeService) Upgrade(req dto.Upgrade) error {
+	if err := platform.Require(platform.PanelUpdate); err != nil {
+		return err
+	}
 	global.LOG.Info("start to upgrade now...")
 	itemArch, err := loadArch()
 	if err != nil {
@@ -203,31 +207,31 @@ func (u *UpgradeService) Upgrade(req dto.Upgrade) error {
 
 		global.LOG.Info("backup original data successful, now start to upgrade!")
 
-		if err := files.CopyFileWithRename(path.Join(tmpDir, "1panel-core"), "/usr/local/bin/1panel-core"); err != nil {
+		if err := files.CopyFileWithRename(path.Join(tmpDir, "1panel-core"), platform.Binary("1panel-core")); err != nil {
 			global.LOG.Errorf("upgrade 1panel-core failed, err: %v", err)
 			_ = settingRepo.Update("SystemStatus", "Free")
 			u.handleRollback(originalDir, 1, svcInfo)
 			return
 		}
-		if err := files.CopyFileWithRename(path.Join(tmpDir, "1panel-agent"), "/usr/local/bin/1panel-agent"); err != nil {
+		if err := files.CopyFileWithRename(path.Join(tmpDir, "1panel-agent"), platform.Binary("1panel-agent")); err != nil {
 			global.LOG.Errorf("upgrade 1panel-agent failed, err: %v", err)
 			_ = settingRepo.Update("SystemStatus", "Free")
 			u.handleRollback(originalDir, 1, svcInfo)
 			return
 		}
 
-		if err := files.CopyFileWithRename(path.Join(tmpDir, "1pctl"), "/usr/local/bin/1pctl"); err != nil {
+		if err := files.CopyFileWithRename(path.Join(tmpDir, "1pctl"), platform.ControlFile()); err != nil {
 			global.LOG.Errorf("upgrade 1pctl failed, err: %v", err)
 			_ = settingRepo.Update("SystemStatus", "Free")
 			u.handleRollback(originalDir, 2, svcInfo)
 			return
 		}
-		if err := ctl_conf.UpdateInFile("/usr/local/bin/1pctl", "BASE_DIR", global.CONF.Base.InstallDir); err != nil {
+		if err := ctl_conf.UpdateInFile(platform.ControlFile(), "BASE_DIR", global.CONF.Base.InstallDir); err != nil {
 			global.LOG.Errorf("upgrade basedir in 1pctl failed, err: %v", err)
 			u.handleRollback(originalDir, 2, svcInfo)
 			return
 		}
-		if err := ctl_conf.UpdateInFile("/usr/local/bin/1pctl", "LANGUAGE", oldLang); err != nil {
+		if err := ctl_conf.UpdateInFile(platform.ControlFile(), "LANGUAGE", oldLang); err != nil {
 			global.LOG.Errorf("upgrade basedir in 1pctl failed, err: %v", err)
 			u.handleRollback(originalDir, 2, svcInfo)
 			return
@@ -247,7 +251,7 @@ func (u *UpgradeService) Upgrade(req dto.Upgrade) error {
 			return
 		}
 
-		if err := files.CopyItem(true, true, path.Join(tmpDir, "lang"), "/usr/local/bin"); err != nil {
+		if err := files.CopyItem(true, true, path.Join(tmpDir, "lang"), path.Dir(platform.LanguageDir())); err != nil {
 			global.LOG.Errorf("Update language files failed: %v", err)
 			_ = settingRepo.Update("SystemStatus", "Free")
 			u.handleRollback(originalDir, 4, svcInfo)
@@ -276,6 +280,9 @@ func (u *UpgradeService) Upgrade(req dto.Upgrade) error {
 }
 
 func (u *UpgradeService) Rollback(req dto.OperateByID) error {
+	if err := platform.Require(platform.PanelUpdate); err != nil {
+		return err
+	}
 	log, _ := upgradeLogRepo.Get(repo.WithByID(req.ID))
 	if log.ID == 0 {
 		return buserr.New("ErrRecordNotFound")
@@ -464,16 +471,16 @@ func checkUpgradeSpace() error {
 }
 
 func (u *UpgradeService) handleBackup(originalDir string, svcInfo serviceInfo) error {
-	if err := files.CopyItem(false, true, "/usr/local/bin/1panel-core", originalDir); err != nil {
+	if err := files.CopyItem(false, true, platform.Binary("1panel-core"), originalDir); err != nil {
 		return err
 	}
-	if err := files.CopyItem(false, true, "/usr/local/bin/1panel-agent", originalDir); err != nil {
+	if err := files.CopyItem(false, true, platform.Binary("1panel-agent"), originalDir); err != nil {
 		return err
 	}
-	if err := files.CopyItem(false, true, "/usr/local/bin/1pctl", originalDir); err != nil {
+	if err := files.CopyItem(false, true, platform.ControlFile(), originalDir); err != nil {
 		return err
 	}
-	if err := files.CopyItem(true, true, "/usr/local/bin/lang", originalDir); err != nil {
+	if err := files.CopyItem(true, true, platform.LanguageDir(), originalDir); err != nil {
 		return err
 	}
 	if err := files.CopyItem(false, true, path.Join(svcInfo.basePath, svcInfo.coreName), originalDir); err != nil {
@@ -501,16 +508,16 @@ func (u *UpgradeService) handleRollback(originalDir string, errStep int, svcInfo
 			global.LOG.Errorf("rollback 1panel db failed, err: %v", err)
 		}
 	}
-	if err := files.CopyFileWithRename(path.Join(originalDir, "1panel-core"), "/usr/local/bin/1panel-core"); err != nil {
+	if err := files.CopyFileWithRename(path.Join(originalDir, "1panel-core"), platform.Binary("1panel-core")); err != nil {
 		global.LOG.Errorf("rollback 1panel-core failed, err: %v", err)
 	}
-	if err := files.CopyFileWithRename(path.Join(originalDir, "1panel-agent"), "/usr/local/bin/1panel-agent"); err != nil {
+	if err := files.CopyFileWithRename(path.Join(originalDir, "1panel-agent"), platform.Binary("1panel-agent")); err != nil {
 		global.LOG.Errorf("rollback 1panel-agent failed, err: %v", err)
 	}
 	if errStep == 1 {
 		return
 	}
-	if err := files.CopyFileWithRename(path.Join(originalDir, "1pctl"), "/usr/local/bin/1pctl"); err != nil {
+	if err := files.CopyFileWithRename(path.Join(originalDir, "1pctl"), platform.ControlFile()); err != nil {
 		global.LOG.Errorf("rollback 1pctl failed, err: %v", err)
 	}
 	if errStep == 2 {
@@ -525,7 +532,7 @@ func (u *UpgradeService) handleRollback(originalDir string, errStep int, svcInfo
 	if errStep == 3 {
 		return
 	}
-	if err := files.CopyItem(true, true, path.Join(originalDir, "lang"), "/usr/local/bin"); err != nil {
+	if err := files.CopyItem(true, true, path.Join(originalDir, "lang"), path.Dir(platform.LanguageDir())); err != nil {
 		global.LOG.Errorf("rollback language files failed, err: %v", err)
 	}
 	if err := files.CopyFileWithRename(path.Join(originalDir, "GeoIP.mmdb"), path.Join(global.CONF.Base.InstallDir, "1panel/geo/GeoIP.mmdb")); err != nil {

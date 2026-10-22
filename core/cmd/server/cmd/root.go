@@ -9,6 +9,7 @@ import (
 	"github.com/1Panel-dev/1Panel/core/server"
 	"github.com/1Panel-dev/1Panel/core/utils/common"
 	"github.com/1Panel-dev/1Panel/core/utils/ctl_conf"
+	"github.com/1Panel-dev/1Panel/platform"
 	"github.com/spf13/cobra"
 	"gorm.io/gorm"
 )
@@ -50,12 +51,12 @@ func loadDBConn(dbName string) (*gorm.DB, error) {
 }
 
 func loadBaseDir() (string, error) {
-	baseDir, err := ctl_conf.LoadFromFile("/usr/local/bin/1pctl", "BASE_DIR")
+	baseDir, err := ctl_conf.LoadFromFile(platform.ControlFile(), "BASE_DIR")
 	if err != nil {
 		return "", fmt.Errorf("handle load `BASE_DIR` failed, err: %v", err)
 	}
 	if len(baseDir) == 0 {
-		return "", fmt.Errorf("error `BASE_DIR` find in /usr/local/bin/1pctl")
+		return "", fmt.Errorf("error `BASE_DIR` find in %s", platform.ControlFile())
 	}
 	return baseDir, nil
 }

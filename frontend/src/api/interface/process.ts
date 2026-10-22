@@ -43,13 +43,18 @@ export namespace Process {
     export interface ProcessConnect {
         type: string;
         status: string;
-        localaddr: string;
-        remoteaddr: string;
+        localaddr: ProcessAddress;
+        remoteaddr: ProcessAddress;
         PID: number;
         name: string;
     }
 
     export type ProcessConnects = ProcessConnect[];
+
+    export interface ProcessAddress {
+        ip: string;
+        port: number;
+    }
 
     export interface OpenFilesStat {
         path: string;

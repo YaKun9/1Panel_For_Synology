@@ -17,6 +17,7 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/utils/firewall/filter"
 	"github.com/1Panel-dev/1Panel/agent/utils/firewall/forwarding"
 	"github.com/1Panel-dev/1Panel/agent/utils/firewall/lifecycle"
+	"github.com/1Panel-dev/1Panel/platform"
 )
 
 type IForwardingService interface {
@@ -127,6 +128,9 @@ func (s *ForwardingService) SearchRules(ctx context.Context, request dto.Forward
 }
 
 func (s *ForwardingService) OperateRules(request dto.ForwardRuleOperate) (dto.FilterChainOperationResponse, error) {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return dto.FilterChainOperationResponse{}, err
+	}
 	count := 0
 	for _, rule := range request.Rules {
 		if rule.Operation == "add" {
@@ -162,6 +166,9 @@ func (s *ForwardingService) OperateRules(request dto.ForwardRuleOperate) (dto.Fi
 }
 
 func (s *ForwardingService) Enable(ctx context.Context) error {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return err
+	}
 	forwardingMutationMu.Lock()
 	defer forwardingMutationMu.Unlock()
 	manager, err := s.clientFactory(ctx)
@@ -183,6 +190,9 @@ func (s *ForwardingService) Enable(ctx context.Context) error {
 }
 
 func (s *ForwardingService) QueueInitialization(request dto.FirewallInitializationTask) (dto.FilterChainOperationResponse, error) {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return dto.FilterChainOperationResponse{}, err
+	}
 	if err := task.CheckScopeTaskIsExecuting(task.TaskScopeFirewall, 0); err != nil {
 		return dto.FilterChainOperationResponse{}, err
 	}
@@ -204,6 +214,9 @@ func (s *ForwardingService) QueueInitialization(request dto.FirewallInitializati
 }
 
 func (s *ForwardingService) Restore(ctx context.Context) error {
+	if platform.IsDSM() {
+		return nil
+	}
 	forwardingMutationMu.Lock()
 	defer forwardingMutationMu.Unlock()
 	status, err := settingRepo.GetValueByKey(constant.FirewallForwardingInitializedKey)

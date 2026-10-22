@@ -21,6 +21,7 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/utils/controller"
 	"github.com/1Panel-dev/1Panel/agent/utils/ntp"
 	"github.com/1Panel-dev/1Panel/agent/utils/psutil"
+	"github.com/1Panel-dev/1Panel/platform"
 	"github.com/shirou/gopsutil/v4/mem"
 )
 
@@ -82,6 +83,9 @@ func (u *DeviceService) LoadBaseInfo() (dto.DeviceBaseInfo, error) {
 }
 
 func (u *DeviceService) LoadTimeZone() ([]string, error) {
+	if platform.IsDSM() {
+		return []string{common.LoadTimeZoneByCmd()}, nil
+	}
 	std, err := cmd.NewCommandMgr(cmd.WithTimeout(10*time.Minute)).RunWithStdout("timedatectl", "list-timezones")
 	if err != nil {
 		return []string{}, err
@@ -90,6 +94,9 @@ func (u *DeviceService) LoadTimeZone() ([]string, error) {
 }
 
 func (u *DeviceService) CheckDNS(key, value string) (bool, error) {
+	if err := platform.Require(platform.HostSettings); err != nil {
+		return false, err
+	}
 	content, err := os.ReadFile(defaultDNSPath)
 	if err != nil {
 		return false, err
@@ -115,6 +122,9 @@ func (u *DeviceService) CheckDNS(key, value string) (bool, error) {
 }
 
 func (u *DeviceService) Update(key, value string) error {
+	if err := platform.Require(platform.HostSettings); err != nil {
+		return err
+	}
 	switch key {
 	case "TimeZone":
 		if cmd.CheckIllegal(value) {
@@ -182,6 +192,9 @@ func (u *DeviceService) LoadUsers() ([]string, error) {
 }
 
 func (u *DeviceService) UpdateHosts(req []dto.HostHelper) error {
+	if err := platform.Require(platform.HostSettings); err != nil {
+		return err
+	}
 	conf, err := os.ReadFile(defaultHostPath)
 	if err != nil {
 		return fmt.Errorf("read namesever conf of %s failed, err: %v", defaultHostPath, err)
@@ -220,6 +233,9 @@ func (u *DeviceService) UpdateHosts(req []dto.HostHelper) error {
 }
 
 func (u *DeviceService) UpdatePasswd(req dto.ChangePasswd) error {
+	if err := platform.Require(platform.HostSettings); err != nil {
+		return err
+	}
 	if cmd.CheckIllegal(req.User, req.Passwd) {
 		return buserr.New("ErrCmdIllegal")
 	}
@@ -235,6 +251,9 @@ func (u *DeviceService) UpdatePasswd(req dto.ChangePasswd) error {
 }
 
 func (u *DeviceService) UpdateSwap(req dto.SwapHelper) error {
+	if err := platform.Require(platform.HostSettings); err != nil {
+		return err
+	}
 	taskItem, err := task.NewTaskWithOps(req.Path, task.TaskSwapSet, task.TaskScopeSystem, req.TaskID, 1)
 	if err != nil {
 		global.LOG.Errorf("new task for create container failed, err: %v", err)
@@ -305,6 +324,9 @@ func (u *DeviceService) LoadConf(name string) (string, error) {
 }
 
 func (u *DeviceService) UpdateByConf(req dto.UpdateByNameAndFile) error {
+	if err := platform.Require(platform.HostSettings); err != nil {
+		return err
+	}
 	if req.Name != "DNS" && req.Name != "Hosts" {
 		return fmt.Errorf("not support such name %s", req.Name)
 	}

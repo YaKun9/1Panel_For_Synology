@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/1Panel-dev/1Panel/agent/app/repo"
+	"github.com/1Panel-dev/1Panel/platform"
 
 	"github.com/1Panel-dev/1Panel/agent/app/dto"
 	"github.com/1Panel-dev/1Panel/agent/app/model"
@@ -39,6 +40,9 @@ type snapRecoverHelper struct {
 }
 
 func (u *SnapshotService) SnapshotRecover(req dto.SnapshotRecover) error {
+	if err := platform.Require(platform.SnapshotRestore); err != nil {
+		return err
+	}
 	global.LOG.Info("start to recover panel by snapshot now")
 	snap, err := snapshotRepo.Get(repo.WithByID(req.ID))
 	if err != nil {
@@ -323,13 +327,13 @@ func backupBeforeRecover(name string, itemHelper *snapRecoverHelper) error {
 	}
 
 	if global.IsMaster {
-		err = itemHelper.FileOp.CopyFile("/usr/local/bin/1pctl", baseDir)
-		itemHelper.Task.LogWithStatus(i18n.GetWithName("SnapCopy", "/usr/local/bin/1pctl"), err)
+		err = itemHelper.FileOp.CopyFile(platform.ControlFile(), baseDir)
+		itemHelper.Task.LogWithStatus(i18n.GetWithName("SnapCopy", platform.ControlFile()), err)
 		if err != nil {
 			return err
 		}
-		err = itemHelper.FileOp.CopyFile("/usr/local/bin/1panel-core", baseDir)
-		itemHelper.Task.LogWithStatus(i18n.GetWithName("SnapCopy", "/usr/local/bin/1panel-core"), err)
+		err = itemHelper.FileOp.CopyFile(platform.Binary("1panel-core"), baseDir)
+		itemHelper.Task.LogWithStatus(i18n.GetWithName("SnapCopy", platform.Binary("1panel-core")), err)
 		if err != nil {
 			return err
 		}
@@ -340,8 +344,8 @@ func backupBeforeRecover(name string, itemHelper *snapRecoverHelper) error {
 			return err
 		}
 	}
-	err = itemHelper.FileOp.CopyFile("/usr/local/bin/1panel-agent", baseDir)
-	itemHelper.Task.LogWithStatus(i18n.GetWithName("SnapCopy", "/usr/local/bin/1panel-agent"), err)
+	err = itemHelper.FileOp.CopyFile(platform.Binary("1panel-agent"), baseDir)
+	itemHelper.Task.LogWithStatus(i18n.GetWithName("SnapCopy", platform.Binary("1panel-agent")), err)
 	if err != nil {
 		return err
 	}
@@ -413,13 +417,13 @@ func recoverBaseData(src string, itemHelper *snapRecoverHelper) error {
 	itemHelper.Task.Log("---------------------- 6 / 11 ----------------------")
 	itemHelper.Task.LogStart(i18n.GetMsgByKey("SnapBaseInfo"))
 	if global.IsMaster {
-		err := itemHelper.FileOp.CopyFile(path.Join(src, "1pctl"), "/usr/local/bin")
-		itemHelper.Task.LogWithStatus(i18n.GetWithName("SnapCopy", "/usr/local/bin/1pctl"), err)
+		err := itemHelper.FileOp.CopyFile(path.Join(src, "1pctl"), path.Dir(platform.ControlFile()))
+		itemHelper.Task.LogWithStatus(i18n.GetWithName("SnapCopy", platform.ControlFile()), err)
 		if err != nil {
 			return err
 		}
-		err = itemHelper.FileOp.CopyFile(path.Join(src, "1panel-core"), "/usr/local/bin")
-		itemHelper.Task.LogWithStatus(i18n.GetWithName("SnapCopy", "/usr/local/bin/1panel-core"), err)
+		err = itemHelper.FileOp.CopyFile(path.Join(src, "1panel-core"), platform.BinDir())
+		itemHelper.Task.LogWithStatus(i18n.GetWithName("SnapCopy", platform.Binary("1panel-core")), err)
 		if err != nil {
 			return err
 		}
@@ -434,8 +438,8 @@ func recoverBaseData(src string, itemHelper *snapRecoverHelper) error {
 			}
 		}
 	}
-	err := itemHelper.FileOp.CopyFile(path.Join(src, "1panel-agent"), "/usr/local/bin")
-	itemHelper.Task.LogWithStatus(i18n.GetWithName("SnapCopy", "/usr/local/bin/1panel-agent"), err)
+	err := itemHelper.FileOp.CopyFile(path.Join(src, "1panel-agent"), platform.BinDir())
+	itemHelper.Task.LogWithStatus(i18n.GetWithName("SnapCopy", platform.Binary("1panel-agent")), err)
 	if err != nil {
 		return err
 	}

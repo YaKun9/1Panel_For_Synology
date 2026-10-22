@@ -12,6 +12,7 @@ import (
 	"github.com/1Panel-dev/1Panel/core/utils/ctl_conf"
 	"github.com/1Panel-dev/1Panel/core/utils/encrypt"
 	"github.com/1Panel-dev/1Panel/core/utils/xpack"
+	"github.com/1Panel-dev/1Panel/platform"
 )
 
 func Init() {
@@ -88,8 +89,8 @@ func handleUserInfo(tags string, settingRepo repo.ISettingRepo) {
 		}
 	}
 
-	_ = ctl_conf.RemoveValueFromFile("/usr/local/bin/1pctl", "CHANGE_USER_INFO", global.CONF.Base.ChangeUserInfo)
-	_ = ctl_conf.UpdateInFile("/usr/local/bin/1pctl", "ORIGINAL_PASSWORD", "**********")
+	_ = ctl_conf.RemoveValueFromFile(platform.ControlFile(), "CHANGE_USER_INFO", global.CONF.Base.ChangeUserInfo)
+	_ = ctl_conf.UpdateInFile(platform.ControlFile(), "ORIGINAL_PASSWORD", "**********")
 }
 
 func generateKey() {
@@ -99,6 +100,10 @@ func generateKey() {
 }
 
 func initDockerConf() {
+	if platform.IsDSM() {
+		constant.DaemonJsonPath = platform.DockerConfig()
+		return
+	}
 	dockerPath, err := exec.LookPath("docker")
 	if err != nil {
 		return

@@ -25,6 +25,7 @@ import (
 	filterufw "github.com/1Panel-dev/1Panel/agent/utils/firewall/filter/providers/ufw"
 	"github.com/1Panel-dev/1Panel/agent/utils/firewall/lifecycle"
 	lifecycleproviders "github.com/1Panel-dev/1Panel/agent/utils/firewall/lifecycle/providers"
+	"github.com/1Panel-dev/1Panel/platform"
 	"github.com/google/uuid"
 )
 
@@ -68,10 +69,16 @@ type IFirewallService interface {
 }
 
 func (s *FirewallService) SyncPortWhitelist(ctx context.Context) error {
+	if platform.IsDSM() {
+		return nil
+	}
 	return s.syncPortWhitelist(ctx, nil)
 }
 
 func (s *FirewallService) UpdatePanelPort(ctx context.Context, oldPort, port uint) error {
+	if platform.IsDSM() {
+		return nil
+	}
 	if oldPort == 0 || oldPort > 65535 || port == 0 || port > 65535 {
 		return fmt.Errorf("invalid panel port transition %d -> %d", oldPort, port)
 	}
@@ -130,6 +137,9 @@ func (s *FirewallService) LoadBaseInfo(chainGroup string) (dto.FirewallSubsystem
 }
 
 func (s *FirewallService) QueueFirewallOperation(request dto.FirewallLifecycleOperation) (dto.FirewallLifecycleOperationResponse, error) {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return dto.FirewallLifecycleOperationResponse{}, err
+	}
 	response := dto.FirewallLifecycleOperationResponse{}
 	if request.BackupFile != "" && request.Operation != string(lifecycle.OperationStart) {
 		return response, fmt.Errorf("backup restoration is only supported when starting firewalld or ufw")
@@ -236,6 +246,9 @@ func (s *FirewallService) QueueFirewallOperation(request dto.FirewallLifecycleOp
 }
 
 func (s *FirewallService) OperateFilterChain(request dto.FilterChainOperation) error {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return err
+	}
 	client, err := NewSelectedSystemFirewallClient()
 	if err != nil {
 		return err
@@ -252,6 +265,9 @@ func (s *FirewallService) OperateFilterChain(request dto.FilterChainOperation) e
 }
 
 func (s *FirewallService) QueueFilterChainInitialization(request dto.FilterChainOperation) (dto.FilterChainOperationResponse, error) {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return dto.FilterChainOperationResponse{}, err
+	}
 	if request.Operate != string(firewall.BaseOperationInit) {
 		return dto.FilterChainOperationResponse{}, fmt.Errorf("only filter chain initialization can be queued")
 	}
@@ -357,6 +373,9 @@ func (s *FirewallService) ListRuleBackups(ctx context.Context, subsystem string)
 }
 
 func (s *FirewallService) Reset(ctx context.Context, request dto.FirewallRuleReset) (dto.FirewallRuleResetResponse, error) {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return dto.FirewallRuleResetResponse{}, err
+	}
 	if request.Subsystem != "" && request.Subsystem != "system" {
 		return s.resetSubsystemRules(ctx, request)
 	}
@@ -589,6 +608,9 @@ func (s *FirewallService) LoadFirewallNativeDetail(ctx context.Context, request 
 }
 
 func (s *FirewallService) Create(ctx context.Context, request dto.FirewallRuleCreate) (dto.FirewallRuleCreateResponse, error) {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return dto.FirewallRuleCreateResponse{}, err
+	}
 	request, err := prepareFirewallRuleCreate(request)
 	if err != nil {
 		return dto.FirewallRuleCreateResponse{}, err
@@ -644,6 +666,9 @@ func (s *FirewallService) Create(ctx context.Context, request dto.FirewallRuleCr
 }
 
 func (s *FirewallService) Delete(ctx context.Context, request dto.FirewallRuleDelete) (dto.FirewallRuleDeleteResponse, error) {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return dto.FirewallRuleDeleteResponse{}, err
+	}
 	if err := ctx.Err(); err != nil {
 		return dto.FirewallRuleDeleteResponse{}, err
 	}
@@ -679,12 +704,18 @@ func (s *FirewallService) Delete(ctx context.Context, request dto.FirewallRuleDe
 }
 
 func (s *FirewallService) Update(ctx context.Context, request dto.FirewallRuleUpdate) error {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return err
+	}
 	firewallRuleMutationMu.Lock()
 	defer firewallRuleMutationMu.Unlock()
 	return s.updateObservedRule(ctx, request)
 }
 
 func (s *FirewallService) Reorder(ctx context.Context, request dto.FirewallRuleReorder) error {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return err
+	}
 	firewallRuleMutationMu.Lock()
 	defer firewallRuleMutationMu.Unlock()
 	return s.updateObservedRule(ctx, dto.FirewallRuleUpdate{FirewallRuleDeleteTarget: request.FirewallRuleDeleteTarget, OrderIndex: request.TargetPosition, Priority: request.Priority})
@@ -701,6 +732,9 @@ func currentFirewallLifecycleTaskID() string {
 }
 
 func (s *FirewallService) OperateFirewall(request dto.FirewallLifecycleOperation) error {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return err
+	}
 	switch request.Operation {
 	case "disableBanPing":
 		if err := firewall.UpdatePingStatus("0"); err != nil {
@@ -952,6 +986,9 @@ func firewallInventoryProtocol(rule filter.FirewallRule) string {
 }
 
 func (s *FirewallService) ensureWebsitePorts(ctx context.Context, ports map[string]firewall.SystemPort) error {
+	if platform.IsDSM() {
+		return nil
+	}
 	if len(ports) == 0 {
 		return nil
 	}
@@ -1056,6 +1093,9 @@ func (s *FirewallService) ensureWebsitePorts(ctx context.Context, ports map[stri
 }
 
 func ensureFirewallPorts(ports []int) error {
+	if platform.IsDSM() {
+		return nil
+	}
 	if len(ports) == 0 {
 		return nil
 	}

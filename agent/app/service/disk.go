@@ -10,6 +10,7 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/buserr"
 	"github.com/1Panel-dev/1Panel/agent/global"
 	"github.com/1Panel-dev/1Panel/agent/utils/cmd"
+	"github.com/1Panel-dev/1Panel/platform"
 
 	"github.com/1Panel-dev/1Panel/agent/app/dto/request"
 	"github.com/1Panel-dev/1Panel/agent/app/dto/response"
@@ -29,6 +30,9 @@ func NewIDiskService() IDiskService {
 }
 
 func (s *DiskService) GetCompleteDiskInfo() (*response.CompleteDiskInfo, error) {
+	if platform.IsDSM() {
+		return loadDSMDiskInfo()
+	}
 	var diskInfos []response.DiskBasicInfo
 	cmdMgr := cmd.NewCommandMgr(cmd.WithTimeout(20 * time.Second))
 	output, err := cmdMgr.RunWithStdout("lsblk", "-J", "-o", "NAME,SIZE,TYPE,MOUNTPOINT,FSTYPE,MODEL,SERIAL,TRAN,ROTA")
@@ -52,6 +56,9 @@ func (s *DiskService) GetCompleteDiskInfo() (*response.CompleteDiskInfo, error) 
 }
 
 func (s *DiskService) PartitionDisk(req request.DiskPartitionRequest) (string, error) {
+	if err := platform.Require(platform.DiskWrite); err != nil {
+		return "", err
+	}
 	if cmd.CheckIllegal(req.Device, req.Filesystem, req.MountPoint, req.Label) {
 		return "", buserr.New("ErrCmdIllegal")
 	}
@@ -109,6 +116,9 @@ func (s *DiskService) PartitionDisk(req request.DiskPartitionRequest) (string, e
 }
 
 func (s *DiskService) MountDisk(req request.DiskMountRequest) error {
+	if err := platform.Require(platform.DiskWrite); err != nil {
+		return err
+	}
 	if cmd.CheckIllegal(req.Device, req.MountPoint, req.Filesystem) {
 		return buserr.New("ErrCmdIllegal")
 	}
@@ -152,6 +162,9 @@ func (s *DiskService) MountDisk(req request.DiskMountRequest) error {
 }
 
 func (s *DiskService) UnmountDisk(req request.DiskUnmountRequest) error {
+	if err := platform.Require(platform.DiskWrite); err != nil {
+		return err
+	}
 	if cmd.CheckIllegal(req.MountPoint) {
 		return buserr.New("ErrCmdIllegal")
 	}

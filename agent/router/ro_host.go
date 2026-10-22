@@ -10,6 +10,7 @@ type HostRouter struct{}
 func (s *HostRouter) InitRouter(Router *gin.RouterGroup) {
 	hostRouter := Router.Group("hosts")
 	baseApi := v2.ApiGroupApp.BaseApi
+	hostRouter.GET("/platform", baseApi.HostPlatform)
 	Router.POST("/internal/terminal/sessions/revoke", baseApi.RevokeTerminalSessions)
 	Router.GET("/internal/terminal/capabilities", baseApi.TerminalCapabilities)
 	{

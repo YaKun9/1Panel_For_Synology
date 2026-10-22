@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/1Panel-dev/1Panel/core/utils/ssh"
+	"github.com/1Panel-dev/1Panel/platform"
 )
 
 type Systemd struct {
@@ -61,6 +62,11 @@ func (s *Systemd) Status(serviceName string) (string, error) {
 	return run(s.Client, s.toolCmd, "status", serviceName)
 }
 func (s *Systemd) Operate(operate, serviceName string) error {
+	if s.Client == nil {
+		if err := platform.CheckServiceOperation(serviceName); err != nil {
+			return err
+		}
+	}
 	out, err := run(s.Client, s.toolCmd, operate, serviceName)
 	if err != nil {
 		if serviceName == "sshd" && strings.Contains(out, "alias name or linked unit file") {

@@ -10,6 +10,7 @@ import (
 	"github.com/1Panel-dev/1Panel/core/global"
 	"github.com/1Panel-dev/1Panel/core/utils/cmd"
 	fileUtils "github.com/1Panel-dev/1Panel/core/utils/files"
+	"github.com/1Panel-dev/1Panel/platform"
 )
 
 func Init() {
@@ -18,7 +19,7 @@ func Init() {
 
 func initLang() {
 	geoPath := path.Join(global.CONF.Base.InstallDir, "1panel/geo/GeoIP.mmdb")
-	isLangExist := fileUtils.Stat("/usr/local/bin/lang/zh.sh")
+	isLangExist := fileUtils.Stat(path.Join(platform.LanguageDir(), "zh.sh"))
 	isGeoExist := fileUtils.Stat(geoPath)
 	if isLangExist && isGeoExist {
 		return
@@ -61,7 +62,7 @@ func initLang() {
 			downloadLangFromRemote()
 			return
 		}
-		if err := cmd.NewCommandMgr().Run("cp", "-r", path.Join(tmpPath, "lang"), "/usr/local/bin/"); err != nil {
+		if err := cmd.NewCommandMgr().Run("cp", "-r", path.Join(tmpPath, "lang"), path.Dir(platform.LanguageDir())); err != nil {
 			global.LOG.Errorf("load lang from package failed, %v", err)
 			return
 		}
@@ -108,22 +109,34 @@ func loadRestorePath(upgradeDir string) (string, error) {
 }
 
 func downloadLangFromRemote() {
-	path := fmt.Sprintf("%s/language/lang.tar.gz", global.ResourceURL())
-	if err := fileUtils.DownloadFile(path, "/usr/local/bin/lang.tar.gz"); err != nil {
-		global.LOG.Errorf("download lang.tar.gz failed, err: %v", err)
+	base := path.Join(global.CONF.Base.InstallDir, "1panel/tmp")
+	if err := os.MkdirAll(base, 0750); err != nil {
+		global.LOG.Errorf("prepare language download: %v", err)
 		return
 	}
-	if !fileUtils.Stat("/usr/local/bin/lang.tar.gz") {
-		global.LOG.Error("download lang.tar.gz failed, no such file")
+	tmp, err := os.MkdirTemp(base, "lang-")
+	if err != nil {
+		global.LOG.Errorf("prepare language download: %v", err)
 		return
 	}
-	if err := cmd.NewCommandMgr().Run("tar", "zxvfC", "/usr/local/bin/lang.tar.gz", "/usr/local/bin/"); err != nil {
-		global.LOG.Errorf("decompress lang.tar.gz failed, %v", err)
+	defer os.RemoveAll(tmp)
+	archive := path.Join(tmp, "lang.tar.gz")
+	url := fmt.Sprintf("%s/language/lang.tar.gz", global.ResourceURL())
+	if err := fileUtils.DownloadFile(url, archive); err != nil {
+		global.LOG.Errorf("download language files: %v", err)
 		return
 	}
-	_ = os.Remove("/usr/local/bin/lang.tar.gz")
+	if err := os.MkdirAll(path.Dir(platform.LanguageDir()), 0755); err != nil {
+		global.LOG.Errorf("prepare language directory: %v", err)
+		return
+	}
+	if err := cmd.NewCommandMgr().Run("tar", "zxvfC", archive, path.Dir(platform.LanguageDir())); err != nil {
+		global.LOG.Errorf("extract language files: %v", err)
+		return
+	}
 	global.LOG.Info("download lang successful")
 }
+
 func downloadGeoFromRemote(targetPath string) {
 	_ = os.MkdirAll(path.Dir(targetPath), os.ModePerm)
 	pathItem := fmt.Sprintf("%s/geo/GeoIP.mmdb", global.ResourceURL())

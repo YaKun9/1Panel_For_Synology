@@ -7119,6 +7119,10 @@ const message = {
     },
 };
 export default {
+    synology: {
+        managedHost:
+            '此主机由 DSM 管理。宿主机防火墙、存储、系统和 SSH 配置、Docker 引擎写操作，以及通用面板升级和快照恢复暂不可用；容器、Compose 和终端仍可使用。',
+    },
     ...getFuLocaleMessage('zh'),
     ...message,
 };

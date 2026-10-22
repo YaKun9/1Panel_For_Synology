@@ -14,6 +14,7 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/global"
 	"github.com/1Panel-dev/1Panel/agent/utils/alert_push"
 	"github.com/1Panel-dev/1Panel/agent/utils/xpack"
+	"github.com/1Panel-dev/1Panel/platform"
 	"gorm.io/gorm"
 )
 
@@ -162,6 +163,10 @@ func loadLocalDir() {
 }
 
 func initDockerConf() {
+	if platform.IsDSM() {
+		constant.DaemonJsonPath = platform.DockerConfig()
+		return
+	}
 	dockerPath, err := exec.LookPath("docker")
 	if err != nil {
 		return

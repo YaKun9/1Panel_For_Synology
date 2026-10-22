@@ -1,5 +1,7 @@
 package constant
 
+import "github.com/1Panel-dev/1Panel/platform"
+
 import "sync/atomic"
 
 type DBContext string
@@ -245,7 +247,7 @@ var DynamicRoutes = []string{
 
 var CertStore atomic.Value
 
-var DaemonJsonPath = "/etc/docker/daemon.json"
+var DaemonJsonPath = platform.DockerConfig()
 
 const (
 	RoleMaster = "master"

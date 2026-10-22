@@ -4,11 +4,15 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/1Panel-dev/1Panel/platform"
 	"net/http"
 	"strconv"
 )
 
 func UpdatePanelPort(oldPort string, newPort uint) error {
+	if platform.IsDSM() {
+		return nil
+	}
 	previousPort, err := strconv.ParseUint(oldPort, 10, 16)
 	if err != nil || previousPort == 0 {
 		return fmt.Errorf("invalid old panel port %q", oldPort)

@@ -75,6 +75,7 @@ agent/.golangci.yml
 openspec
 CLAUDE.md
 AGENTS.md
+/docs_synology/
 opencode.json
 superpowers
 .worktrees/

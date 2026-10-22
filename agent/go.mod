@@ -2,9 +2,12 @@ module github.com/1Panel-dev/1Panel/agent
 
 go 1.26.6
 
+replace github.com/1Panel-dev/1Panel/platform => ../platform
+
 replace github.com/go-acme/lego/v5 => github.com/1Panel-dev/lego/v5 v5.3.1
 
 require (
+	github.com/1Panel-dev/1Panel/platform v0.0.0
 	github.com/aliyun/aliyun-oss-go-sdk v3.0.2+incompatible
 	github.com/compose-spec/compose-go/v2 v2.15.0
 	github.com/creack/pty v1.1.24

@@ -15,6 +15,7 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/utils/firewall"
 	"github.com/1Panel-dev/1Panel/agent/utils/firewall/lifecycle"
 	"github.com/1Panel-dev/1Panel/agent/utils/firewall/lifecycle/providers"
+	"github.com/1Panel-dev/1Panel/platform"
 	"github.com/go-gormigrate/gormigrate/v2"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -23,6 +24,9 @@ import (
 const firewalldSSHServiceMigrationID = "20260916-remove-firewalld-ssh-service"
 
 func TransferFirewalldSSHService(ctx context.Context, client lifecycle.Client, syncWhitelist func(context.Context) error) error {
+	if platform.IsDSM() {
+		return nil
+	}
 	return transferFirewalldSSHService(ctx, global.DB, client, syncWhitelist)
 }
 

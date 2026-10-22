@@ -1,6 +1,7 @@
 package manager
 
 import (
+	"github.com/1Panel-dev/1Panel/platform"
 	"strings"
 )
 
@@ -57,6 +58,9 @@ func (s *Systemd) Status(serviceName string) (string, error) {
 	return run(s.toolCmd, "status", serviceName)
 }
 func (s *Systemd) Operate(operate, serviceName string) error {
+	if err := platform.CheckServiceOperation(serviceName); err != nil {
+		return err
+	}
 	out, err := runWithTimeout(serviceOperationTimeout(operate, serviceName), s.toolCmd, operate, serviceName)
 	if err != nil {
 		if fallbackName := systemdAliasFallbackName(serviceName); fallbackName != "" && strings.Contains(out, "alias name or linked unit file") {

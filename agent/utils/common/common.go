@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/1Panel-dev/1Panel/platform"
 	"github.com/gin-gonic/gin"
 
 	"github.com/1Panel-dev/1Panel/agent/buserr"
@@ -436,11 +437,11 @@ func isCommandAvailable(name string, args ...string) bool {
 }
 
 func GetDockerComposeCommand() string {
-	if isCommandAvailable("docker", "compose", "version") {
-		return "docker compose"
+	if isCommandAvailable(platform.DockerCommand("docker"), "compose", "version") {
+		return platform.DockerCommand("docker") + " compose"
 	}
-	if isCommandAvailable("docker-compose", "version") {
-		return "docker-compose"
+	if isCommandAvailable(platform.DockerCommand("docker-compose"), "version") {
+		return platform.DockerCommand("docker-compose")
 	}
 	return ""
 }

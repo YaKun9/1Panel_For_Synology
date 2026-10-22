@@ -7593,6 +7593,10 @@ const message = {
 };
 
 export default {
+    synology: {
+        managedHost:
+            'DSM manages this host. Host firewall, storage, system and SSH settings, Docker engine changes, generic panel updates and snapshot recovery are unavailable. Containers, Compose and terminals remain available.',
+    },
     ...getFuLocaleMessage('en'),
     ...message,
 };

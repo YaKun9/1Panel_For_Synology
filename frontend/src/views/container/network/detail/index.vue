@@ -116,11 +116,29 @@ import CodemirrorPro from '@/components/codemirror-pro/index.vue';
 import { copyText } from '@/utils/clipboard';
 const visible = ref(false);
 const activeTab = ref('overview');
-const networkData = ref<any>(null);
+interface NetworkDetails {
+    Name?: string;
+    Id?: string;
+    Driver?: string;
+    Created?: string;
+    EnableIPv4?: boolean;
+    EnableIPv6?: boolean;
+    Options?: Record<string, string>;
+    IPAM?: {
+        Driver?: string;
+        Config?: Array<{ Subnet?: string; Gateway?: string; IPRange?: string }>;
+    };
+    Containers?: Record<
+        string,
+        { Name?: string; IPv4Address?: string; IPv6Address?: string; MacAddress?: string; EndpointID?: string }
+    >;
+}
+
+const networkData = ref<NetworkDetails | null>(null);
 const rawJson = ref('');
 
 interface DialogProps {
-    data: any;
+    data: NetworkDetails | string;
 }
 
 const acceptParams = (props: DialogProps): void => {
@@ -168,7 +186,7 @@ const containerList = computed(() => {
         return [];
     }
 
-    return Object.entries(networkData.value.Containers).map(([id, container]: [string, any]) => ({
+    return Object.entries(networkData.value.Containers).map(([id, container]) => ({
         id,
         name: container.Name || '-',
         ipv4: container.IPv4Address || '',

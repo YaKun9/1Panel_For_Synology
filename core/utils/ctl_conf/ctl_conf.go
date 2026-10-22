@@ -2,25 +2,24 @@ package ctl_conf
 
 import (
 	"fmt"
+	"github.com/1Panel-dev/1Panel/platform"
 	"os"
 	"strings"
 )
 
-const defaultFile = "/usr/local/bin/1pctl"
-
 func Load(key string) string {
-	info, err := LoadFromFile(defaultFile, key)
+	info, err := LoadFromFile(platform.ControlFile(), key)
 	if err != nil {
 		panic(err)
 	}
 	if len(info) == 0 || info == `""` {
-		panic(fmt.Sprintf("error `%s` find in %s", key, defaultFile))
+		panic(fmt.Sprintf("error `%s` find in %s", key, platform.ControlFile()))
 	}
 	return info
 }
 
 func LoadWithoutPanic(key string) string {
-	info, err := LoadFromFile(defaultFile, key)
+	info, err := LoadFromFile(platform.ControlFile(), key)
 	if err != nil {
 		return ""
 	}

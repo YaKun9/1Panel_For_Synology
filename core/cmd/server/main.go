@@ -6,6 +6,7 @@ import (
 
 	"github.com/1Panel-dev/1Panel/core/cmd/server/cmd"
 	_ "github.com/1Panel-dev/1Panel/core/cmd/server/docs"
+	"github.com/1Panel-dev/1Panel/platform"
 )
 
 // @title 1Panel
@@ -36,6 +37,7 @@ import (
 // @description - `1Panel-Timestamp` is the Unix timestamp of the current time in seconds.
 
 func main() {
+	platform.PrepareEnvironment()
 	if err := cmd.RootCmd.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

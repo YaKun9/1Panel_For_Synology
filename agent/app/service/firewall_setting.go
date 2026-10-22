@@ -22,6 +22,7 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/utils/firewall/iptables_helper"
 	"github.com/1Panel-dev/1Panel/agent/utils/firewall/lifecycle"
 	"github.com/1Panel-dev/1Panel/agent/utils/firewall/nftables_helper"
+	"github.com/1Panel-dev/1Panel/platform"
 	"gorm.io/gorm"
 )
 
@@ -40,6 +41,9 @@ type FirewallSettingService struct{}
 var firewallWhitelistMu sync.Mutex
 
 func (s *FirewallSettingService) CreatePortWhitelist(ctx context.Context, request dto.FirewallPortWhitelistCreate) (result error) {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return err
+	}
 	firewallWhitelistMu.Lock()
 	firewallRuleMutationMu.Lock()
 	defer func() {
@@ -69,6 +73,9 @@ func (s *FirewallSettingService) CreatePortWhitelist(ctx context.Context, reques
 }
 
 func (s *FirewallSettingService) UpdatePortWhitelist(ctx context.Context, request dto.FirewallPortWhitelistUpdate) (result error) {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return err
+	}
 	firewallWhitelistMu.Lock()
 	firewallRuleMutationMu.Lock()
 	defer func() {
@@ -102,6 +109,9 @@ func (s *FirewallSettingService) UpdatePortWhitelist(ctx context.Context, reques
 }
 
 func (s *FirewallSettingService) DeletePortWhitelist(ctx context.Context, request dto.FirewallPortWhitelistDelete) error {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return err
+	}
 	firewallWhitelistMu.Lock()
 	firewallRuleMutationMu.Lock()
 	defer func() {
@@ -273,6 +283,9 @@ func (s *FirewallSettingService) Load(ctx context.Context) (dto.FirewallSettings
 }
 
 func (s *FirewallSettingService) Operate(ctx context.Context, request dto.FirewallBackendOperation) error {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return err
+	}
 	if request.Operation == "cleanup" {
 		_, err := newFirewallService().Reset(ctx, dto.FirewallRuleReset{Subsystem: request.Subsystem, Provider: filter.Provider(request.Backend)})
 		return err
@@ -308,6 +321,9 @@ func (s *FirewallSettingService) Operate(ctx context.Context, request dto.Firewa
 }
 
 func (s *FirewallSettingService) OperateFamily(request dto.FirewallFamilyOperation) (dto.FilterChainOperationResponse, error) {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return dto.FilterChainOperationResponse{}, err
+	}
 	if request.Family != constant.FirewallFamilyIPv4 && request.Family != constant.FirewallFamilyIPv6 {
 		return dto.FilterChainOperationResponse{}, filter.ErrInvalidScope
 	}
@@ -423,6 +439,9 @@ func (s *FirewallSettingService) OperateFamily(request dto.FirewallFamilyOperati
 }
 
 func (s *FirewallSettingService) OperateIPv6(request dto.FirewallIPv6Operation) (dto.FilterChainOperationResponse, error) {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return dto.FilterChainOperationResponse{}, err
+	}
 	if request.Status != constant.StatusEnable && request.Status != constant.StatusDisable {
 		return dto.FilterChainOperationResponse{}, filter.ErrInvalidRule
 	}

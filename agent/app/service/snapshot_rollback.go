@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/1Panel-dev/1Panel/agent/app/repo"
+	"github.com/1Panel-dev/1Panel/platform"
 
 	"github.com/1Panel-dev/1Panel/agent/app/dto"
 	"github.com/1Panel-dev/1Panel/agent/app/task"
@@ -17,6 +18,9 @@ import (
 )
 
 func (u *SnapshotService) SnapshotRollback(req dto.SnapshotRecover) error {
+	if err := platform.Require(platform.SnapshotRestore); err != nil {
+		return err
+	}
 	global.LOG.Info("start to rollback now")
 	snap, err := snapshotRepo.Get(repo.WithByID(req.ID))
 	if err != nil {
@@ -38,25 +42,25 @@ func (u *SnapshotService) SnapshotRollback(req dto.SnapshotRecover) error {
 
 		FileOp := files.NewFileOp()
 		taskItem.AddSubTask(
-			i18n.GetWithName("SnapCopy", "/usr/local/bin/1pctl"),
+			i18n.GetWithName("SnapCopy", platform.ControlFile()),
 			func(t *task.Task) error {
-				return FileOp.CopyFile(path.Join(baseDir, "1pctl"), "/usr/local/bin")
+				return FileOp.CopyFile(path.Join(baseDir, "1pctl"), path.Dir(platform.ControlFile()))
 			},
 			nil,
 		)
 		if global.IsMaster {
 			taskItem.AddSubTask(
-				i18n.GetWithName("SnapCopy", "/usr/local/bin/1panel-core"),
+				i18n.GetWithName("SnapCopy", platform.Binary("1panel-core")),
 				func(t *task.Task) error {
-					return FileOp.CopyFile(path.Join(baseDir, "1panel"), "/usr/local/bin")
+					return FileOp.CopyFile(path.Join(baseDir, "1panel-core"), platform.BinDir())
 				},
 				nil,
 			)
 		}
 		taskItem.AddSubTask(
-			i18n.GetWithName("SnapCopy", "/usr/local/bin/1panel-agent"),
+			i18n.GetWithName("SnapCopy", platform.Binary("1panel-agent")),
 			func(t *task.Task) error {
-				return FileOp.CopyFile(path.Join(baseDir, "1panel-agent"), "/usr/local/bin")
+				return FileOp.CopyFile(path.Join(baseDir, "1panel-agent"), platform.BinDir())
 			},
 			nil,
 		)

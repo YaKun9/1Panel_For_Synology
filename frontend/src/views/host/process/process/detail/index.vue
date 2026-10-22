@@ -89,10 +89,11 @@
 
 <script lang="ts" setup>
 import { getProcessByID } from '@/api/modules/process';
+import type { Process } from '@/api/interface/process';
 import { ref } from 'vue';
 
 const open = ref(false);
-const data = ref({
+const data = ref<Process.PsProcessData>({
     name: '',
     envs: [] as string[],
     status: '',
@@ -100,18 +101,26 @@ const data = ref({
     PPID: 0,
     numThreads: 0,
     numConnections: 0,
+    cpuPercent: '',
+    cpuValue: 0,
+    rssValue: 0,
     diskRead: '',
     diskWrite: '',
     username: '',
     startTime: '',
     cmdLine: '',
     rss: '',
+    pss: '',
+    uss: '',
+    shared: '',
     swap: '',
     vms: '',
     hwm: '',
     data: '',
     stack: '',
     locked: '',
+    text: '',
+    dirty: '',
     openFiles: [],
     connects: [],
 });

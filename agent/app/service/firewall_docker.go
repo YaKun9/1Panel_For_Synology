@@ -18,6 +18,7 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/i18n"
 	dockerfirewall "github.com/1Panel-dev/1Panel/agent/utils/firewall/docker_guard"
 	"github.com/1Panel-dev/1Panel/agent/utils/firewall/filter"
+	"github.com/1Panel-dev/1Panel/platform"
 	"github.com/docker/docker/client"
 	"github.com/google/uuid"
 )
@@ -149,6 +150,9 @@ func (s *DockerPortGuardService) LoadPublishedPorts(ctx context.Context) ([]dto.
 }
 
 func (s *DockerPortGuardService) Operate(ctx context.Context, request dto.DockerPortGuardOperation) error {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return err
+	}
 	dockerPortGuardServiceMu.Lock()
 	defer dockerPortGuardServiceMu.Unlock()
 	switch request.Operation {
@@ -184,6 +188,9 @@ func (s *DockerPortGuardService) Operate(ctx context.Context, request dto.Docker
 }
 
 func (s *DockerPortGuardService) QueueInitialization(request dto.DockerPortGuardOperation) (dto.FilterChainOperationResponse, error) {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return dto.FilterChainOperationResponse{}, err
+	}
 	if err := task.CheckScopeTaskIsExecuting(task.TaskScopeFirewall, 0); err != nil {
 		return dto.FilterChainOperationResponse{}, err
 	}
@@ -203,6 +210,9 @@ func (s *DockerPortGuardService) QueueInitialization(request dto.DockerPortGuard
 }
 
 func (s *DockerPortGuardService) DeletePolicies(request dto.DockerPortGuardPolicyBatchDelete) (dto.FilterChainOperationResponse, error) {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return dto.FilterChainOperationResponse{}, err
+	}
 	uuids, err := normalizeDockerFirewallUUIDs(request.UUIDs)
 	if err != nil {
 		return dto.FilterChainOperationResponse{}, err
@@ -239,6 +249,9 @@ func (s *DockerPortGuardService) DeletePolicies(request dto.DockerPortGuardPolic
 }
 
 func (s *DockerPortGuardService) UpsertPolicies(request dto.DockerPortGuardPolicyBatch) (dto.FilterChainOperationResponse, error) {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return dto.FilterChainOperationResponse{}, err
+	}
 	if len(request.Policies) > filter.MaxAtomicExpansion {
 		return dto.FilterChainOperationResponse{}, fmt.Errorf("create or import at most %d rules per batch (after expansion)", filter.MaxAtomicExpansion)
 	}
@@ -330,6 +343,9 @@ func (s *DockerPortGuardService) UpsertPolicies(request dto.DockerPortGuardPolic
 }
 
 func (s *DockerPortGuardService) Restore(ctx context.Context) error {
+	if platform.IsDSM() {
+		return nil
+	}
 	dockerPortGuardServiceMu.Lock()
 	defer dockerPortGuardServiceMu.Unlock()
 	enabled, err := dockerPortGuardPersistedEnabled()

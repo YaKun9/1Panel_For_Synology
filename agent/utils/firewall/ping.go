@@ -8,6 +8,7 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/constant"
 	"github.com/1Panel-dev/1Panel/agent/global"
 	"github.com/1Panel-dev/1Panel/agent/utils/cmd"
+	"github.com/1Panel-dev/1Panel/platform"
 )
 
 func LoadPingStatus() string {
@@ -29,6 +30,9 @@ func LoadPingStatus() string {
 }
 
 func UpdatePingStatus(enable string) error {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return err
+	}
 	const confPath = "/etc/sysctl.conf"
 	const panelSysctlPath = "/etc/sysctl.d/98-onepanel.conf"
 

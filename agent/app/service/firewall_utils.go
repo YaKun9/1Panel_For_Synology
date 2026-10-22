@@ -40,6 +40,7 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/utils/firewall/lifecycle"
 	lifecycleproviders "github.com/1Panel-dev/1Panel/agent/utils/firewall/lifecycle/providers"
 	"github.com/1Panel-dev/1Panel/agent/utils/firewall/nftables_helper"
+	"github.com/1Panel-dev/1Panel/platform"
 	containertypes "github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/system"
 	"github.com/docker/docker/client"
@@ -81,6 +82,9 @@ func LoadPanelPort() string {
 }
 
 func SyncPanelPortWhitelist() error {
+	if platform.IsDSM() {
+		return nil
+	}
 	firewallWhitelistMu.Lock()
 	defer firewallWhitelistMu.Unlock()
 	portValue := global.CONF.Base.Port
@@ -125,6 +129,9 @@ func SyncPanelPortWhitelist() error {
 }
 
 func (s *FirewallService) updateSystemAccessPortWhitelist(ctx context.Context, serviceType string, ports []string) error {
+	if platform.IsDSM() {
+		return nil
+	}
 	if len(ports) == 0 {
 		return fmt.Errorf("firewall whitelist %s requires a port", serviceType)
 	}
@@ -206,6 +213,9 @@ func loadPortWhitelistSetting() ([]firewall.PortWhitelist, error) {
 }
 
 func NewSelectedSystemFirewallClient() (lifecycle.Client, error) {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return nil, err
+	}
 	provider, _ := settingRepo.GetValueByKey(constant.FirewallSystemBackendKey)
 	provider = strings.TrimSpace(provider)
 	client, err := lifecycle.NewClient(provider)
@@ -316,6 +326,9 @@ func (s *FirewallService) resolveRuntime(ctx context.Context, provider filter.Pr
 }
 
 func (s *FirewallService) firewallAdapter(provider filter.Provider) (filter.Adapter, error) {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return nil, err
+	}
 	if s.adapters != nil {
 		if client := s.adapters[provider]; client != nil {
 			return client, nil
@@ -1171,6 +1184,9 @@ func firewallRuleDuplicateKey(observed filter.ObservedRule, converted bool) (str
 }
 
 func (s *FirewallService) syncPortWhitelist(ctx context.Context, ruleState map[string]filter.RuleSet) error {
+	if platform.IsDSM() {
+		return nil
+	}
 	firewallWhitelistMu.Lock()
 	defer firewallWhitelistMu.Unlock()
 	ports, err := loadFirewallPortWhiteList()
@@ -1641,6 +1657,9 @@ func newForwardingAdapter(ctx context.Context) (forwarding.Adapter, error) {
 }
 
 func newForwardingAdapterFor(ctx context.Context, backend string) (forwarding.Adapter, error) {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return nil, err
+	}
 	client, err := lifecycle.NewClient(backend)
 	if err != nil {
 		return nil, fmt.Errorf(
@@ -1659,6 +1678,9 @@ func newForwardingAdapterFor(ctx context.Context, backend string) (forwarding.Ad
 }
 
 func (s *DockerPortGuardService) runtimeForDocker(ctx context.Context) (dockerfirewall.Runtime, string, error) {
+	if err := platform.Require(platform.HostFirewall); err != nil {
+		return nil, "", err
+	}
 	if s.runtime != nil {
 		return s.runtime, selectedDockerFirewallBackend(constant.FirewallProviderIptables), nil
 	}
@@ -3113,6 +3135,9 @@ func mergeDockerBackup(current dockerfirewall.PolicyInventory, backup dto.Firewa
 }
 
 func RestoreDockerPortGuard(ctx context.Context) error {
+	if platform.IsDSM() {
+		return nil
+	}
 	return newDockerPortGuardService().Restore(ctx)
 }
 

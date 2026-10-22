@@ -2,7 +2,10 @@ module github.com/1Panel-dev/1Panel/core
 
 go 1.26.6
 
+replace github.com/1Panel-dev/1Panel/platform => ../platform
+
 require (
+	github.com/1Panel-dev/1Panel/platform v0.0.0
 	github.com/beevik/etree v1.7.0
 	github.com/coreos/go-oidc/v3 v3.20.0
 	github.com/creack/pty v1.1.24

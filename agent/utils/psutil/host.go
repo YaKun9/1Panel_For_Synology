@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/1Panel-dev/1Panel/platform"
 	"github.com/shirou/gopsutil/v4/host"
 )
 
@@ -49,6 +50,9 @@ func (h *HostInfoState) GetDistro() string {
 }
 
 func detectLinuxDistro() string {
+	if info := platform.Current(); info.ID == "synology" {
+		return strings.TrimSpace("Synology DSM " + info.Version)
+	}
 	distroFiles := []string{
 		"/etc/os-release",
 		"/usr/lib/os-release",

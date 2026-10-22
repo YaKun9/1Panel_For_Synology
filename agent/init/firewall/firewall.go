@@ -17,10 +17,14 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/utils/firewall/filter"
 	"github.com/1Panel-dev/1Panel/agent/utils/firewall/iptables_helper"
 	"github.com/1Panel-dev/1Panel/agent/utils/firewall/nftables_helper"
+	"github.com/1Panel-dev/1Panel/platform"
 	"gorm.io/gorm"
 )
 
 func Init() {
+	if platform.IsDSM() {
+		return
+	}
 	ctx := context.Background()
 	defer initDockerPortGuard(ctx)
 	if err := service.SyncPanelPortWhitelist(); err != nil {
@@ -158,6 +162,9 @@ func needInit() bool {
 }
 
 func InitPingStatus() {
+	if platform.IsDSM() {
+		return
+	}
 	global.LOG.Info("initializing ban ping status from settings...")
 	status := firewall.LoadPingStatus()
 	statusInDB, _ := repo.NewISettingRepo().GetValueByKey("BanPing")

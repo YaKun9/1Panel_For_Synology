@@ -13,6 +13,7 @@ import (
 
 	"github.com/1Panel-dev/1Panel/agent/app/repo"
 	"github.com/1Panel-dev/1Panel/agent/buserr"
+	"github.com/1Panel-dev/1Panel/platform"
 	"github.com/docker/docker/api/types/image"
 
 	"github.com/1Panel-dev/1Panel/agent/app/dto"
@@ -319,20 +320,20 @@ func snapBaseData(snap snapHelper, targetDir string, withDockerConf bool) error 
 	snap.Task.LogStart(i18n.GetMsgByKey("SnapBaseInfo"))
 
 	if global.IsMaster {
-		err := snap.FileOp.CopyFile("/usr/local/bin/1panel-core", targetDir)
-		snap.Task.LogWithStatus(i18n.GetWithName("SnapCopy", "/usr/local/bin/1panel-core"), err)
+		err := snap.FileOp.CopyFile(platform.Binary("1panel-core"), targetDir)
+		snap.Task.LogWithStatus(i18n.GetWithName("SnapCopy", platform.Binary("1panel-core")), err)
 		if err != nil {
 			return err
 		}
-		err = snap.FileOp.CopyFile("/usr/local/bin/1pctl", targetDir)
-		snap.Task.LogWithStatus(i18n.GetWithName("SnapCopy", "/usr/local/bin/1pctl"), err)
+		err = snap.FileOp.CopyFile(platform.ControlFile(), targetDir)
+		snap.Task.LogWithStatus(i18n.GetWithName("SnapCopy", platform.ControlFile()), err)
 		if err != nil {
 			return err
 		}
 	}
 
-	err := snap.FileOp.CopyFile("/usr/local/bin/1panel-agent", targetDir)
-	snap.Task.LogWithStatus(i18n.GetWithName("SnapCopy", "/usr/local/bin/1panel-agent"), err)
+	err := snap.FileOp.CopyFile(platform.Binary("1panel-agent"), targetDir)
+	snap.Task.LogWithStatus(i18n.GetWithName("SnapCopy", platform.Binary("1panel-agent")), err)
 	if err != nil {
 		return err
 	}

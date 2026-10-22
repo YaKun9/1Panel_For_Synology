@@ -26,6 +26,7 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/utils/encrypt"
 	"github.com/1Panel-dev/1Panel/agent/utils/firewall"
 	"github.com/1Panel-dev/1Panel/agent/utils/geo"
+	"github.com/1Panel-dev/1Panel/platform"
 	"github.com/gin-gonic/gin"
 
 	"github.com/1Panel-dev/1Panel/agent/app/dto"
@@ -112,6 +113,9 @@ func (u *SSHService) GetSSHInfo() (*dto.SSHInfo, error) {
 }
 
 func (u *SSHService) OperateSSH(operation string) error {
+	if err := platform.Require(platform.SSHSettings); err != nil {
+		return err
+	}
 	serviceName, err := loadServiceName()
 	if err != nil {
 		return err
@@ -211,6 +215,9 @@ func loadSSHSocketNames(serviceName string) []string {
 }
 
 func (u *SSHService) Update(req dto.SSHUpdate) error {
+	if err := platform.Require(platform.SSHSettings); err != nil {
+		return err
+	}
 	serviceName, err := loadServiceName()
 	if err != nil {
 		return err
@@ -410,6 +417,9 @@ func runWithOptionalSudo(sudo, name string, args ...string) (string, error) {
 }
 
 func (u *SSHService) SyncRootCert() error {
+	if err := platform.Require(platform.SSHSettings); err != nil {
+		return err
+	}
 	currentUser, err := user.Current()
 	if err != nil {
 		return fmt.Errorf("load current user failed, err: %v", err)
@@ -454,6 +464,9 @@ func (u *SSHService) SyncRootCert() error {
 }
 
 func (u *SSHService) CreateRootCert(req dto.RootCertOperate) error {
+	if err := platform.Require(platform.SSHSettings); err != nil {
+		return err
+	}
 	switch req.Mode {
 	case "generate":
 		switch req.EncryptionMode {
@@ -563,6 +576,9 @@ func (u *SSHService) CreateRootCert(req dto.RootCertOperate) error {
 }
 
 func (u *SSHService) EditRootCert(req dto.RootCertOperate) error {
+	if err := platform.Require(platform.SSHSettings); err != nil {
+		return err
+	}
 	if err := validateSSHKeyPair(&req); err != nil {
 		return err
 	}
@@ -649,6 +665,9 @@ func (u *SSHService) SearchRootCerts(req dto.SearchWithPage) (int64, interface{}
 }
 
 func (u *SSHService) DeleteRootCerts(req dto.ForceDelete) error {
+	if err := platform.Require(platform.SSHSettings); err != nil {
+		return err
+	}
 	currentUser, err := user.Current()
 	if err != nil && !req.ForceDelete {
 		return fmt.Errorf("load current user failed, err: %v", err)
@@ -779,6 +798,9 @@ func (u *SSHService) LoadLog(ctx *gin.Context, req dto.SearchSSHLog) (int64, []d
 }
 
 func (u *SSHService) CleanLog() error {
+	if err := platform.Require(platform.SSHSettings); err != nil {
+		return err
+	}
 	return cleanSSHLogFiles(defaultSSHLogDir)
 }
 
@@ -873,6 +895,9 @@ func (u *SSHService) LoadSSHFile(name string) (string, error) {
 }
 
 func (u *SSHService) UpdateByFile(req dto.SSHConfUpdate) error {
+	if err := platform.Require(platform.SSHSettings); err != nil {
+		return err
+	}
 	var fileName string
 	switch req.Key {
 	case "authKeys":
