@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/1Panel-dev/1Panel/agent/utils/cmd"
+	"github.com/1Panel-dev/1Panel/platform"
 )
 
 const ntpEpochOffset = 2208988800
@@ -60,6 +61,9 @@ func GetRemoteTime(site string) (time.Time, error) {
 }
 
 func UpdateSystemTime(dateTime string) error {
+	if err := platform.Require(platform.HostSettings); err != nil {
+		return err
+	}
 	system := runtime.GOOS
 	if system == "linux" {
 		cmdMgr := cmd.NewCommandMgr()
@@ -72,6 +76,9 @@ func UpdateSystemTime(dateTime string) error {
 }
 
 func UpdateSystemTimeZone(timezone string) error {
+	if err := platform.Require(platform.HostSettings); err != nil {
+		return err
+	}
 	system := runtime.GOOS
 	if system == "linux" {
 		cmdMgr := cmd.NewCommandMgr()

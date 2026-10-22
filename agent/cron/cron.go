@@ -15,6 +15,7 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/global"
 	"github.com/1Panel-dev/1Panel/agent/utils/common"
 	"github.com/1Panel-dev/1Panel/agent/utils/ntp"
+	"github.com/1Panel-dev/1Panel/platform"
 	"github.com/robfig/cron/v3"
 )
 
@@ -121,6 +122,9 @@ func Run() {
 }
 
 func syncBeforeStart() {
+	if platform.IsDSM() {
+		return
+	}
 	var ntpSite model.Setting
 	if err := global.DB.Where("key = ?", "NtpSite").Find(&ntpSite).Error; err != nil {
 		global.LOG.Errorf("load ntp serve from db failed, err: %v", err)

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/1Panel-dev/1Panel/platform"
 	"os"
 	"os/user"
 	"path"
@@ -808,6 +809,9 @@ var UpdateMcpServerGatewayConfig = &gormigrate.Migration{
 var InitLocalSSHConn = &gormigrate.Migration{
 	ID: "20250905-init-local-ssh",
 	Migrate: func(tx *gorm.DB) error {
+		if platform.IsDSM() {
+			return nil
+		}
 		itemPath := ""
 		currentInfo, _ := user.Current()
 		if len(currentInfo.HomeDir) == 0 {

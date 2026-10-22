@@ -7,6 +7,7 @@ import (
 	"path"
 	"time"
 
+	"github.com/1Panel-dev/1Panel/platform"
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -33,14 +34,14 @@ func GetDBWithPath(dbPath string) (*gorm.DB, error) {
 	if err := os.MkdirAll(dbDir, 0700); err != nil {
 		return nil, fmt.Errorf("init db dir failed, err: %w", err)
 	}
-	if err := os.Chmod(dbDir, 0700); err != nil {
+	if err := preserveOrChmod(dbDir, 0700); err != nil {
 		return nil, fmt.Errorf("set db dir permissions failed, err: %w", err)
 	}
 	file, err := os.OpenFile(dbPath, os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		return nil, fmt.Errorf("init db file failed, err: %w", err)
 	}
-	if err := file.Chmod(0600); err != nil {
+	if err := preserveOrChmod(dbPath, 0600); err != nil {
 		_ = file.Close()
 		return nil, fmt.Errorf("set db file permissions failed, err: %w", err)
 	}
@@ -48,7 +49,7 @@ func GetDBWithPath(dbPath string) (*gorm.DB, error) {
 		return nil, err
 	}
 	for _, suffix := range []string{"-wal", "-shm", "-journal"} {
-		if err := os.Chmod(dbPath+suffix, 0600); err != nil && !os.IsNotExist(err) {
+		if err := preserveOrChmod(dbPath+suffix, 0600); err != nil && !os.IsNotExist(err) {
 			return nil, fmt.Errorf("set db sidecar permissions failed, err: %w", err)
 		}
 	}
@@ -96,4 +97,13 @@ func newLogger() logger.Interface {
 			Colorful:                  false,
 		},
 	)
+}
+
+// DSM shared-folder permissions are managed by the administrator.
+// Newly created files still use the restrictive creation mode above.
+func preserveOrChmod(name string, mode os.FileMode) error {
+	if platform.IsDSM() {
+		return nil
+	}
+	return os.Chmod(name, mode)
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/1Panel-dev/1Panel/platform"
 	"maps"
 	"math"
 	"net/http"
@@ -585,6 +586,10 @@ func (a *AppInstallService) SyncAll(systemInit bool) error {
 			continue
 		}
 		if i.Status == constant.StatusWaitingRestart {
+			if systemInit && platform.IsDSM() {
+				global.LOG.Info("DSM: leaving pending application restart for explicit operator action")
+				continue
+			}
 			dockerComposePath := i.GetComposePath()
 			_, _ = compose.Up(dockerComposePath)
 			i.Status = constant.StatusRunning

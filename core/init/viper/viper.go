@@ -3,6 +3,7 @@ package viper
 import (
 	"bytes"
 	"fmt"
+	"github.com/1Panel-dev/1Panel/platform"
 	"os"
 	"path"
 
@@ -31,7 +32,7 @@ func Init() {
 		mode = config.Base.Mode
 	}
 	_, err := os.Stat("/opt/1panel/conf/app.yaml")
-	if mode == "dev" && err == nil {
+	if mode == "dev" && !platform.IsDSM() && err == nil {
 		v.SetConfigName("app")
 		v.AddConfigPath(path.Join("/opt/1panel/conf"))
 		if err := v.ReadInConfig(); err != nil {
@@ -62,7 +63,7 @@ func Init() {
 		panic(err)
 	}
 	_, err = os.Stat("/opt/1panel/conf/app.yaml")
-	if mode == "dev" && err == nil {
+	if mode == "dev" && !platform.IsDSM() && err == nil {
 		if serverConfig.Base.InstallDir != "" {
 			baseDir = serverConfig.Base.InstallDir
 		}
@@ -83,6 +84,9 @@ func Init() {
 		}
 	}
 
+	if platform.IsDSM() {
+		serverConfig.Base.Mode = "stable"
+	}
 	global.CONF = serverConfig
 	global.CONF.Base.InstallDir = baseDir
 	global.CONF.Base.IsDemo = v.GetBool("base.is_demo")
