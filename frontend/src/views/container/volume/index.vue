@@ -28,9 +28,11 @@
                 <ComplexTable
                     :selection-context="() => [searchName]"
                     row-key="name"
+                    :cache-pagination="false"
                     :pagination-config="paginationConfig"
                     v-model:selects="selects"
                     :data="data"
+                    @sort-change="changeSort"
                     @search="search"
                     :heightDiff="300"
                 >
@@ -40,6 +42,7 @@
                         min-width="100"
                         :width="isMobile ? 220 : 'auto'"
                         prop="name"
+                        sortable="custom"
                         fix
                         show-overflow-tooltip
                     >
@@ -87,7 +90,7 @@
                         prop="mountpoint"
                     >
                         <template #default="{ row }">
-                            <el-tooltip :content="row.mountpoint">
+                            <el-tooltip :content="row.mountpoint" v-bind="TABLE_TOOLTIP_OPTIONS">
                                 <el-button
                                     v-permission:view="'host_file_view'"
                                     type="primary"
@@ -103,9 +106,11 @@
                         show-overflow-tooltip
                         min-width="80"
                         prop="driver"
+                        sortable="custom"
                     />
                     <el-table-column
                         prop="createdAt"
+                        sortable="custom"
                         min-width="90"
                         :label="$t('commons.table.date')"
                         :formatter="dateFormat"
@@ -124,6 +129,7 @@
 </template>
 
 <script lang="ts" setup>
+import { TABLE_TOOLTIP_OPTIONS } from '@/components/table/shared';
 import { useSearchState } from '@/utils/search-reset';
 import CreateDialog from '@/views/container/volume/create/index.vue';
 import CodemirrorDrawer from '@/components/codemirror-pro/drawer.vue';
@@ -151,15 +157,24 @@ const opRef = ref();
 
 const data = ref();
 const selects = ref<any>([]);
+const defaultSort = { prop: 'createdAt', order: 'descending' };
 const paginationConfig = reactive({
     currentPage: 1,
     pageSize: 20,
     total: 0,
+    orderBy: defaultSort.prop,
+    order: defaultSort.order,
 });
 const searchName = ref();
 useSearchState(
     'container/volume/index',
-    { search: searchName, page: toRef(paginationConfig, 'currentPage'), pageSize: toRef(paginationConfig, 'pageSize') },
+    {
+        search: searchName,
+        page: toRef(paginationConfig, 'currentPage'),
+        pageSize: toRef(paginationConfig, 'pageSize'),
+        orderBy: toRef(paginationConfig, 'orderBy'),
+        order: toRef(paginationConfig, 'order'),
+    },
     { onRevisit: () => search() },
 );
 const isActive = ref(false);
@@ -174,24 +189,39 @@ const onCreate = async () => {
     dialogCreateRef.value!.acceptParams();
 };
 
+const changeSort = ({ prop, order }: { prop: string; order: string | null }) => {
+    paginationConfig.orderBy = order ? prop : defaultSort.prop;
+    paginationConfig.order = order || defaultSort.order;
+    search();
+};
+
+let listRequestId = 0;
 const search = async () => {
     if (!isActive.value || !isExist.value) {
         return;
     }
+    const requestId = ++listRequestId;
     const params = {
         info: searchName.value,
         page: paginationConfig.currentPage,
         pageSize: paginationConfig.pageSize,
+        orderBy: paginationConfig.orderBy,
+        order: paginationConfig.order,
     };
     loading.value = true;
     await searchVolume(params)
         .then((res) => {
+            if (requestId !== listRequestId) {
+                return;
+            }
             loading.value = false;
             data.value = res.data.items || [];
             paginationConfig.total = res.data.total;
         })
         .catch(() => {
-            loading.value = false;
+            if (requestId === listRequestId) {
+                loading.value = false;
+            }
         });
 };
 

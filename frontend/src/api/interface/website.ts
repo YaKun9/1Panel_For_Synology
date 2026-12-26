@@ -2,6 +2,7 @@ import { CommonModel, ReqPage } from '.';
 
 export namespace Website {
     export interface Website extends CommonModel {
+        sslDomainMismatch?: boolean;
         primaryDomain: string;
         type: string;
         alias: string;
@@ -27,11 +28,14 @@ export namespace Website {
         dbID: number;
         dbType: string;
         favorite: boolean;
+        sortOrder: number;
         streamPorts: string;
         udp: boolean;
     }
 
     export interface WebsiteDTO extends Website {
+        status: string;
+        expireDate: string;
         errorLogPath: string;
         accessLogPath: string;
         sitePath: string;
@@ -51,6 +55,7 @@ export namespace Website {
     }
 
     export interface WebsiteRes extends CommonModel {
+        sslDomainMismatch: boolean;
         protocol: string;
         primaryDomain: string;
         type: string;
@@ -62,6 +67,8 @@ export namespace Website {
         appName: string;
         runtimeName: string;
         sslExpireDate: Date;
+        favorite: boolean;
+        sortOrder: number;
     }
 
     export interface NewAppInstall {
@@ -71,10 +78,21 @@ export namespace Website {
     }
 
     export interface WebSiteSearch extends ReqPage {
+        type?: string;
+        runtimeType?: string;
         name: string;
         orderBy: string;
         order: string;
         websiteGroupId: number;
+    }
+
+    export interface WebsiteSort {
+        ids: number[];
+    }
+
+    export interface WebsiteFavorite {
+        id: number;
+        favorite: boolean;
     }
 
     export interface WebSiteDel {
@@ -119,7 +137,6 @@ export namespace Website {
         webSiteGroupId: number;
         expireDate?: string;
         IPV6: boolean;
-        favorite: boolean;
     }
 
     export interface WebSiteOp {
@@ -145,6 +162,7 @@ export namespace Website {
     }
 
     export interface WebsiteOption {
+        webSiteGroupId: number;
         id: number;
         primaryDomain: string;
         alias: string;
@@ -176,6 +194,7 @@ export namespace Website {
     }
 
     interface SubDomain {
+        allowFirewall?: boolean;
         domain: string;
         port: number;
         ssl: boolean;
@@ -226,6 +245,56 @@ export namespace Website {
         authorization: object;
     }
 
+    export interface DnsZone {
+        id: string;
+        name: string;
+        commentLimit?: number;
+    }
+
+    export interface DnsZoneSearch {
+        accountId: number;
+    }
+
+    export interface DnsRecord {
+        id: string;
+        name: string;
+        type: string;
+        value: string;
+        ttl: number;
+        priority: number;
+        proxied: boolean;
+        remark: string;
+        line?: string;
+        status?: string;
+        alias?: boolean;
+        readOnly?: boolean;
+        deleteProtected?: boolean;
+        setIdentifier?: string;
+    }
+
+    export interface DnsRecordSearch {
+        accountId: number;
+        zoneId: string;
+        zoneName: string;
+    }
+
+    export interface DnsRecordOperate extends DnsRecordSearch {
+        id?: string;
+        name: string;
+        type: string;
+        value: string;
+        ttl: number;
+        priority: number;
+        proxied: boolean;
+        remark: string;
+    }
+
+    export interface DnsRecordDelete extends DnsRecordSearch {
+        id: string;
+        name: string;
+        type: string;
+    }
+
     export interface SSL extends CommonModel {
         primaryDomain: string;
         privateKey: string;
@@ -255,6 +324,7 @@ export namespace Website {
         shell: string;
         pushNode: boolean;
         nodes: string;
+        syncDir?: string;
         privateKeyPath: string;
         certPath: string;
         isIP: boolean;
@@ -304,6 +374,7 @@ export namespace Website {
         id: number;
         pushNode: boolean;
         nodes: string;
+        syncDir?: string;
         taskID: string;
     }
 
@@ -350,6 +421,7 @@ export namespace Website {
         certificate?: string;
         privateKey?: string;
         httpConfig: string;
+        httpsRedirectPort?: number | null;
         SSLProtocol: string[];
         algorithm: string;
         http3: boolean;
@@ -359,6 +431,9 @@ export namespace Website {
         enable: boolean;
         SSL: SSL;
         httpConfig: string;
+        globalRedirectPort: number;
+        siteRedirectPort?: number | null;
+        redirectPortManaged: boolean;
         SSLProtocol: string[];
         algorithm: string;
         hsts: boolean;
@@ -441,6 +516,7 @@ export namespace Website {
     }
 
     export interface ProxyConfig {
+        serviceStatus?: 'healthy' | 'unhealthy' | 'stopped' | 'unknown';
         id: number;
         operate: string;
         enable: boolean;
@@ -570,9 +646,23 @@ export namespace Website {
         content: string;
     }
 
+    export interface BatchPHPVersionChange {
+        createIndexFile?: boolean;
+        ids: number[];
+        runtimeID: number;
+    }
+
+    export interface BatchPHPVersionResult {
+        id: number;
+        domain: string;
+        status: 'success' | 'failed' | 'skipped';
+        message: string;
+    }
+
     export interface PHPVersionChange {
         websiteID: number;
         runtimeID: number;
+        createIndexFile?: boolean;
     }
 
     export interface DirConfig {
@@ -626,6 +716,9 @@ export namespace Website {
     }
 
     export interface SSLObtainByCA {
+        autoRenew: boolean;
+        execShell: boolean;
+        shell: string;
         id: number;
         domains: string;
         keyType: string;

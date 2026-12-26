@@ -16,7 +16,12 @@
                 <TableRefresh @search="search()" />
             </template>
             <template #main>
-                <ComplexTable :pagination-config="paginationConfig" :data="items" @search="search()">
+                <ComplexTable
+                    :cache-pagination="false"
+                    :pagination-config="paginationConfig"
+                    :data="items"
+                    @search="search()"
+                >
                     <el-table-column
                         :label="$t('commons.table.name')"
                         fix
@@ -57,14 +62,7 @@
                     </el-table-column>
                     <el-table-column :label="$t('commons.button.log')" prop="path" width="120px">
                         <template #default="{ row }">
-                            <el-button
-                                @click="openLog(row)"
-                                link
-                                type="primary"
-                                :disabled="
-                                    row.status !== 'Running' && row.status !== 'Rrror' && row.status !== 'Restarting'
-                                "
-                            >
+                            <el-button @click="openLog(row)" link type="primary">
                                 {{ $t('website.check') }}
                             </el-button>
                         </template>

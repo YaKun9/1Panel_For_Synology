@@ -151,6 +151,7 @@ export namespace Dashboard {
         inodesUsedPercent: number;
     }
     export interface GPUInfo {
+        sharedMemory?: boolean;
         type: string;
         index: number;
         npuIndex: number;
@@ -164,6 +165,7 @@ export namespace Dashboard {
         powerDraw: string;
         maxPowerLimit: string;
         memoryUsage: string;
+        memoryUtil?: string;
         memUsed: string;
         memTotal: string;
         fanSpeed: string;

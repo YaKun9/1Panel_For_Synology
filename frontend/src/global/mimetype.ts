@@ -135,6 +135,7 @@ export const Rewrites = [
     'maccms',
     'mvc',
     'niushop',
+    'pbootcms',
     'phpcms',
     'sablog',
     'seacms',
@@ -195,6 +196,10 @@ export const DNSTypes = [
     {
         label: i18n.global.t('website.huaweicloud'),
         value: 'HuaweiCloud',
+    },
+    {
+        label: 'Hurricane Electric (dns.he.net)',
+        value: 'Hurricane',
     },
     {
         label: 'GoDaddy',

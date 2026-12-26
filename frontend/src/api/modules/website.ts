@@ -1,4 +1,4 @@
-import http from '@/api';
+import http, { type RequestConfig } from '@/api';
 import { ReqPage, ResPage } from '../interface';
 import { Website } from '../interface/website';
 import { File } from '../interface/file';
@@ -37,6 +37,14 @@ export const getWebsiteLog = (req: Website.WebSiteLogReq) => {
 export const updateWebsite = (req: Website.WebSiteUpdateReq, node?: string) => {
     const query = node ? `?operateNode=${node}` : '';
     return http.post<any>(`/websites/update${query}`, req);
+};
+
+export const updateWebsiteFavorite = (req: Website.WebsiteFavorite) => {
+    return http.post<any>(`/websites/favorite`, req);
+};
+
+export const updateWebsiteSort = (req: Website.WebsiteSort) => {
+    return http.post<any>(`/websites/sort/update`, req);
 };
 
 export const getWebsite = (id: number) => {
@@ -95,6 +103,26 @@ export const deleteDnsAccount = (req: Website.DelReq) => {
     return http.post<any>(`/websites/dns/del`, req);
 };
 
+export const searchDnsZones = (req: Website.DnsZoneSearch) => {
+    return http.post<Website.DnsZone[]>(`/websites/dns/record/zones`, req);
+};
+
+export const searchDnsRecords = (req: Website.DnsRecordSearch) => {
+    return http.post<Website.DnsRecord[]>(`/websites/dns/record/search`, req);
+};
+
+export const createDnsRecord = (req: Website.DnsRecordOperate) => {
+    return http.post<any>(`/websites/dns/record`, req);
+};
+
+export const updateDnsRecord = (req: Website.DnsRecordOperate) => {
+    return http.post<any>(`/websites/dns/record/update`, req);
+};
+
+export const deleteDnsRecord = (req: Website.DnsRecordDelete) => {
+    return http.post<any>(`/websites/dns/record/del`, req);
+};
+
 export const searchAcmeAccount = (req: ReqPage) => {
     return http.post<ResPage<Website.AcmeAccount>>(`/websites/acme/search`, req);
 };
@@ -124,8 +152,8 @@ export const listSSL = (req: Website.SSLReq) => {
     return http.post<Website.SSLDTO[]>(`/websites/ssl/list`, req);
 };
 
-export const listLocalNodeSSL = (req: Website.SSLReq) => {
-    return http.postLocalNode<Website.SSLDTO[]>(`/websites/ssl/list`, req);
+export const listLocalNodeSSL = (req: Website.SSLReq, config?: RequestConfig) => {
+    return http.postLocalNode<Website.SSLDTO[]>(`/websites/ssl/list`, req, undefined, config);
 };
 
 export const createSSL = (req: Website.SSLCreate) => {
@@ -450,4 +478,23 @@ export const deleteTemplateOutput = (params: { id: number }) => {
 
 export const getTemplateOutput = (id: number) => {
     return http.post<Website.TemplateOutputDTO>(`/websites/templates/outputs/get`, { id });
+};
+
+export const uploadCA = (params: FormData) => {
+    return http.upload(`/websites/ca/upload`, params);
+};
+
+export const importCA = (params: {
+    name: string;
+    type: 'paste' | 'local';
+    certificate?: string;
+    privateKey?: string;
+    certificatePath?: string;
+    privateKeyPath?: string;
+}) => {
+    return http.post(`/websites/ca/import`, params);
+};
+
+export const batchChangePHPVersion = (req: Website.BatchPHPVersionChange) => {
+    return http.post<Website.BatchPHPVersionResult[]>(`/websites/php/version/batch`, req, 600000);
 };

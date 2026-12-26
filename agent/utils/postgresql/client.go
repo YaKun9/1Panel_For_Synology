@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"time"
 
@@ -14,6 +15,8 @@ import (
 )
 
 type PostgresqlClient interface {
+	ExecSQL(command string, timeout uint) error
+	ExecSQLForRows(command string, timeout uint) ([]string, error)
 	Create(info client.CreateInfo) error
 	CreateUser(info client.CreateInfo, withDeleteDB bool) error
 	Delete(info client.DeleteInfo) error
@@ -28,16 +31,14 @@ type PostgresqlClient interface {
 
 func NewPostgresqlClient(conn client.DBInfo) (PostgresqlClient, error) {
 	if conn.From == "local" {
-		connArgs := []string{"exec", "-e", fmt.Sprintf("PGPASSWORD=%s", conn.Password), conn.Address, "psql", "-t", "-U", conn.Username, "-c"}
+		connArgs := []string{"exec", "-e", fmt.Sprintf("PGPASSWORD=%s", conn.Password), conn.Address, "psql", "-A", "-t", "-U", conn.Username, "-c"}
 		return client.NewLocal(connArgs, conn.Address, conn.Username, conn.Password, conn.Database), nil
 	}
-	escapedUsername := url.QueryEscape(conn.Username)
-	escapedPassword := url.QueryEscape(conn.Password)
 	if len(conn.InitialDB) == 0 {
-		conn.InitialDB = escapedUsername
+		conn.InitialDB = conn.Username
 	}
-	connArgs := fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=disable", escapedUsername, escapedPassword, conn.Address, conn.Port, conn.InitialDB)
-	db, err := sql.Open("pgx", connArgs)
+	connection := url.URL{Scheme: "postgres", User: url.UserPassword(conn.Username, conn.Password), Host: net.JoinHostPort(conn.Address, fmt.Sprint(conn.Port)), Path: "/" + conn.InitialDB, RawQuery: "sslmode=disable"}
+	db, err := sql.Open("pgx", connection.String())
 	if err != nil {
 		return nil, err
 	}
@@ -45,6 +46,7 @@ func NewPostgresqlClient(conn client.DBInfo) (PostgresqlClient, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(conn.Timeout)*time.Second)
 	defer cancel()
 	if err := db.PingContext(ctx); err != nil {
+		_ = db.Close()
 		return nil, err
 	}
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {

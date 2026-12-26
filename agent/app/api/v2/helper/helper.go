@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/1Panel-dev/1Panel/agent/global"
 	"gorm.io/gorm"
@@ -17,11 +18,18 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/app/dto"
 	"github.com/1Panel-dev/1Panel/agent/constant"
 	"github.com/1Panel-dev/1Panel/agent/i18n"
+	"github.com/1Panel-dev/1Panel/platform"
 	"github.com/gin-gonic/gin"
 	"github.com/pkg/errors"
 )
 
 func ErrorWithDetail(ctx *gin.Context, code int, msgKey string, err error) {
+	if message, ok := platform.UnsupportedMessage(err, ctx.GetHeader("Accept-Language")); ok {
+		applyErrorMetadata(ctx, http.StatusBadRequest, platform.UnsupportedCode, err)
+		ctx.AbortWithStatusJSON(http.StatusOK, dto.Response{Code: http.StatusBadRequest, ErrorCode: platform.UnsupportedCode, Message: message})
+		return
+	}
+	applyErrorMetadata(ctx, code, msgKey, err)
 	res := dto.Response{
 		Code:    code,
 		Message: "",
@@ -32,6 +40,7 @@ func ErrorWithDetail(ctx *gin.Context, code int, msgKey string, err error) {
 }
 
 func ErrorWithBusinessCode(ctx *gin.Context, code int, businessCode, msgKey string, err error) {
+	applyErrorMetadata(ctx, code, msgKey, err)
 	res := dto.Response{
 		Code:      code,
 		ErrorCode: businessCode,
@@ -42,6 +51,7 @@ func ErrorWithBusinessCode(ctx *gin.Context, code int, businessCode, msgKey stri
 }
 
 func ErrorWithDetailAndData(ctx *gin.Context, code int, msgKey string, err error, data interface{}) {
+	applyErrorMetadata(ctx, code, msgKey, err)
 	res := dto.Response{
 		Code: code,
 		Data: data,
@@ -190,9 +200,14 @@ func GetParamInt32(paramName string, c *gin.Context) (int32, error) {
 // Call before writing the response. Only pass public audit fields, never credentials.
 func SetOperationLogValues(c *gin.Context, values map[string]string) {
 	const header = "X-Op-Resolved"
+	const maxValueBytes = 4096
+	const maxHeaderBytes = 16 << 10
+	const truncated = "...[truncated]"
 	resolved := make(map[string]string)
-	if data, err := base64.RawURLEncoding.DecodeString(c.Writer.Header().Get(header)); err == nil {
-		_ = json.Unmarshal(data, &resolved)
+	if encoded := c.Writer.Header().Get(header); len(encoded) <= maxHeaderBytes {
+		if data, err := base64.RawURLEncoding.DecodeString(encoded); err == nil {
+			_ = json.Unmarshal(data, &resolved)
+		}
 	}
 	if resolved == nil {
 		resolved = make(map[string]string)
@@ -200,8 +215,42 @@ func SetOperationLogValues(c *gin.Context, values map[string]string) {
 	for key, value := range values {
 		resolved[key] = value
 	}
+	for key, value := range resolved {
+		if len(value) > maxValueBytes {
+			end := maxValueBytes - len(truncated)
+			for end > 0 && !utf8.RuneStart(value[end]) {
+				end--
+			}
+			resolved[key] = value[:end] + truncated
+		}
+	}
 	data, err := json.Marshal(resolved)
-	if err == nil {
-		c.Header(header, base64.RawURLEncoding.EncodeToString(data))
+	if err != nil || base64.RawURLEncoding.EncodedLen(len(data)) > maxHeaderBytes {
+		c.Writer.Header().Del(header)
+		return
+	}
+	c.Header(header, base64.RawURLEncoding.EncodeToString(data))
+}
+
+const errorMetadataKey = "error_response_metadata_policies"
+
+// ErrorMetadataPolicy adds transport metadata before the existing error response is written.
+type ErrorMetadataPolicy func(*gin.Context, int, string, error)
+
+func WithErrorMetadata(policies ...ErrorMetadataPolicy) gin.HandlerFunc {
+	configured := append([]ErrorMetadataPolicy(nil), policies...)
+	return func(c *gin.Context) {
+		c.Set(errorMetadataKey, configured)
+		c.Next()
+	}
+}
+
+func applyErrorMetadata(c *gin.Context, code int, messageKey string, err error) {
+	value, _ := c.Get(errorMetadataKey)
+	policies, _ := value.([]ErrorMetadataPolicy)
+	for _, policy := range policies {
+		if policy != nil {
+			policy(c, code, messageKey, err)
+		}
 	}
 }

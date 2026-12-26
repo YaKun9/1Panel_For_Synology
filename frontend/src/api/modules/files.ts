@@ -10,13 +10,15 @@ export type FileUploadRequestConfig = AxiosRequestConfig & {
     skipErrorMessage?: boolean;
 };
 
-export const getFilesList = (params: File.ReqFile, currentNode?: string) => {
-    return http.post<File.File>(
-        'files/search',
-        params,
-        TimeoutEnum.T_5M,
-        currentNode ? { CurrentNode: currentNode } : undefined,
-    );
+export const getFilesList = (params: File.ReqFile, currentNode?: string, config?: AxiosRequestConfig) => {
+    return http.postWithConfig<File.File>('files/search', params, {
+        timeout: TimeoutEnum.T_5M,
+        ...config,
+        headers: {
+            ...config?.headers,
+            ...(currentNode ? { CurrentNode: currentNode } : {}),
+        },
+    });
 };
 
 export const fileAiSearch = (params: File.FileAISearchReq) => {
@@ -39,12 +41,21 @@ export const createFile = (form: File.FileCreate, currentNode?: string) => {
     return http.post<File.File>('files', form, undefined, currentNode ? { CurrentNode: currentNode } : undefined);
 };
 
+export const createFileBackup = (path: string) => {
+    return http.post<string>('files/backup', { path });
+};
+
+export const checkFileDelete = (paths: string[], node?: string) => {
+    const query = node ? `?operateNode=${encodeURIComponent(node)}` : '';
+    return http.post<boolean>(`files/del/check${query}`, { paths });
+};
+
 export const deleteFile = (form: File.FileDelete) => {
     return http.post<File.File>('files/del', form);
 };
 
 export const deleteFileByNode = (form: File.FileDelete, node: string) => {
-    return http.post<File.File>('files/del?operateNode=' + node, form);
+    return http.post<File.File>('files/del?operateNode=' + encodeURIComponent(node), form);
 };
 
 export const batchDeleteFile = (form: File.FileBatchDelete) => {
@@ -196,6 +207,10 @@ export const stopMoveFile = (taskID: string, currentNode?: string) => {
 
 export const downloadFile = (params: File.FileDownload) => {
     return http.download<BlobPart>('files/download', params, { responseType: 'blob', timeout: TimeoutEnum.T_40S });
+};
+
+export const resolveFileShare = (path: string) => {
+    return http.post<{ targetPath: string }>('files/share/resolve', { path });
 };
 
 export const createFileShare = (params: File.FileShareCreate) => {

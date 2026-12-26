@@ -30,23 +30,39 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/utils/ntp"
 )
 
-func (u *CronjobService) HandleJob(cronjob *model.Cronjob) {
-	cronjobItem, _ := cronjobRepo.Get(repo.WithByID(cronjob.ID))
-	if cronjobItem.IsExecuting {
-		cronjobRepo.AddFailedRecord(cronjob.ID, i18n.GetMsgByKey("InExecuting"))
-		return
+func (u *CronjobService) handleJob(cronjob *model.Cronjob, scheduled bool) error {
+	if err := CheckCronjobPlatform(cronjob.Type); err != nil {
+		return err
 	}
-	record := cronjobRepo.StartRecords(cronjob.ID)
+	record, err := cronjobRepo.StartRecords(cronjob.ID, scheduled)
+	if err != nil {
+		return err
+	}
+	if record.ID == 0 {
+		if scheduled {
+			return nil
+		}
+		if err := cronjobRepo.AddUnexecutedRecord(cronjob.ID, i18n.GetMsgByKey("InExecuting")); err != nil {
+			return err
+		}
+		return buserr.New("InExecuting")
+	}
 	taskItem, err := task.NewTaskWithOps(fmt.Sprintf("cronjob-%s", cronjob.Name), task.TaskHandle, task.TaskScopeCronjob, record.TaskID, cronjob.ID)
 	if err != nil {
-		global.LOG.Errorf("new task for exec shell failed, err: %v", err)
-		return
+		record.TaskID = ""
+		cronjobRepo.EndRecords(record, constant.StatusFailed, err.Error())
+		handleCronJobAlert(cronjob, alertUtil.CronJobAlertFailed)
+		return err
 	}
 	if cronjob.Type == "snapshot" {
 		go func() {
-			_ = cronjobRepo.UpdateRecords(record.ID, map[string]interface{}{"records": record.Records})
 			if err := taskRepo.Save(context.Background(), taskItem.Task); err != nil {
 				global.LOG.Errorf("save task for snapshot cronjob failed, err: %v", err)
+				taskItem.Close()
+				taskItem.DeleteLogFile()
+				record.TaskID = ""
+				cronjobRepo.EndRecords(record, constant.StatusFailed, err.Error())
+				handleCronJobAlert(cronjob, cronJobAlertResult(taskItem, err))
 				return
 			}
 			if err = u.handleSnapshot(*cronjob, record, taskItem); err != nil {
@@ -56,25 +72,25 @@ func (u *CronjobService) HandleJob(cronjob *model.Cronjob) {
 					taskItem.Task.ErrorMsg = err.Error()
 					taskItem.Task.EndAt = time.Now()
 					_ = taskRepo.Save(context.Background(), taskItem.Task)
+					taskItem.Close()
 				}
-				cronjobRepo.EndRecords(record, constant.StatusFailed, err.Error(), record.Records)
+				cronjobRepo.EndRecords(record, constant.StatusFailed, err.Error())
 				handleCronJobAlert(cronjob, cronJobAlertResult(taskItem, err))
 				return
 			}
-			cronjobRepo.EndRecords(record, constant.StatusSuccess, "", record.Records)
+			cronjobRepo.EndRecords(record, constant.StatusSuccess, "")
 			handleCronJobAlert(cronjob, cronJobAlertResult(taskItem, nil))
 		}()
-		return
+		return nil
 	}
 	if err = u.loadTask(cronjob, &record, taskItem); err != nil {
 		global.LOG.Debugf("prepare to handle cron job [%s] %s failed, err: %v", cronjob.Type, cronjob.Name, err)
-		item, _ := taskRepo.GetFirst(taskRepo.WithByID(record.TaskID))
-		if len(item.ID) == 0 {
-			record.TaskID = ""
-		}
-		cronjobRepo.EndRecords(record, constant.StatusFailed, err.Error(), record.Records)
+		taskItem.Close()
+		taskItem.DeleteLogFile()
+		record.TaskID = ""
+		cronjobRepo.EndRecords(record, constant.StatusFailed, err.Error())
 		handleCronJobAlert(cronjob, cronJobAlertResult(taskItem, err))
-		return
+		return err
 	}
 	go func() {
 		if err := taskItem.Execute(); err != nil {
@@ -82,16 +98,27 @@ func (u *CronjobService) HandleJob(cronjob *model.Cronjob) {
 			if len(storedTask.ID) == 0 {
 				record.TaskID = ""
 			}
-			cronjobRepo.EndRecords(record, constant.StatusFailed, err.Error(), record.Records)
+			cronjobRepo.EndRecords(record, constant.StatusFailed, err.Error())
 			handleCronJobAlert(cronjob, cronJobAlertResult(taskItem, err))
 		} else {
-			cronjobRepo.EndRecords(record, constant.StatusSuccess, "", record.Records)
+			cronjobRepo.EndRecords(record, constant.StatusSuccess, "")
 			handleCronJobAlert(cronjob, cronJobAlertResult(taskItem, nil))
 		}
 	}()
+	return nil
 }
 
 func (u *CronjobService) loadTask(cronjob *model.Cronjob, record *model.JobRecords, taskItem *task.Task) error {
+	switch cronjob.Type {
+	case "directory", "log", "cutWebsiteLog":
+		if err := files.ValidateBackupFormat(cronjob.CompressType, cronjob.Secret); err != nil {
+			return err
+		}
+		if _, err := files.NewShellArchiver(files.CompressType(files.NormalizeBackupFormat(cronjob.CompressType))); err != nil {
+			return err
+		}
+	}
+
 	var err error
 	switch cronjob.Type {
 	case "shell":
@@ -109,13 +136,15 @@ func (u *CronjobService) loadTask(cronjob *model.Cronjob, record *model.JobRecor
 		u.handleShell(*cronjob, taskItem)
 		u.removeExpiredLog(*cronjob)
 	case "curl":
-		if len(cronjob.URL) == 0 {
-			return fmt.Errorf("the url is empty and is skipped")
+		if err := u.handleCurl(*cronjob, taskItem); err != nil {
+			return err
 		}
-		u.handleCurl(*cronjob, taskItem)
 		u.removeExpiredLog(*cronjob)
 	case "ntp":
 		u.handleNtpSync(*cronjob, taskItem)
+		u.removeExpiredLog(*cronjob)
+	case "websiteStartStop":
+		err = u.handleWebsiteStartStop(cronjob, taskItem)
 		u.removeExpiredLog(*cronjob)
 	case "cutWebsiteLog":
 		err = u.handleCutWebsiteLog(cronjob, record.StartTime, taskItem)
@@ -144,9 +173,8 @@ func (u *CronjobService) loadTask(cronjob *model.Cronjob, record *model.JobRecor
 }
 
 func (u *CronjobService) handleShell(cronjob model.Cronjob, taskItem *task.Task) {
-	cmdMgr := cmd.NewCommandMgr(cmd.WithTask(*taskItem), cmd.WithContext(taskItem.TaskCtx))
-
-	taskItem.AddSubTaskWithOps(i18n.GetWithName("HandleShell", cronjob.Name), func(t *task.Task) error {
+	taskItem.AddSubTaskWithContext(i18n.GetWithName("HandleShell", cronjob.Name), func(ctx context.Context, t *task.Task) error {
+		cmdMgr := cmd.NewCommandMgr(cmd.WithTask(*t), cmd.WithContext(ctx))
 		if len(cronjob.ContainerName) != 0 {
 			scriptItem := cronjob.Script
 			if cronjob.ScriptMode == "select" {
@@ -164,12 +192,13 @@ func (u *CronjobService) handleShell(cronjob model.Cronjob, taskItem *task.Task)
 			}
 			return cmdMgr.Run("docker", "exec", cronjob.ContainerName, command, "-c", scriptItem)
 		}
-		if len(cronjob.Executor) == 0 {
-			cronjob.Executor = "bash"
+		executor := cronjob.Executor
+		if len(executor) == 0 {
+			executor = "bash"
 		}
 		if cronjob.ScriptMode == "input" {
 			suffix := ".sh"
-			if strings.HasPrefix(cronjob.Executor, "python") {
+			if strings.HasPrefix(executor, "python") {
 				suffix = ".py"
 			}
 			fileItem := pathUtils.Join(global.Dir.DataDir, "task", "shell", cronjob.Name, cronjob.Name+suffix)
@@ -183,32 +212,38 @@ func (u *CronjobService) handleShell(cronjob model.Cronjob, taskItem *task.Task)
 				return err
 			}
 			if len(cronjob.User) == 0 {
-				return cmdMgr.Run(cronjob.Executor, fileItem)
+				return cmdMgr.Run(executor, fileItem)
 			}
-			return cmdMgr.Run("sudo", "-u", cronjob.User, cronjob.Executor, fileItem)
+			return cmdMgr.Run("sudo", "-u", cronjob.User, executor, fileItem)
 		}
 		if len(cronjob.User) == 0 {
-			return cmdMgr.Run(cronjob.Executor, cronjob.Script)
+			return cmdMgr.Run(executor, cronjob.Script)
 		}
-		if err := cmdMgr.Run("sudo", "-u", cronjob.User, cronjob.Executor, cronjob.Script); err != nil {
+		if err := cmdMgr.Run("sudo", "-u", cronjob.User, executor, cronjob.Script); err != nil {
 			return err
 		}
 		return nil
 	}, nil, int(cronjob.RetryTimes), time.Duration(cronjob.Timeout)*time.Second)
 }
 
-func (u *CronjobService) handleCurl(cronjob model.Cronjob, taskItem *task.Task) {
-	urls := strings.Split(cronjob.URL, ",")
-	for _, url := range urls {
-		if len(strings.TrimSpace(url)) == 0 {
-			continue
-		}
-		taskItem.AddSubTaskWithOps(i18n.GetWithName("HandleCurl", url), func(t *task.Task) error {
-			taskItem.LogStart(i18n.GetWithName("HandleCurl", url))
-			cmdMgr := cmd.NewCommandMgr(cmd.WithTask(*taskItem))
-			return cmdMgr.Run("curl", url)
+func (u *CronjobService) handleCurl(cronjob model.Cronjob, taskItem *task.Task) error {
+	items, err := loadCronjobURLs(cronjob)
+	if err != nil {
+		return err
+	}
+	if err := validateCronjobURLs(items); err != nil {
+		return err
+	}
+	for _, item := range items {
+		url := item.URL
+		args := cronjobCurlArgs(item)
+		taskItem.AddSubTaskWithContext(i18n.GetWithName("HandleCurl", url), func(ctx context.Context, t *task.Task) error {
+			t.LogStart(i18n.GetWithName("HandleCurl", url))
+			cmdMgr := cmd.NewCommandMgr(cmd.WithTask(*t), cmd.WithContext(ctx))
+			return cmdMgr.Run("curl", args...)
 		}, nil, int(cronjob.RetryTimes), time.Duration(cronjob.Timeout)*time.Second)
 	}
+	return nil
 }
 
 func (u *CronjobService) handleNtpSync(cronjob model.Cronjob, taskItem *task.Task) {
@@ -222,7 +257,7 @@ func (u *CronjobService) handleNtpSync(cronjob model.Cronjob, taskItem *task.Tas
 		if err != nil {
 			return err
 		}
-		if err := ntp.UpdateSystemTime(ntime.Format(constant.DateTimeLayout)); err != nil {
+		if err := ntp.UpdateSystemTime(ntime); err != nil {
 			return err
 		}
 		return nil
@@ -349,7 +384,10 @@ func (u *CronjobService) handleCutWebsiteLog(cronjob *model.Cronjob, startTime t
 		return buserr.New(i18n.GetMsgWithDetail("LoadBackupFailed", clientMap[fmt.Sprintf("%d", cronjob.DownloadAccountID)].message))
 	}
 	taskItem.AddSubTaskWithOps(i18n.GetWithName("CutWebsiteLog", cronjob.Name), func(t *task.Task) error {
-		websites := loadWebsForJob(*cronjob)
+		websites, err := loadWebsForJob(*cronjob)
+		if err != nil {
+			return err
+		}
 		fileOp := files.NewFileOp()
 		baseDir := GetOpenrestyDir(SitesRootDir)
 		for _, website := range websites {
@@ -367,49 +405,31 @@ func (u *CronjobService) handleCutWebsiteLog(cronjob *model.Cronjob, startTime t
 				_ = os.MkdirAll(backupDir, constant.DirPerm)
 			}
 			record.FileDir = strings.TrimPrefix(backupDir, global.Dir.LocalBackupDir+"/")
-			record.FileName = fmt.Sprintf("%s_log_%s.gz", website.PrimaryDomain, startTime.Format(constant.DateTimeSlimLayout))
-			if err := backupRepo.CreateRecord(&record); err != nil {
-				global.LOG.Errorf("save backup record failed, err: %v", err)
-				return err
-			}
+			record.FileName = fmt.Sprintf("%s_log_%s.%s", website.PrimaryDomain, startTime.Format(constant.DateTimeSlimLayout), files.NormalizeBackupFormat(cronjob.CompressType))
 
 			websiteLogDir := pathUtils.Join(baseDir, website.Alias, "log")
 			srcAccessLogPath := pathUtils.Join(websiteLogDir, "access.log")
 			srcErrorLogPath := pathUtils.Join(websiteLogDir, "error.log")
 
 			dstFilePath := pathUtils.Join(backupDir, record.FileName)
-			if err := backupLogFile(dstFilePath, websiteLogDir, fileOp); err != nil {
+			if err := fileOp.BackupCompressFiles([]string{srcAccessLogPath, srcErrorLogPath}, dstFilePath, cronjob.Secret); err != nil {
 				taskItem.LogFailedWithErr("CutWebsiteLog", err)
-				continue
-			} else {
-				_ = fileOp.WriteFile(srcAccessLogPath, strings.NewReader(""), constant.DirPerm)
-				_ = fileOp.WriteFile(srcErrorLogPath, strings.NewReader(""), constant.DirPerm)
+				return err
+			}
+			if err := backupRepo.CreateRecord(&record); err != nil {
+				global.LOG.Errorf("save backup record failed, err: %v", err)
+				return err
+			}
+			for _, logPath := range []string{srcAccessLogPath, srcErrorLogPath} {
+				if err := fileOp.WriteFile(logPath, strings.NewReader(""), constant.DirPerm); err != nil {
+					return err
+				}
 			}
 			taskItem.Log(i18n.GetMsgWithMap("CutWebsiteLogSuccess", map[string]interface{}{"name": website.PrimaryDomain, "path": dstFilePath}))
 			u.removeExpiredBackup(*cronjob, clientMap, record)
 		}
 		return nil
 	}, nil, int(cronjob.RetryTimes), time.Duration(cronjob.Timeout)*time.Second)
-	return nil
-}
-
-func backupLogFile(dstFilePath, websiteLogDir string, fileOp files.FileOp) error {
-	cmdMgr := cmd.NewCommandMgr()
-	if err := cmdMgr.Run("tar", "-czf", dstFilePath, "-C", websiteLogDir, "access.log", "error.log"); err != nil {
-		dstDir := pathUtils.Dir(dstFilePath)
-		if err = fileOp.Copy(pathUtils.Join(websiteLogDir, "access.log"), dstDir); err != nil {
-			return err
-		}
-		if err = fileOp.Copy(pathUtils.Join(websiteLogDir, "error.log"), dstDir); err != nil {
-			return err
-		}
-		if err = cmdMgr.Run("tar", "-czf", dstFilePath, "-C", dstDir, "access.log", "error.log"); err != nil {
-			return err
-		}
-		_ = fileOp.DeleteFile(pathUtils.Join(dstDir, "access.log"))
-		_ = fileOp.DeleteFile(pathUtils.Join(dstDir, "error.log"))
-		return nil
-	}
 	return nil
 }
 
@@ -470,6 +490,9 @@ func (u *CronjobService) removeExpiredLog(cronjob model.Cronjob) {
 		return
 	}
 	for i := int(cronjob.RetainCopies); i < len(records); i++ {
+		if records[i].Status == constant.StatusWaiting || records[i].Status == constant.StatusRunning {
+			continue
+		}
 		if len(records[i].File) != 0 {
 			files := strings.Split(records[i].File, ",")
 			for _, file := range files {
@@ -525,4 +548,64 @@ func GetCleanLogConfig(cronJob model.Cronjob) dto.CleanLogConfig {
 	config := &dto.CleanLogConfig{}
 	_ = json.Unmarshal([]byte(cronJob.Config), config)
 	return *config
+}
+
+func (u *CronjobService) handleWebsiteStartStop(job *model.Cronjob, t *task.Task) error {
+	// Load the full pair for scheduled callbacks as well as manual executions.
+	stored, err := cronjobRepo.Get(repo.WithByID(job.ID))
+	if err != nil {
+		return err
+	}
+	times, err := websiteStartStopTimes(stored.Spec)
+	if err != nil {
+		return err
+	}
+	now := time.Now().In(global.Cron.Location())
+	minute := now.Hour()*60 + now.Minute()
+	operate := constant.StopWeb
+	if minute >= times[0] && minute < times[1] {
+		operate = constant.StartWeb
+	}
+	if job.Args == constant.StartWeb || job.Args == constant.StopWeb {
+		operate = job.Args
+	}
+	deadlineMinute := times[0]
+	if operate == constant.StartWeb {
+		deadlineMinute = times[1]
+	}
+	deadline := time.Date(now.Year(), now.Month(), now.Day(), deadlineMinute/60, deadlineMinute%60, 0, 0, now.Location())
+	if operate == constant.StopWeb && minute >= times[1] {
+		deadline = deadline.AddDate(0, 0, 1)
+	}
+	completed := make(map[uint]bool)
+	t.AddSubTaskWithOps(operate, func(t *task.Task) error {
+		now := time.Now().In(global.Cron.Location())
+		minute := now.Hour()*60 + now.Minute()
+		if operate == constant.StartWeb && (minute < times[0] || minute >= times[1]) {
+			return fmt.Errorf("website start window has expired")
+		}
+		if operate == constant.StopWeb && minute >= times[0] && minute < times[1] {
+			return fmt.Errorf("website stop window has expired")
+		}
+		websites, err := loadWebsForJob(stored)
+		if err != nil {
+			return err
+		}
+		ctx, cancelDeadline := context.WithDeadline(t.TaskCtx, deadline)
+		defer cancelDeadline()
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if job.Timeout > 0 {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, time.Duration(job.Timeout)*time.Second)
+			defer cancel()
+		}
+		err = (WebsiteService{}).batchOperateWebsites(ctx, websites, operate, t, completed)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return err
+	}, nil, int(job.RetryTimes), 0)
+	return nil
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/1Panel-dev/1Panel/core/app/repo"
 	"github.com/1Panel-dev/1Panel/core/constant"
 	"github.com/1Panel-dev/1Panel/core/init/session/psession"
+	"github.com/1Panel-dev/1Panel/core/utils/common"
 	"github.com/gin-gonic/gin"
 )
 
@@ -45,6 +46,8 @@ func Build(c *gin.Context, event Event) (*model.OperationLog, error) {
 		"enable":      {"启用 API Key", "Enable API key"},
 		"disable":     {"停用 API Key", "Disable API key"},
 		"revoke":      {"撤销 API Key", "Revoke API key"},
+		"delete":      {"删除 API Key", "Delete API key"},
+		"reveal":      {"查看 API Key", "Reveal API key"},
 		"app_binding": {"向 APP 交付 API Key", "Deliver API key to APP"},
 	}
 	label, ok := labels[event.Action]
@@ -58,7 +61,7 @@ func Build(c *gin.Context, event Event) (*model.OperationLog, error) {
 		event.KeyID = "legacy:" + event.OwnerType + ":" + event.OwnerID
 	}
 	record := &model.OperationLog{
-		Source: "auth", User: event.User,
+		Source: "auth", Node: "local", User: event.User,
 		AuthMethod: "session", Status: event.Status, Message: event.Message,
 		DetailZH: fmt.Sprintf("%s [%s] (%s)", label[0], event.KeyName, event.KeyID),
 		DetailEN: fmt.Sprintf("%s [%s] (%s)", label[1], event.KeyName, event.KeyID),
@@ -78,7 +81,15 @@ func Build(c *gin.Context, event Event) (*model.OperationLog, error) {
 			record.Path = c.Request.URL.Path
 			record.Method = strings.ToLower(c.Request.Method)
 			record.UserAgent = c.Request.UserAgent()
-			record.IP = c.ClientIP()
+			record.IP = common.AuditClientIP(c)
+		}
+		if c.GetBool("API_AUTH") && event.Action != "app_binding" {
+			record.AuthMethod = "api_key"
+			record.APIKeyID = c.GetString("API_AUTH_KEY_ID")
+			record.APIKeyName = c.GetString("API_AUTH_KEY_NAME")
+			if c.GetString("API_AUTH_KEY_KIND") == "legacy" {
+				record.APIKeyID = "legacy:" + c.GetString("API_AUTH_OWNER_TYPE") + ":" + c.GetString("API_AUTH_OWNER_ID")
+			}
 		}
 	}
 	if event.ClientIP != "" {

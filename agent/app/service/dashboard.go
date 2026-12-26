@@ -24,6 +24,7 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/utils/controller"
 	"github.com/1Panel-dev/1Panel/agent/utils/copier"
 	"github.com/1Panel-dev/1Panel/agent/utils/psutil"
+	"github.com/1Panel-dev/1Panel/platform"
 	"github.com/gin-gonic/gin"
 	"github.com/shirou/gopsutil/v4/disk"
 	"github.com/shirou/gopsutil/v4/load"
@@ -36,7 +37,7 @@ type DashboardService struct{}
 type IDashboardService interface {
 	LoadOsInfo() (*dto.OsInfo, error)
 	LoadBaseInfo(ioOption string, netOption string) (*dto.DashboardBase, error)
-	LoadCurrentInfoForNode() *dto.NodeCurrent
+	LoadCurrentInfoForNode(ctx context.Context, includeGPU bool) *dto.NodeCurrent
 	LoadCurrentInfo(ioOption string, netOption string) *dto.DashboardCurrent
 	LoadTopCPU() []dto.Process
 	LoadTopMem() []dto.Process
@@ -62,6 +63,9 @@ func (u *DashboardService) Restart(operation string) error {
 	switch operation {
 	case "system":
 		{
+			if err := platform.Require(platform.HostSettings); err != nil {
+				return err
+			}
 			go func() {
 				cmdMgr := cmd.NewCommandMgr()
 				err := cmdMgr.RunWithOptionalSudo("reboot")
@@ -109,7 +113,7 @@ func (u *DashboardService) LoadOsInfo() (*dto.OsInfo, error) {
 	return &baseInfo, nil
 }
 
-func (u *DashboardService) LoadCurrentInfoForNode() *dto.NodeCurrent {
+func (u *DashboardService) LoadCurrentInfoForNode(ctx context.Context, includeGPU bool) *dto.NodeCurrent {
 	var currentInfo dto.NodeCurrent
 
 	currentInfo.CPUTotal, _ = psutil.CPUInfo.GetLogicalCores(false)
@@ -142,6 +146,14 @@ func (u *DashboardService) LoadCurrentInfoForNode() *dto.NodeCurrent {
 	currentInfo.SwapMemoryUsed = swapInfo.Used
 	currentInfo.SwapMemoryUsedPercent = swapInfo.UsedPercent
 
+	if includeGPU {
+		devices, err := loadNodeGPUs(ctx)
+		currentInfo.GPUs = devices
+		if err != nil {
+			currentInfo.GPUUnavailable = true
+			global.LOG.Debugf("load node GPU metrics failed: %v", err)
+		}
+	}
 	return &currentInfo
 }
 
@@ -162,7 +174,7 @@ func (u *DashboardService) LoadBaseInfo(ioOption string, netOption string) (*dto
 		KernelArch:           hostInfo.KernelArch,
 		KernelVersion:        hostInfo.KernelVersion,
 		VirtualizationSystem: string(ss),
-		IpV4Addr:             loadOutboundIP(),
+		IpV4Addr:             loadDashboardHostAddress(),
 		SystemProxy:          "noProxy",
 	}
 
@@ -414,7 +426,7 @@ func (u *DashboardService) ChangeQuick(req dto.ChangeQuicks) error {
 	if showCount == 0 {
 		return buserr.New("ErrMinQuickJump")
 	}
-	if showCount > 4 {
+	if showCount > 5 {
 		return buserr.New("ErrMaxQuickJump")
 	}
 
@@ -597,6 +609,36 @@ func loadDiskUsageWithTimeout(path string, forceRefresh bool) (*disk.UsageStat, 
 	}
 }
 
+func loadNodeGPUs(ctx context.Context) ([]dto.NodeGPU, error) {
+	available, client := accelerator.New()
+	if !available {
+		return nil, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	snapshot, err := client.Collect(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var devices []dto.NodeGPU
+	for _, device := range snapshot.Devices {
+		if device.ParentID != "" || device.Kind == accelerator.KindNPU {
+			continue
+		}
+		devices = append(devices, dto.NodeGPU{
+			ID:             device.ID,
+			Name:           device.Name,
+			Index:          device.Index,
+			Utilization:    device.Metrics.Utilization.Value,
+			Temperature:    device.Metrics.Temperature.Value,
+			MemoryUsedMiB:  device.Metrics.MemoryUsed.Value,
+			MemoryTotalMiB: device.Metrics.MemoryTotal.Value,
+			SharedMemory:   device.GPU != nil && device.GPU.SharedMemory,
+		})
+	}
+	return devices, nil
+}
+
 func loadAcceleratorInfo() ([]dto.GPUInfo, []dto.NPUInfo, []dto.XPUInfo) {
 	ok, client := accelerator.New()
 	if !ok {
@@ -677,9 +719,14 @@ func ArryContains(arr []string, element string) bool {
 	return false
 }
 
-func loadOutboundIP() string {
-	conn, err := network.Dial("udp", "8.8.8.8:80")
+func loadDashboardHostAddress() string {
+	systemIP, err := settingRepo.GetValueByKey("SystemIP")
+	address := strings.TrimSpace(systemIP)
+	if err == nil && address != "" && !strings.ContainsAny(address, "\r\n") {
+		return address
+	}
 
+	conn, err := network.Dial("udp", "8.8.8.8:80")
 	if err != nil {
 		return "IPNotFound"
 	}
@@ -709,6 +756,12 @@ func loadQuickJump(base *dto.DashboardBase) {
 	quicks := launcherRepo.ListQuickJump(false)
 	for i := 0; i < len(quicks); i++ {
 		switch quicks[i].Name {
+		case "ModelServices":
+			count, err := agentAccountRepo.Count()
+			if err != nil {
+				global.LOG.Errorf("load model service count: %v", err)
+			}
+			quicks[i].Detail = fmt.Sprintf("%d", count)
 		case "File":
 			count, err := launcherRepo.CountQuickDirectories()
 			if err != nil {

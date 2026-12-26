@@ -123,7 +123,7 @@ func (b *BaseApi) ListFiles(c *gin.Context) {
 	if err := helper.CheckBindAndValidate(&req, c); err != nil {
 		return
 	}
-	fileList, err := fileService.GetFileList(req)
+	fileList, err := fileService.GetFileListWithContext(c.Request.Context(), req)
 	if err != nil {
 		helper.InternalServer(c, err)
 		return
@@ -223,6 +223,39 @@ func (b *BaseApi) CreateFile(c *gin.Context) {
 	helper.Success(c)
 }
 
+func fileDeleteError(c *gin.Context, err error) {
+	var be buserr.BusinessError
+	if errors.As(err, &be) && be.Msg == "ErrFavoriteDeleteProtected" {
+		helper.ErrorWithDetail(c, http.StatusBadRequest, be.Msg, be)
+		return
+	}
+	helper.InternalServer(c, err)
+}
+
+// @Tags File
+// @Summary Check file deletion restrictions
+// @Accept json
+// @Param request body request.FilePathsCheck true "request"
+// @Success 200 {boolean} boolean
+// @Security ApiKeyAuth
+// @Security Timestamp
+// @Router /files/del/check [post]
+func (b *BaseApi) CheckFileDelete(c *gin.Context) {
+	var req request.FilePathsCheck
+	if err := helper.CheckBindAndValidate(&req, c); err != nil {
+		return
+	}
+	if len(req.Paths) == 0 {
+		helper.BadRequest(c, errors.New("empty paths"))
+		return
+	}
+	if err := fileService.CheckDelete(req.Paths...); err != nil {
+		fileDeleteError(c, err)
+		return
+	}
+	helper.SuccessWithData(c, true)
+}
+
 // @Tags File
 // @Summary Delete file
 // @Accept json
@@ -237,9 +270,8 @@ func (b *BaseApi) DeleteFile(c *gin.Context) {
 	if err := helper.CheckBindAndValidate(&req, c); err != nil {
 		return
 	}
-	err := fileService.Delete(req)
-	if err != nil {
-		helper.InternalServer(c, err)
+	if err := fileService.Delete(req); err != nil {
+		fileDeleteError(c, err)
 		return
 	}
 	helper.Success(c)
@@ -259,12 +291,33 @@ func (b *BaseApi) BatchDeleteFile(c *gin.Context) {
 	if err := helper.CheckBindAndValidate(&req, c); err != nil {
 		return
 	}
-	err := fileService.BatchDelete(req)
+	if err := fileService.BatchDelete(req); err != nil {
+		fileDeleteError(c, err)
+		return
+	}
+	helper.Success(c)
+}
+
+// @Tags File
+// @Summary Back up a file to the same directory
+// @Accept json
+// @Param request body request.FileBackup true "request"
+// @Success 200 {string} string "Task ID"
+// @Security ApiKeyAuth
+// @Security Timestamp
+// @Router /files/backup [post]
+// @x-panel-log {"bodyKeys":["path"],"paramKeys":[],"BeforeFunctions":[],"formatZH":"备份文件 [path]","formatEN":"Back up file [path]"}
+func (b *BaseApi) BackupFile(c *gin.Context) {
+	var req request.FileBackup
+	if err := helper.CheckBindAndValidate(&req, c); err != nil {
+		return
+	}
+	taskID, err := fileService.StartFileBackup(req.Path)
 	if err != nil {
 		helper.InternalServer(c, err)
 		return
 	}
-	helper.Success(c)
+	helper.SuccessWithData(c, taskID)
 }
 
 // @Tags File
@@ -480,6 +533,14 @@ func (b *BaseApi) UploadFiles(c *gin.Context) {
 	}
 	uploadFiles := form.File["file"]
 	paths := form.Value["path"]
+	logValues := make(map[string]string)
+	if len(paths) > 0 {
+		logValues["path"] = paths[0]
+	}
+	if len(uploadFiles) > 0 {
+		logValues["file"] = uploadFiles[0].Filename
+	}
+	helper.SetOperationLogValues(c, logValues)
 
 	overwrite := true
 	if ow, ok := form.Value["overwrite"]; ok {
@@ -763,10 +824,6 @@ func (b *BaseApi) StopMoveFile(c *gin.Context) {
 // @Router /files/download [get]
 func (b *BaseApi) Download(c *gin.Context) {
 	filePath := c.Query("path")
-	if files.ShouldDenySensitiveFileRead(filePath) {
-		helper.InternalServer(c, buserr.New("ErrSensitiveFileRead"))
-		return
-	}
 	file, err := os.Open(filePath)
 	if err != nil {
 		helper.InternalServer(c, err)
@@ -800,10 +857,6 @@ func (b *BaseApi) DownloadChunkFiles(c *gin.Context) {
 	fileOp := files.NewFileOp()
 	if !fileOp.Stat(req.Path) {
 		helper.ErrorWithDetail(c, http.StatusInternalServerError, "ErrPathNotFound", nil)
-		return
-	}
-	if files.ShouldDenySensitiveFileRead(req.Path) {
-		helper.InternalServer(c, buserr.New("ErrSensitiveFileRead"))
 		return
 	}
 	filePath := req.Path
@@ -1691,6 +1744,31 @@ func (b *BaseApi) GetFileShareDetail(c *gin.Context) {
 }
 
 // @Tags File
+// @Summary Preview the target path for a file share
+// @Accept json
+// @Param request body dto.FilePath true "request"
+// @Success 200 {object} response.FileShareTarget
+// @Security ApiKeyAuth
+// @Security Timestamp
+// @Router /files/share/resolve [post]
+func (b *BaseApi) ResolveFileShareTarget(c *gin.Context) {
+	var req dto.FilePath
+	if err := helper.CheckBindAndValidate(&req, c); err != nil {
+		return
+	}
+	target, err := fileShareService.ResolveTarget(req.Path)
+	if err != nil {
+		if be, ok := err.(buserr.BusinessError); ok {
+			helper.ErrorWithDetail(c, http.StatusBadRequest, be.Msg, be)
+			return
+		}
+		helper.InternalServer(c, err)
+		return
+	}
+	helper.SuccessWithData(c, response.FileShareTarget{TargetPath: target})
+}
+
+// @Tags File
 // @Summary Get file share detail by code (no login)
 // @Param code query string true "share code"
 // @Success 200 {object} response.FileSharePublicInfo
@@ -1789,7 +1867,7 @@ func (b *BaseApi) CreateFileShare(c *gin.Context) {
 	res, err := fileShareService.Create(req)
 	if err != nil {
 		if be, ok := err.(buserr.BusinessError); ok {
-			helper.ErrorWithDetail(c, http.StatusInternalServerError, be.Msg, be.Err)
+			helper.ErrorWithDetail(c, http.StatusBadRequest, be.Msg, be)
 			return
 		}
 		helper.InternalServer(c, err)
@@ -1861,7 +1939,7 @@ func (b *BaseApi) DownloadFileShare(c *gin.Context) {
 		helper.BadRequest(c, errors.New("code is required"))
 		return
 	}
-	filePath, displayName, err := fileShareService.PrepareDownload(code, password)
+	file, info, displayName, err := fileShareService.PrepareDownload(code, password)
 	if err != nil {
 		if be, ok := err.(buserr.BusinessError); ok {
 			helper.ErrorWithDetail(c, http.StatusBadRequest, be.Msg, be)
@@ -1870,22 +1948,7 @@ func (b *BaseApi) DownloadFileShare(c *gin.Context) {
 		helper.InternalServer(c, err)
 		return
 	}
-	if files.ShouldDenySensitiveFileRead(filePath) {
-		helper.InternalServer(c, buserr.New("ErrSensitiveFileRead"))
-		return
-	}
-	file, err := os.Open(filePath)
-	if err != nil {
-		helper.InternalServer(c, err)
-		return
-	}
 	defer file.Close()
-	info, err := file.Stat()
-	if err != nil {
-		helper.InternalServer(c, err)
-		return
-	}
-	c.Header("Content-Length", strconv.FormatInt(info.Size(), 10))
 	c.Header("Content-Disposition", "attachment; filename*=utf-8''"+url.PathEscape(displayName))
 	http.ServeContent(c.Writer, c.Request, displayName, info.ModTime(), file)
 }

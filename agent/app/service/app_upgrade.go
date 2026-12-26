@@ -21,13 +21,18 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/constant"
 	"github.com/1Panel-dev/1Panel/agent/global"
 	"github.com/1Panel-dev/1Panel/agent/i18n"
+	"github.com/1Panel-dev/1Panel/agent/utils/ai_tools/vllm"
 	"github.com/1Panel-dev/1Panel/agent/utils/common"
 	"github.com/1Panel-dev/1Panel/agent/utils/compose"
 	"github.com/1Panel-dev/1Panel/agent/utils/docker"
+	"github.com/1Panel-dev/1Panel/agent/utils/env"
 	"github.com/1Panel-dev/1Panel/agent/utils/files"
+	"github.com/1Panel-dev/1Panel/agent/utils/xpack"
+	"github.com/compose-spec/compose-go/v2/types"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/filters"
 	"github.com/joho/godotenv"
+	"github.com/sirupsen/logrus"
 )
 
 type appUpgradePhase int
@@ -45,6 +50,13 @@ const (
 
 var appUpgradeLocks sync.Map
 
+func LockAppOperation(installID uint) (func(), error) {
+	if _, busy := appUpgradeLocks.LoadOrStore(installID, struct{}{}); busy {
+		return nil, buserr.New("TaskIsExecuting")
+	}
+	return func() { appUpgradeLocks.Delete(installID) }, nil
+}
+
 const composeServiceLabel = "com.docker.compose.service"
 
 type appUpgradeSnapshot interface {
@@ -59,11 +71,42 @@ type upgradeFileSnapshot struct {
 	existing    map[string]bool
 }
 
+// AppUpgradeTarget describes the installed app and the prepared Compose configuration.
+type AppUpgradeTarget struct {
+	Original       model.AppInstall
+	Candidate      model.AppInstall
+	OldEnv         []byte
+	Env            []byte
+	ComposeProject string
+	LocalImageOnly bool
+}
+
+type AppUpgradeHooks struct {
+	Prepare                  func(context.Context, *types.Project, *AppUpgradeTarget) error
+	BeforeStop               func(context.Context, *AppUpgradeTarget) error
+	Stop                     func(context.Context, *AppUpgradeTarget, func() error) (bool, error)
+	Down                     func(context.Context, *AppUpgradeTarget, func() error) error
+	BeforeMutation           func(context.Context, *AppUpgradeTarget) error
+	AfterStart               func(context.Context, *AppUpgradeTarget) error
+	AfterCommit              func(context.Context, *AppUpgradeTarget) error
+	Rollback                 func(context.Context, *AppUpgradeTarget, bool) (bool, error)
+	AfterPreMutationRollback func(context.Context, *AppUpgradeTarget) error
+}
+
 type appUpgradeContext struct {
-	req       request.AppInstallUpgrade
-	original  model.AppInstall
-	candidate model.AppInstall
-	detail    model.AppDetail
+	hooks            *AppUpgradeHooks
+	composeProject   string
+	localImageOnly   bool
+	openclawOriginal []byte
+	feishuOriginal   []byte
+	feishuImage      string
+	feishuOldImage   string
+	feishuEnabled    bool
+	feishuLockPath   string
+	req              request.AppInstallUpgrade
+	original         model.AppInstall
+	candidate        model.AppInstall
+	detail           model.AppDetail
 
 	phase         appUpgradePhase
 	stopAttempted bool
@@ -82,29 +125,70 @@ type appUpgradeContext struct {
 }
 
 func upgradeInstall(req request.AppInstallUpgrade) error {
+	return UpgradeAppWithHooks(context.Background(), req, nil)
+}
+
+func UpgradeAppWithHooks(probeCtx context.Context, req request.AppInstallUpgrade, load func(context.Context, model.AppInstall) (model.AppDetail, AppUpgradeHooks, error)) error {
 	install, err := appInstallRepo.GetFirst(repo.WithByID(req.InstallID))
 	if err != nil {
 		return err
 	}
-	if install.Status == constant.StatusUpgrading {
+	if isPanelMCPApp(install.App) {
+		return buserr.New("ErrPanelMCPAppOnly")
+	}
+	if load == nil && constant.IsClusterApp(install.App.Key) {
+		return buserr.New("ErrClusterAppOnly")
+	}
+	if install.Status == constant.StatusUpgrading && install.App.Key != "ollama" && install.App.Key != "vllm" {
 		return buserr.New("TaskIsExecuting")
 	}
-	if err = task.CheckScopeTaskIsExecuting(task.TaskScopeApp, install.ID); err != nil {
+	unlock, err := LockAppOperation(install.ID)
+	if err != nil {
 		return err
-	}
-	if _, loaded := appUpgradeLocks.LoadOrStore(install.ID, struct{}{}); loaded {
-		return buserr.New("TaskIsExecuting")
 	}
 	releaseLock := true
 	defer func() {
 		if releaseLock {
-			appUpgradeLocks.Delete(install.ID)
+			unlock()
 		}
 	}()
-
-	detail, err := appDetailRepo.GetFirst(repo.WithByID(req.DetailID))
-	if err != nil {
+	if err = task.CheckScopeTaskIsExecuting(task.TaskScopeApp, install.ID); err != nil {
 		return err
+	}
+	if load != nil {
+		install, err = appInstallRepo.GetSnapshot(probeCtx, req.InstallID)
+		if err != nil {
+			return err
+		}
+	}
+
+	feishuLockPath := ""
+	if install.App.Key == constant.AppOpenclaw {
+		feishuLockPath = path.Join(install.GetPath(), "data/conf/openclaw.json")
+		if _, busy := feishuSwitches.LoadOrStore(feishuLockPath, true); busy {
+			return buserr.New("TaskIsExecuting")
+		}
+		defer func() {
+			if releaseLock {
+				feishuSwitches.Delete(feishuLockPath)
+			}
+		}()
+	}
+
+	var detail model.AppDetail
+	var hooks *AppUpgradeHooks
+	if load == nil {
+		detail, err = GetAvailableAppDetail(repo.WithByID(req.DetailID), appDetailRepo.WithAppId(install.AppId))
+		if err != nil {
+			return err
+		}
+	} else {
+		var options AppUpgradeHooks
+		detail, options, err = load(probeCtx, install)
+		if err != nil {
+			return err
+		}
+		hooks = &options
 	}
 	if !isAIGatewayUpgradeVersionAllowed(install.App.Key, install.Version, detail.Version) {
 		return buserr.New("ErrAIGatewayDatabaseTypeMismatch")
@@ -117,18 +201,20 @@ func upgradeInstall(req request.AppInstallUpgrade) error {
 	if err = checkVllmVersionAccess(install.App.Key, detail.Version); err != nil {
 		return err
 	}
-	if install.App.Key == vllmAppKeyForUpgrade && !isVllmUpgradeVersionAllowed(install.Version, detail.Version, loadVllmImageFromEnv(install.Env)) {
-		return errors.New("vLLM can only upgrade within the same image type")
+	if install.App.Key == vllmAppKeyForUpgrade && !isVllmUpgradeCandidate(install.Version, detail.Version, loadVllmImageFromEnv(install.Env)) {
+		return errors.New("vLLM upgrade version is not supported")
 	}
 	if install.Version == detail.Version {
 		return errors.New("two version is same")
 	}
 
-	upgradeTask, err := task.NewTaskWithOps(install.Name, task.TaskUpgrade, task.TaskScopeApp, req.TaskID, install.ID)
+	upgradeTask, err := newAppInstanceTask(install, task.TaskUpgrade, req.TaskID)
 	if err != nil {
 		return err
 	}
 	ctx := &appUpgradeContext{
+		hooks:            hooks,
+		feishuLockPath:   feishuLockPath,
 		req:              req,
 		original:         install,
 		candidate:        install,
@@ -138,7 +224,7 @@ func upgradeInstall(req request.AppInstallUpgrade) error {
 	}
 	upgradeTask.AddSubTaskWithOps(i18n.GetMsgByKey("UpgradePrepare"), ctx.prepare, nil, 0, 0)
 	upgradeTask.AddSubTaskWithOps(
-		task.GetTaskName(install.Name, task.TaskUpgrade, task.TaskScopeApp),
+		upgradeTask.Name,
 		ctx.cutover,
 		func(t *task.Task) {
 			ctx.rollbackErr = ctx.rollback(t)
@@ -156,7 +242,7 @@ func upgradeInstall(req request.AppInstallUpgrade) error {
 
 	releaseLock = false
 	go func() {
-		defer appUpgradeLocks.Delete(install.ID)
+		defer unlock()
 		defer ctx.cleanup()
 		taskErr := upgradeTask.Execute()
 		if taskErr == nil {
@@ -165,7 +251,7 @@ func upgradeInstall(req request.AppInstallUpgrade) error {
 		if ctx.rollbackErr != nil {
 			taskErr = fmt.Errorf("%w; %s: %v", taskErr, i18n.GetMsgByKey("UpgradeRollbackFailed"), ctx.rollbackErr)
 			upgradeTask.Task.ErrorMsg = taskErr.Error()
-			_ = repo.NewITaskRepo().Update(context.Background(), upgradeTask.Task)
+			_ = taskRepo.Update(context.Background(), upgradeTask.Task)
 		}
 		if !ctx.stopAttempted || ctx.rollbackErr == nil {
 			restored := ctx.original
@@ -180,47 +266,100 @@ func upgradeInstall(req request.AppInstallUpgrade) error {
 	return nil
 }
 
-func (u *appUpgradeContext) prepare(t *task.Task) error {
+// PreviewAppUpgrade prepares target configuration without changing the installed app.
+func PreviewAppUpgrade(install model.AppInstall, detail model.AppDetail, inspect func(*types.Project, *AppUpgradeTarget) error) error {
+	upgrade := appUpgradeContext{
+		original: install,
+		detail:   detail,
+		req:      request.AppInstallUpgrade{DetailID: detail.ID},
+	}
+	defer upgrade.cleanup()
+	project, err := upgrade.stageUpgradeConfiguration(nil)
+	if err != nil {
+		return err
+	}
+	return inspect(project, upgrade.target())
+}
+
+func (u *appUpgradeContext) target() *AppUpgradeTarget {
+	return &AppUpgradeTarget{
+		Original:       u.original,
+		Candidate:      u.candidate,
+		OldEnv:         u.oldEnvContent,
+		Env:            u.envContent,
+		ComposeProject: u.composeProject,
+		LocalImageOnly: u.localImageOnly,
+	}
+}
+
+func (u *appUpgradeContext) stageUpgradeConfiguration(logger *logrus.Logger) (*types.Project, error) {
 	fileOp := files.NewFileOp()
 	u.detailDir = path.Join(u.original.App.GetAppResourcePath(), u.detail.Version)
 	if u.original.App.Resource == constant.AppResourceRemote {
-		if err := downloadApp(u.original.App, u.detail, nil, t.Logger); err != nil {
-			return err
+		if err := downloadApp(u.original.App, u.detail, nil, logger); err != nil {
+			return nil, err
 		}
 	}
 	if !fileOp.Stat(u.detailDir) {
-		return buserr.WithName("ErrFileNotFound", u.detailDir)
+		return nil, buserr.WithName("ErrFileNotFound", u.detailDir)
 	}
-	if u.detail.DockerCompose == "" {
+	isVllm := u.original.App.Key == vllmAppKeyForUpgrade
+	if isVllm || u.original.App.IsCustomApp() || u.detail.DockerCompose == "" {
 		composeContent, err := fileOp.GetContent(path.Join(u.detailDir, "docker-compose.yml"))
 		if err != nil {
-			return err
+			return nil, err
 		}
-		u.detail.DockerCompose = string(composeContent)
-		_ = appDetailRepo.Update(context.Background(), u.detail)
+		if u.detail.DockerCompose == "" {
+			err = cacheAppDetailCompose(&u.detail, composeContent)
+		} else {
+			// An offline package must still be usable after its template was cached.
+			err = validateAppDetailCompose(composeContent)
+		}
+		if err != nil {
+			return nil, err
+		}
+		if isVllm {
+			u.detail.DockerCompose = string(composeContent)
+		}
 	}
 	if strings.TrimSpace(u.detail.DockerCompose) == "" && strings.TrimSpace(u.req.DockerCompose) == "" {
-		return buserr.WithName("ErrFileNotFound", "docker-compose.yml")
+		return nil, buserr.WithName("ErrFileNotFound", "docker-compose.yml")
 	}
 
 	var err error
 	u.oldEnvContent, err = fileOp.GetContent(u.original.GetEnvPath())
 	if err != nil {
-		return err
+		return nil, err
 	}
 	u.stageDir, err = os.MkdirTemp(u.original.GetAppPath(), "."+u.original.Name+"-upgrade-")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err = fileOp.CopyDirWithNewName(u.detailDir, u.stageDir, "."); err != nil {
-		return err
+		return nil, err
 	}
-	if err = copyUpgradeStageFile(u.original.GetPath(), u.stageDir, ".env"); err != nil {
-		return err
+	if !isVllm {
+		if err = copyUpgradeStageFile(u.original.GetPath(), u.stageDir, ".env"); err != nil {
+			return nil, err
+		}
+	}
+	if isVllm && vllm.IsGB10Version(u.original.Version) {
+		for _, directory := range []string{u.original.GetPath(), u.stageDir} {
+			for _, script := range []string{"start.sh", "stop.sh"} {
+				scriptPath := path.Join(directory, "scripts", script)
+				if !fileOp.Stat(scriptPath) {
+					return nil, buserr.WithName("ErrFileNotFound", scriptPath)
+				}
+			}
+		}
 	}
 	if u.original.App.Key == constant.AppOpenclaw {
 		if err = copyUpgradeStageFile(u.original.GetPath(), u.stageDir, path.Join("data", "conf", "openclaw.json")); err != nil {
-			return err
+			return nil, err
+		}
+		u.openclawOriginal, err = os.ReadFile(path.Join(u.stageDir, "data/conf/openclaw.json"))
+		if err != nil {
+			return nil, err
 		}
 	}
 	if u.original.App.Key == constant.AppOpenresty {
@@ -230,7 +369,7 @@ func (u *appUpgradeContext) prepare(t *task.Task) error {
 			path.Join(nginxModuleConfDir, nginxModuleEnabledConfDir),
 		} {
 			if err = copyUpgradeStageFile(u.original.GetPath(), u.stageDir, relativePath); err != nil {
-				return err
+				return nil, err
 			}
 		}
 	}
@@ -239,44 +378,45 @@ func (u *appUpgradeContext) prepare(t *task.Task) error {
 	stagedInstall.Name = path.Base(u.stageDir)
 	stagedInstall.Version = u.detail.Version
 	stagedInstall.AppDetailId = u.req.DetailID
-	if stagedInstall.App.Key == vllmAppKeyForUpgrade {
-		envs := make(map[string]interface{})
-		if err = json.Unmarshal([]byte(stagedInstall.Env), &envs); err != nil {
-			return err
-		}
-		image := buildVllmUpgradeImage(loadVllmImageFromEnv(stagedInstall.Env), u.original.Version, u.detail.Version)
-		envs[vllmImageEnvKey] = image
-		paramBytes, marshalErr := json.Marshal(envs)
-		if marshalErr != nil {
-			return marshalErr
-		}
-		stagedInstall.Env = string(paramBytes)
-	}
 	if err = migrateOpenclawProtocolUpgrade(&stagedInstall, u.original.Version, u.detail.Version); err != nil {
-		return err
+		return nil, err
 	}
 
 	u.candidate = stagedInstall
 	u.candidate.Name = u.original.Name
-	u.candidate.DockerCompose, err = renderUpgradeCompose(u.candidate, u.detail, u.req.DockerCompose)
+	u.candidate.DockerCompose, err = renderUpgradeCompose(&u.candidate, u.detail, u.req.DockerCompose)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if strings.TrimSpace(u.candidate.DockerCompose) == "" {
-		return buserr.WithName("ErrFileNotFound", "docker-compose.yml")
+		return nil, buserr.WithName("ErrFileNotFound", "docker-compose.yml")
 	}
 
-	u.envContent, err = renderUpgradeEnv(&u.candidate, u.oldEnvContent)
+	u.envContent, err = renderUpgradeEnv(&u.candidate, u.oldEnvContent, u.detail, u.stageDir)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err = writeUpgradeFile(path.Join(u.stageDir, ".env"), u.envContent, constant.FilePerm); err != nil {
-		return err
+		return nil, err
 	}
 	if err = writeUpgradeFile(path.Join(u.stageDir, "docker-compose.yml"), []byte(u.candidate.DockerCompose), constant.FilePerm); err != nil {
-		return err
+		return nil, err
 	}
 	project, err := docker.GetComposeProject(u.original.Name, u.stageDir, []byte(u.candidate.DockerCompose), u.envContent, false)
+	if err != nil {
+		return nil, err
+	}
+	if isVllm {
+		image := loadVllmImageFromEnv(u.candidate.Env)
+		if project.Services[u.candidate.ServiceName].Image != image {
+			return nil, fmt.Errorf("vLLM upgrade Compose must use the target image %s", image)
+		}
+	}
+	return project, nil
+}
+
+func (u *appUpgradeContext) prepare(t *task.Task) error {
+	project, err := u.stageUpgradeConfiguration(t.Logger)
 	if err != nil {
 		return err
 	}
@@ -308,8 +448,15 @@ func (u *appUpgradeContext) prepare(t *task.Task) error {
 	if err = prepareUpgradeImages(t, images, u.req.PullImage); err != nil {
 		return err
 	}
+	if u.hooks != nil && u.hooks.Prepare != nil {
+		target := u.target()
+		if err = u.hooks.Prepare(t.TaskCtx, project, target); err != nil {
+			return err
+		}
+		u.localImageOnly = target.LocalImageOnly
+	}
 	if u.candidate.App.Key == constant.AppOpenresty {
-		if err = u.prepareOpenresty(t, stagedInstall); err != nil {
+		if err = u.prepareOpenresty(t); err != nil {
 			return err
 		}
 		if err = verifyUpgradeImages(images); err != nil {
@@ -330,11 +477,14 @@ func (u *appUpgradeContext) prepare(t *task.Task) error {
 	if u.original.App.Resource == constant.AppResourceRemote {
 		go RequestDownloadCallBack(u.detail.DownloadCallBackUrl)
 	}
+	if err = u.prepareFeishuUpgrade(); err != nil {
+		return err
+	}
 	u.phase = appUpgradePrepared
 	return nil
 }
 
-func (u *appUpgradeContext) prepareOpenresty(t *task.Task, stagedInstall model.AppInstall) error {
+func (u *appUpgradeContext) prepareOpenresty(t *task.Task) error {
 	fileOp := files.NewFileOp()
 	detailBuildDir := path.Join(u.detailDir, nginxModuleBuildDir)
 	installBuildDir := path.Join(u.stageDir, nginxModuleBuildDir)
@@ -368,25 +518,64 @@ func (u *appUpgradeContext) prepareOpenresty(t *task.Task, stagedInstall model.A
 	if err := stageNginxModuleCatalog(targetCatalogSource, targetCatalogPath); err != nil {
 		return err
 	}
+	stagedInstall := u.original
 	stagedInstall.Name = path.Base(u.stageDir)
 	stagedInstall.Version = u.candidate.Version
+	stagedInstall.AppDetailId = u.candidate.AppDetailId
 	stagedInstall.Env = u.candidate.Env
 	stagedInstall.DockerCompose = u.candidate.DockerCompose
 	return buildNginx(t, stagedInstall, targetCatalogPath)
 }
 
 func (u *appUpgradeContext) cutover(t *task.Task) error {
-	u.stopAttempted = true
-	t.LogStart(i18n.GetMsgByKey("UpgradeStop"))
-	if out, err := compose.Stop(u.original.GetComposePath()); err != nil {
-		if out != "" {
-			err = fmt.Errorf("%s: %w", out, err)
-		}
-		t.LogFailedWithErr(i18n.GetMsgByKey("UpgradeStop"), err)
+	if err := resetLocalModelAccountVerification(u.original); err != nil {
 		return err
+	}
+	if u.hooks != nil {
+		unlock, err := LockAppContainerOperation(t.TaskCtx, u.original.ContainerName)
+		if err != nil {
+			return err
+		}
+		defer unlock()
+		if u.hooks.BeforeStop != nil {
+			target := u.target()
+			if err := u.hooks.BeforeStop(t.TaskCtx, target); err != nil {
+				return err
+			}
+			u.composeProject = target.ComposeProject
+		}
+		if err := t.TaskCtx.Err(); err != nil {
+			return err
+		}
+	}
+	useGB10Lifecycle := u.original.App.Key == vllmAppKeyForUpgrade && vllm.IsGB10Version(u.original.Version)
+	stop := func() error {
+		if useGB10Lifecycle {
+			return runScript(t, &u.original, "stop")
+		}
+		out, err := compose.Stop(u.original.GetComposePath(), u.composeProject)
+		if err != nil && out != "" {
+			return fmt.Errorf("%s: %w", out, err)
+		}
+		return err
+	}
+	t.LogStart(i18n.GetMsgByKey("UpgradeStop"))
+	var stopErr error
+	if u.hooks != nil && u.hooks.Stop != nil {
+		u.stopAttempted, stopErr = u.hooks.Stop(t.TaskCtx, u.target(), stop)
+	} else {
+		u.stopAttempted = true
+		stopErr = stop()
+	}
+	if stopErr != nil {
+		t.LogFailedWithErr(i18n.GetMsgByKey("UpgradeStop"), stopErr)
+		return stopErr
 	}
 	t.LogSuccess(i18n.GetMsgByKey("UpgradeStop"))
 	u.phase = appUpgradeStopped
+	if err := u.checkFeishuUpgradeSource(); err != nil {
+		return err
+	}
 
 	var err error
 	if u.original.App.Key == constant.AppOpenresty {
@@ -412,14 +601,36 @@ func (u *appUpgradeContext) cutover(t *task.Task) error {
 	}
 
 	u.downAttempted = true
-	if out, downErr := compose.Down(u.original.GetComposePath()); downErr != nil {
-		if out != "" {
-			downErr = fmt.Errorf("%s: %w", out, downErr)
+	down := func() error {
+		if useGB10Lifecycle {
+			return nil
 		}
-		return downErr
+		out, err := compose.Down(u.original.GetComposePath(), u.composeProject)
+		if err != nil && out != "" {
+			return fmt.Errorf("%s: %w", out, err)
+		}
+		return err
+	}
+	if u.hooks != nil && u.hooks.Down != nil {
+		err = u.hooks.Down(t.TaskCtx, u.target(), down)
+	} else {
+		err = down()
+	}
+	if err != nil {
+		return err
 	}
 	u.phase = appUpgradeDown
 
+	if u.hooks != nil {
+		if err := t.TaskCtx.Err(); err != nil {
+			return err
+		}
+		if u.hooks.BeforeMutation != nil {
+			if err := u.hooks.BeforeMutation(t.TaskCtx, u.target()); err != nil {
+				return err
+			}
+		}
+	}
 	u.phase = appUpgradeMutated
 	if err = u.applyStagedFiles(); err != nil {
 		return err
@@ -433,19 +644,40 @@ func (u *appUpgradeContext) cutover(t *task.Task) error {
 	if err = writeUpgradeFile(u.original.GetComposePath(), []byte(u.candidate.DockerCompose), constant.FilePerm); err != nil {
 		return err
 	}
+	if u.hooks != nil {
+		if err := t.TaskCtx.Err(); err != nil {
+			return err
+		}
+	}
 
 	logStr := fmt.Sprintf("%s %s", i18n.GetMsgByKey("Run"), i18n.GetMsgByKey("App"))
 	t.LogStart(logStr)
-	if out, upErr := compose.UpWithoutBuild(u.original.GetComposePath()); upErr != nil {
-		if out != "" {
-			upErr = fmt.Errorf("%s: %w", out, upErr)
+	var startErr error
+	if useGB10Lifecycle {
+		startErr = runScript(t, &u.candidate, "start")
+	} else {
+		start := compose.UpWithoutBuild
+		if u.localImageOnly {
+			start = compose.UpWithLocalImage
 		}
-		t.LogFailedWithErr(logStr, upErr)
-		return upErr
+		out, err := start(u.original.GetComposePath(), u.composeProject)
+		startErr = err
+		if err != nil && out != "" {
+			startErr = fmt.Errorf("%s: %w", out, err)
+		}
+	}
+	if startErr != nil {
+		t.LogFailedWithErr(logStr, startErr)
+		return startErr
 	}
 	t.LogSuccess(logStr)
 	u.phase = appUpgradeStarted
 
+	if u.hooks != nil && u.hooks.AfterStart != nil {
+		if err := u.hooks.AfterStart(t.TaskCtx, u.target()); err != nil {
+			return err
+		}
+	}
 	containerNames, discoverErr := discoverUpgradeContainerNames(u.candidate, u.envContent)
 	if discoverErr != nil {
 		t.Logf("WARNING: discover upgraded application containers failed: %v", discoverErr)
@@ -453,6 +685,9 @@ func (u *appUpgradeContext) cutover(t *task.Task) error {
 		u.candidate.ContainerName = strings.Join(containerNames, ",")
 	} else {
 		t.Log("WARNING: no containers found for the upgraded application")
+	}
+	if err = u.verifyFeishuUpgrade(t); err != nil {
+		return err
 	}
 	u.candidate.Status = constant.StatusRunning
 	u.candidate.Message = ""
@@ -464,7 +699,7 @@ func (u *appUpgradeContext) cutover(t *task.Task) error {
 		}
 		activeCatalogPath := path.Join(u.candidate.GetPath(), nginxModuleBuildDir, nginxModuleCatalogFile)
 		if err = activateNginxModuleCatalogAndCommit(liveCatalogPath, activeCatalogPath, func() error {
-			return appInstallRepo.Save(context.Background(), &u.candidate)
+			return AppVersionUnavailableError(appInstallRepo.SaveUpgrade(context.Background(), &u.candidate))
 		}); err != nil {
 			return err
 		}
@@ -475,8 +710,13 @@ func (u *appUpgradeContext) cutover(t *task.Task) error {
 		if gzipErr := upgradeStockNginxGzipConfig(u.candidate); gzipErr != nil {
 			t.Logf("WARNING: update stock gzip configuration failed, keeping the current one: %v", gzipErr)
 		}
-	} else if err = appInstallRepo.Save(context.Background(), &u.candidate); err != nil {
-		return err
+	} else if err = appInstallRepo.SaveUpgrade(context.Background(), &u.candidate); err != nil {
+		return AppVersionUnavailableError(err)
+	}
+	if u.hooks != nil && u.hooks.AfterCommit != nil {
+		if err := u.hooks.AfterCommit(t.TaskCtx, u.target()); err != nil {
+			return err
+		}
 	}
 	if discoverErr == nil && len(containerNames) > 0 {
 		if syncErr := syncAppInstallStatus(&u.candidate, true); syncErr != nil {
@@ -556,30 +796,64 @@ func (u *appUpgradeContext) rollback(t *task.Task) (rollbackErr error) {
 			t.LogSuccess(logStr)
 		}
 	}()
+	if u.hooks != nil && u.hooks.Rollback != nil {
+		if handled, err := u.hooks.Rollback(t.TaskCtx, u.target(), u.phase >= appUpgradeMutated); handled || err != nil {
+			return err
+		}
+	}
+	if u.original.App.Key == vllmAppKeyForUpgrade && vllm.IsGB10Version(u.original.Version) {
+		return u.rollbackVllmGB10(t)
+	}
 	if !u.downAttempted {
-		if out, err := compose.Operate(u.original.GetComposePath(), "start"); err != nil {
+		if out, err := compose.Operate(u.original.GetComposePath(), "start", u.composeProject); err != nil {
 			if out != "" {
 				err = fmt.Errorf("%s: %w", out, err)
 			}
 			return err
 		}
-		return u.finishRollback()
+		return u.finishPreMutationRollback(t.TaskCtx)
 	}
 	if u.phase < appUpgradeMutated {
-		if out, err := compose.UpWithoutBuild(u.original.GetComposePath()); err != nil {
+		if out, err := compose.UpWithoutBuild(u.original.GetComposePath(), u.composeProject); err != nil {
 			if out != "" {
 				err = fmt.Errorf("%s: %w", out, err)
 			}
 			return err
 		}
-		return u.finishRollback()
+		return u.finishPreMutationRollback(t.TaskCtx)
 	}
 
 	if out, err := compose.Down(u.original.GetComposePath()); err != nil {
 		if out != "" {
 			err = fmt.Errorf("%s: %w", out, err)
 		}
+		if u.feishuOriginal != nil {
+			return err
+		}
 		rollbackErr = err
+	}
+	if u.feishuOriginal != nil {
+		if u.backupFile == "" {
+			return buserr.New("ErrFeishuUpgradeBackup")
+		}
+		if err := u.restoreManagedFiles(); err != nil {
+			return err
+		}
+		if err := handleAppRecover(&u.original, t, u.backupFile, true, "", "", false); err != nil {
+			return err
+		}
+		if err := pinFeishuRollbackImage(u.original.GetComposePath(), u.feishuOldImage); err != nil {
+			return err
+		}
+		restoredCompose, err := os.ReadFile(u.original.GetComposePath())
+		if err != nil {
+			return err
+		}
+		u.original.DockerCompose = string(restoredCompose)
+		if _, err := compose.UpWithoutBuild(u.original.GetComposePath()); err != nil {
+			return err
+		}
+		return u.finishRollback()
 	}
 	if u.backupFile != "" {
 		_ = u.restoreManagedFiles()
@@ -601,7 +875,47 @@ func (u *appUpgradeContext) rollback(t *task.Task) (rollbackErr error) {
 	return errors.Join(rollbackErr, u.finishRollback())
 }
 
+func (u *appUpgradeContext) finishPreMutationRollback(ctx context.Context) error {
+	if err := u.finishRollback(); err != nil {
+		return err
+	}
+	if u.hooks != nil && u.hooks.AfterPreMutationRollback != nil {
+		return u.hooks.AfterPreMutationRollback(ctx, u.target())
+	}
+	return nil
+}
+
+func (u *appUpgradeContext) rollbackVllmGB10(t *task.Task) error {
+	current := u.original
+	if u.phase >= appUpgradeMutated {
+		current = u.candidate
+	}
+	stopErr := runScript(t, &current, "stop")
+	if u.phase >= appUpgradeMutated {
+		if err := u.restoreManagedFiles(); err != nil {
+			return errors.Join(stopErr, err)
+		}
+		if u.backupFile != "" {
+			if err := handleAppRecover(&u.original, t, u.backupFile, true, "", "", false); err != nil {
+				return errors.Join(stopErr, err)
+			}
+		}
+	}
+	if err := runScript(t, &u.original, "start"); err != nil {
+		return errors.Join(stopErr, err)
+	}
+	if stopErr != nil {
+		return stopErr
+	}
+	return u.finishRollback()
+}
+
 func (u *appUpgradeContext) finishRollback() error {
+	if u.feishuOriginal != nil {
+		if err := waitOpenclawReady(u.original.ContainerName); err != nil {
+			return err
+		}
+	}
 	restored := u.original
 	if err := appInstallRepo.Save(context.Background(), &restored); err != nil {
 		return err
@@ -643,6 +957,13 @@ func (u *appUpgradeContext) deleteOldImages(t *task.Task) {
 }
 
 func (u *appUpgradeContext) cleanup() {
+	if u.feishuLockPath != "" {
+		feishuSwitches.Delete(u.feishuLockPath)
+	}
+	if u.rollbackErr != nil && (u.feishuOriginal != nil ||
+		(u.original.App.Key == vllmAppKeyForUpgrade && vllm.IsGB10Version(u.original.Version))) {
+		return
+	}
 	if u.snapshot != nil {
 		u.snapshot.Cleanup()
 	}
@@ -717,7 +1038,7 @@ func verifyUpgradeImages(images []string) error {
 	return nil
 }
 
-func renderUpgradeEnv(install *model.AppInstall, original []byte) ([]byte, error) {
+func renderUpgradeEnv(install *model.AppInstall, original []byte, detail model.AppDetail, targetDir string) ([]byte, error) {
 	originalEnv := make(map[string]string)
 	if len(original) > 0 {
 		var err error
@@ -727,12 +1048,60 @@ func renderUpgradeEnv(install *model.AppInstall, original []byte) ([]byte, error
 		}
 	}
 	params := make(map[string]string, len(originalEnv))
+	var targetImage string
+	if install.App.Key == vllmAppKeyForUpgrade {
+		defaults, err := godotenv.Read(path.Join(targetDir, ".env"))
+		if err != nil && !os.IsNotExist(err) {
+			return nil, err
+		}
+		targetImage, err = resolveVllmUpgradeImage([]byte(detail.DockerCompose), install.ServiceName, defaults, xpack.MultiNodeProvider.GetImagePrefix())
+		if err != nil {
+			return nil, err
+		}
+		params[constant.ContainerName] = install.ContainerName
+		if !vllm.IsGB10Version(install.Version) {
+			params[constant.CPUS] = "0"
+			params[constant.MemoryLimit] = "0"
+		}
+		maps.Copy(params, defaults)
+	}
 	maps.Copy(params, originalEnv)
-	envs := make(map[string]interface{})
-	if err := json.Unmarshal([]byte(install.Env), &envs); err != nil {
+	envs, err := parseAppInstallEnv(install.Env)
+	if err != nil {
 		return nil, err
 	}
-	handleMap(envs, params)
+	MergeAppEnvironment(envs, params)
+	if targetImage != "" {
+		for _, key := range []string{vllmImageEnvKey, vllmGB10ImageEnvKey} {
+			params[key] = targetImage
+			envs[key] = targetImage
+		}
+		content, err := json.Marshal(envs)
+		if err != nil {
+			return nil, err
+		}
+		install.Env = string(content)
+	} else if params["PANEL_REDIS_HOST"] != "" && params["PANEL_REDIS_HOST_NAME"] == "" {
+		// Keep explicit values from the live .env when upgrading an older installation.
+		redis := make(map[string]interface{})
+		for _, key := range []string{"PANEL_REDIS_HOST", "PANEL_REDIS_PORT", "PANEL_REDIS_ROOT_PASSWORD"} {
+			if value, ok := originalEnv[key]; ok {
+				redis[key] = value
+			} else if value, ok := params[key]; ok {
+				redis[key] = value
+			}
+		}
+		if err := resolveRedisParams(redis, detail.Params, true); err != nil {
+			return nil, err
+		}
+		maps.Copy(envs, redis)
+		MergeAppEnvironment(redis, params)
+		content, err := json.Marshal(envs)
+		if err != nil {
+			return nil, err
+		}
+		install.Env = string(content)
+	}
 	if install.App.Key == "openlist" {
 		// The upgrade script updates this too late for the pre-pull phase.
 		image := "openlistteam/openlist:v" + strings.TrimPrefix(install.Version, "v")
@@ -771,21 +1140,26 @@ func renderUpgradeEnv(install *model.AppInstall, original []byte) ([]byte, error
 		}
 		install.Env = string(content)
 	}
-	content, err := godotenv.Marshal(params)
+	content, err := env.MarshalWithOrder(params, nil)
 	if err != nil {
 		return nil, err
 	}
 	return []byte(content), nil
 }
 
-func renderUpgradeCompose(install model.AppInstall, detail model.AppDetail, customCompose string) (string, error) {
+func renderUpgradeCompose(install *model.AppInstall, detail model.AppDetail, customCompose string) (string, error) {
 	if customCompose != "" {
-		return customCompose, nil
-	}
-	if install.App.Key == vllmAppKeyForUpgrade {
+		install.DockerCompose = customCompose
+		if err := repairLegacyComposePrimary(install); err != nil {
+			return "", err
+		}
 		return install.DockerCompose, nil
 	}
 	return getUpgradeCompose(install, detail)
+}
+
+func WriteUpgradeFile(filePath string, content []byte, mode os.FileMode) error {
+	return writeUpgradeFile(filePath, content, mode)
 }
 
 func writeUpgradeFile(filePath string, content []byte, mode os.FileMode) error {

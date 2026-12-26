@@ -1,5 +1,5 @@
 # ralat asas
-ErrInvalidParams: 'Permintaan tidak sah: {{ .detail }}'
+ErrInvalidParams: 'Permintaan tidak sah{{ if .detail }}: {{ .detail }}{{ end }}'
 ErrMcpGatewayArgsParse: 'Format argumen tersuai MCP tidak sah'
 ErrMcpGatewayArgsConflict: 'Argumen {{ .name }} diurus oleh 1Panel dan tidak boleh ditetapkan dalam argumen tersuai'
 ErrTokenParse: 'Token tidak sah: {{ .detail }}'
@@ -46,7 +46,7 @@ ErrHttpReqNotFound: 'Sumber yang diminta {{ .err }} tidak dapat ditemui'
 
 # lompat pantas
 ErrMinQuickJump: 'Tambah sekurang-kurangnya satu pintasan pantas'
-ErrMaxQuickJump: 'Maksimum 4 pintasan pantas'
+ErrMaxQuickJump: 'Maksimum 5 pintasan pantas'
 
 # umum
 ErrShutDown: 'Arahan diberhentikan manual'
@@ -70,14 +70,14 @@ Decrypt: 'Dekripsi'
 
 # ejen
 ErrAgentAccountBound: 'Akaun terikat kepada ejen'
-ErrTerminalAIAccountInUse: 'Akaun model ini sedang digunakan oleh Terminal AI. Tukar akaun dalam tetapan Terminal AI atau nyahaktifkan Terminal AI, kemudian cuba lagi.'
-ErrFileAIAccountInUse: 'Akaun model ini sedang digunakan oleh AI pengurusan fail. Tukar akaun dalam tetapannya atau nyahaktifkan AI tersebut, kemudian cuba lagi.'
+ErrTerminalAIAccountInUse: 'Perkhidmatan model ini sedang digunakan oleh Terminal AI. Tukar akaun dalam tetapan Terminal AI atau nyahaktifkan Terminal AI, kemudian cuba lagi.'
+ErrFileAIAccountInUse: 'Perkhidmatan model ini sedang digunakan oleh AI pengurusan fail. Tukar akaun dalam tetapannya atau nyahaktifkan AI tersebut, kemudian cuba lagi.'
 ErrAgentAccountUnavailable: 'Sambungan akaun tidak tersedia: {{ .err }}'
 ErrAgentProviderNotSupported: 'Penyedia ejen tidak disokong'
 ErrAgentAccountRequired: 'Pilih akaun ejen terlebih dahulu'
 ErrAgentAccountNotVerified: 'Akaun ejen belum disahkan'
 ErrAgentAccountModelsRequired: 'Sila konfigur sekurang-kurangnya satu model'
-ErrAgentAccountSingleInitialModel: 'Hanya satu model awal boleh dikonfigurasi semasa mencipta akaun'
+ErrAgentAccountSingleInitialModel: 'Penyedia ini membenarkan paling banyak satu model dikonfigurasi'
 ErrAgentModelNotInAccount: 'Model tidak dikonfigurasikan dalam akaun yang dipilih'
 ErrAgentVerifyModelInUse: 'Model ini digunakan untuk mengesahkan akaun. Pilih model pengesahan lain sebelum memadamkannya'
 ErrAgentFallbackModelDuplicate: 'Model fallback tidak boleh berulang'
@@ -106,6 +106,7 @@ ErrBackupCheck: 'Ujian sambungan gagal: {{ .err }}'
 ErrBackupLocalDelete: 'Tidak boleh padam sandaran tempatan'
 ErrBackupLocalCreate: 'Tidak boleh buat sandaran tempatan'
 ErrAlertConfigInUse: 'Konfigurasi amaran sedang digunakan dan tidak boleh dipadamkan'
+ErrClusterBackupPlanAlertUnavailable: "Saluran makluman pada nod utama tidak dapat diakses. Semak versi dan status Agent."
 ErrAlertConfigPhoneExist: 'Nombor telefon sudah wujud'
 
 # aplikasi
@@ -116,10 +117,12 @@ ErrPortInOtherApp: 'Port {{ .port }} sudah diduduki oleh aplikasi {{ .apps }}'
 ErrDbUserNotValid: 'Pangkalan data sedia ada, nama pengguna dan kata laluan tidak sepadan'
 ErrMysqlUserUsedByApps: 'Pengguna pangkalan data ini sedang digunakan oleh [{{ .detail }}]; hosnya tidak boleh diubah, dan pengguna ini tidak boleh dipadamkan atau dibatalkan kebenarannya'
 ErrUpdateBuWebsite: 'Aplikasi telah berjaya dikemas kini, tetapi pengubahsuaian fail konfigurasi tapak web gagal. Sila semak konfigurasi'
+ErrWebsitePathAuthConfig: "Semak konfigurasi pengesahan laluan laman web: {{ .detail }}"
 Err1PanelNetworkFailed: 'Pembuatan rangkaian kontena lalai gagal {{ .detail }}'
 ErrFileParse: 'Penghuraian fail karang docker aplikasi gagal'
 ErrInstallDirNotFound: 'Direktori pemasangan tidak wujud. Jika anda perlu menyahpasang, sila pilih Paksa Nyahpasang'
 AppStoreIsUpToDate: 'Gedung aplikasi sudah pun versi terkini'
+ErrOfflineAppStore: "Dayakan repositori aplikasi tersuai pada nod luar talian ini dahulu"
 LocalAppVersionNull: 'Aplikasi ''{{ .name }} tidak disegerakkan ke versi Tidak dapat menambah pada senarai apl'''
 LocalAppVersionErr: '{{ .name }} versi penyegerakan {{ .version }} gagal {{ .err }}'
 ErrFileNotFound: 'Fail {{ .name }} tidak wujud'
@@ -132,14 +135,15 @@ ErrContainerMsg: 'Bekas ''{{ .name }} adalah tidak normal. Sila semak log pada h
 ErrAppBackup: '{{ .name }} sandaran aplikasi gagal {{ .err }}'
 ErrVersionTooLow: 'Versi 1Panel semasa terlalu rendah untuk mengemas kini App Store. Sila tingkatkan versi sebelum beroperasi.'
 ErrAppNameExist: 'Nama aplikasi sudah wujud'
+ErrClusterInstallNameInUse: "Nama ini sudah digunakan pada pelayan yang dipilih. Pilih nama lain untuk ahli kluster."
 ErrAppInstallNameExist: 'Nama pemasangan aplikasi {{ .name }} sudah wujud'
 AppStoreIsSyncing: 'App Store sedang menyegerak, sila cuba sebentar lagi'
 ErrGetCompose: 'Gagal mendapatkan fail docker-compose.yml {{ .detail }}'
 ErrComposeProjectNameParse: 'Gagal menghurai nama projek daripada output konfigurasi Docker Compose: {{ .detail }}'
 ErrComposeProjectNameEmpty: 'Nama projek tidak dapat diperoleh daripada konfigurasi Docker Compose atau direktori induk fail. Masukkan nama dan cuba lagi.'
 ErrComposeNameInvalid: 'Nama projek Compose tidak sah: mesti bermula dengan huruf kecil atau nombor, hanya mengandungi huruf kecil, nombor, tanda sempang dan garis bawah, serta sepanjang 1-256 aksara.'
-ErrAppVersionUnavailable: 'Versi aplikasi ini telah dialih keluar daripada perkhidmatan jauh. Sila pilih versi lain dan cuba lagi.'
-ErrVllmGB10ProOnly: 'Versi vLLM ini hanya tersedia dalam 1Panel Edisi Profesional.'
+ErrAppVersionUnavailable: "Versi aplikasi ini tidak tersedia. Pilih versi lain dan cuba lagi."
+ErrInstalledVersionDetailMissing: "Butiran versi {{ .name }} yang dipasang tiada. Borang parameter aplikasi tidak dapat dimuatkan."
 ErrAIGatewayDatabaseTypeMismatch: 'AI Gateway hanya boleh dinaik taraf dalam jenis pangkalan data yang sama (SQLite atau PostgreSQL).'
 ErrAIGatewayRecoverDatabaseTypeMismatch: 'Sandaran AI Gateway dan aplikasi sasaran mesti menggunakan jenis pangkalan data yang sama (SQLite atau PostgreSQL).'
 ErrHermesUpgradeVersion: 'Hermes Agent hanya boleh dinaik taraf kepada keluaran lebih baharu yang dikenal pasti dan dibenarkan oleh tetapan naik taraf antara versi utama. Untuk kembali kepada versi lama, pulihkan sandaran.'
@@ -160,7 +164,13 @@ PullImageTimeout: 'Tarik tamat masa imej, sila cuba tingkatkan pecutan imej atau
 ErrAppIsDown: 'Status permohonan {{ .name }} tidak normal, sila semak'
 ErrCustomApps: 'Ada aplikasi yang dipasang, sila nyahpasangnya dahulu'
 ErrCustomRuntimes: 'Terdapat persekitaran masa jalan yang dipasang, sila padamkannya dahulu'
+ErrAppStoreSwitchBlocked: "Alih keluar item yang dipasang pada nod ini sebelum menukar repositori (persekitaran masa jalan: {{.runtimes}}, aplikasi bukan setempat: {{.apps}})."
 ErrAppVersionDeprecated: 'Aplikasi {{ .name }} tidak sesuai dengan versi 1Panel saat ini, dilewati'
+ErrDockerDebugLocal: "Hanya soket Docker tempatan lalai disokong."
+ErrDockerLiveRestoreSwarm: "Pastikan Swarm tidak aktif sebelum mengaktifkan Live Restore."
+ErrDockerDebugLevel: "Tetapkan log-level kepada info atau debug sebelum mengaktifkan mod nyahpepijat."
+ErrDockerDebugRestored: "Perubahan gagal. Tetapan dan status nyahpepijat asal telah dipulihkan. {{ .detail }}"
+ErrDockerDebugRecovery: "Pemulihan tidak dapat disahkan. Semak daemon.json dan status Docker. {{ .detail }}"
 ErrDockerFailed: 'Keadaan Docker tidak normal, sila periksa status perkhidmatan'
 ErrDockerComposeCmdNotFound: 'Perintah Docker Compose tidak wujud, sila pasang perintah ini di mesin tuan terlebih dahulu'
 UseExistImage: 'Imej sudah wujud, menggunakan imej sedia ada'
@@ -170,6 +180,10 @@ UpgradeWaitReady: 'Tunggu aplikasi sedia'
 UpgradeBackupDisabled: 'Sandaran naik taraf dilumpuhkan; perubahan data oleh skrip naik taraf tidak dapat diundur sepenuhnya'
 UpgradeRollbackFailed: 'Undur gagal'
 ErrDatabaseNotFound: 'Pangkalan data {{ .name }} tidak wujud'
+
+# vLLM
+ErrVllmGB10ProOnly: 'Versi vLLM ini hanya tersedia dalam 1Panel Edisi Profesional.'
+ErrVllmGB10ModelUnsupported: 'Versi ini hanya menyokong DeepSeek-V4-Flash-0731 atau DeepSeek-V4-Flash-Vision-Exp. Pilih direktori model yang sepadan.'
 
 # SSH
 ExportIP: 'IP Log Masuk'
@@ -186,11 +200,16 @@ ErrSensitiveFileRead: 'Membaca fail sensitif tidak dibenarkan'
 ErrFileToLarge: 'Fail lebih besar daripada 10M dan tidak boleh dibuka'
 ErrPathNotFound: 'Direktori tidak wujud'
 ErrMovePathFailed: 'Laluan sasaran tidak boleh mengandungi laluan asal'
+ErrFileSameTarget: "Sumber dan destinasi merujuk kepada fail atau folder yang sama."
 ErrLinkPathNotFound: 'Laluan sasaran tidak wujud'
+ErrFileBackupNotRegular: "Hanya fail biasa boleh disandarkan."
+ErrFileBackupSourceChanged: "Fail sumber berubah semasa sandaran. Cuba lagi."
 ErrFileIsExist: 'Fail atau folder sudah wujud'
 ErrFileUpload: '{{ .name }} gagal memuat naik fail {{ .detail }}'
 ErrFileDownloadDir: 'Folder muat turun tidak disokong'
 ErrFileSharePath: 'Laluan fail tidak sah atau sasaran bukan fail'
+ErrFileShareTargetConfirmation: "Sahkan fail sasaran sebelum membuat pautan perkongsian"
+ErrFileShareUnavailable: "Fail yang dikongsi tidak tersedia"
 ErrFileShareInvalid: 'Pautan kongsi tidak sah atau telah tamat tempoh'
 ErrFileShareExpired: 'Pautan kongsi telah tamat tempoh'
 ErrFileSharePassword: 'Kata laluan kongsi tidak betul'
@@ -199,6 +218,7 @@ ErrFileSharePasswordPolicy: 'Kata laluan mestilah sekurang-kurangnya 4 aksara'
 ErrFileShareRateLimit: 'Terlalu banyak permintaan, sila cuba lagi kemudian'
 ErrCmdNotFound: 'Arahan {{ .name }} tidak wujud, sila pasang arahan ini pada hos dahulu'
 ErrSourcePathNotFound: 'Direktori sumber tidak wujud'
+ErrFavoriteDeleteProtected: "Pemadaman ini menjejaskan kegemaran yang dilindungi. Buang item berkenaan daripada kegemaran dahulu."
 ErrFavoriteExist: 'Laluan ini telah digemari'
 ErrInvalidChar: 'Aksara haram tidak dibenarkan'
 ErrPathNotDelete: 'Direktori yang dipilih tidak boleh dipadamkan'
@@ -206,6 +226,7 @@ ErrLogFileToLarge: 'Fail log melebihi 500MB dan tidak boleh dibuka'
 FileDropFailed: 'Gagal membersihkan fail {{ .name }}: {{ .err }}'
 FileDropSuccess: 'Berjaya membersihkan fail {{ .name }}, {{ .count }} fail dibersihkan, {{ .size }} ruang cakera dibebaskan'
 FileDropSum: 'Pembersihan fail selesai, sejumlah {{ .count }} fail dibersihkan, sejumlah {{ .size }} ruang cakera dibebaskan'
+ErrArchivePasswordRequired: 'Arkib ini disulitkan. Masukkan kata laluan arkib.'
 ErrBadDecrypt: 'Kata laluan penyahsulitan pakej termampat salah, penyahmampatan gagal, sila periksa dan cuba lagi'
 
 # laman web
@@ -245,6 +266,8 @@ Set: 'Tetapan'
 # sijil SSL
 ErrSSLCannotDelete: 'Sijil {{ .name }} sedang digunakan oleh tapak web dan tidak boleh dipadamkan'
 ErrAccountCannotDelete: 'Akaun dikaitkan dengan sijil dan tidak boleh dipadamkan'
+ErrDnsRecordUnsupported: 'Pengurusan rekod DNS belum disokong untuk penyedia ini'
+ErrDnsAccountNotFound: 'Akaun penyedia DNS tidak ditemui'
 ErrSSLApply: 'Pembaharuan sijil berjaya, muat semula openresty gagal, sila semak konfigurasi'
 ErrEmailIsExist: 'Peti mel sudah wujud'
 ErrSSLKeyNotFound: 'Fail kunci peribadi tidak wujud'
@@ -252,6 +275,7 @@ ErrSSLCertificateNotFound: 'Fail sijil tidak wujud'
 ErrSSLKeyFormat: 'Pengesahan fail kunci peribadi gagal'
 ErrSSLCertificateFormat: 'Format fail sijil tidak betul, sila gunakan format pem'
 ErrEabKidOrEabHmacKeyCannotBlank: 'EabKid atau EabHmacKey tidak boleh kosong'
+ErrOpenrestyInstall: "Sila pasang OpenResty daripada gedung aplikasi terlebih dahulu"
 ErrOpenrestyNotFound: 'Mod HTTP memerlukan OpenResty dipasang terlebih dahulu'
 ApplySSLStart: 'Mula memohon sijil, nama domain [{{ .domain }}] kaedah permohonan [{{ .type }}]'
 dnsAccount: 'DNS automatik'
@@ -287,6 +311,13 @@ ErrLocalExist: 'Nama sudah wujud dalam pangkalan data tempatan, sila ubah suai d
 RemoteBackup: 'Untuk menyandarkan pangkalan data jauh, perkhidmatan pangkalan data bekas tempatan perlu dimulakan terlebih dahulu menggunakan imej {{ .name }}, sila tunggu...'
 RemoteRecover: 'Untuk memulihkan pangkalan data jauh, perkhidmatan pangkalan data bekas tempatan perlu dimulakan terlebih dahulu menggunakan imej {{ .name }}, sila tunggu...'
 Arg: 'Hujah'
+
+#PostgreSQL
+ErrPgUserProtected: "Pengguna sistem dan pengguna sambungan semasa dilindungi daripada operasi ini"
+ErrPgSuperUserGrant: "Pengguna super boleh mengakses semua pangkalan data dan tidak memerlukan pemberian atau pembatalan kebenaran individu"
+ErrPgUserUsed: "Aplikasi atau laman web terpaut menggunakan pengguna ini; tukar akaun sambungan dahulu"
+ErrPgUserBound: "Batalkan kebenaran pangkalan data pengguna ini dahulu"
+ErrPgUserPasswordSync: "Kata laluan pengguna telah diubah, tetapi penyegerakan kata laluan gagal untuk aplikasi berikut: {{ .detail }}"
 
 # Redis
 ErrTypeOfRedis: 'Jenis fail pemulihan tidak sepadan dengan kaedah kegigihan semasa, sila ubah suai dan cuba lagi'
@@ -340,6 +371,14 @@ ComposeRecoverCleanup: 'Bersihkan ruang kerja pemulihan compose'
 # runtime
 ErrFileNotExist: 'Fail {{ .detail }} tidak wujud Sila semak integriti fail sumber'
 ErrImageBuildErr: 'Pembinaan imej gagal'
+PHPBuildImage: "Membina imej PHP"
+PHPBuildBaseImage: "Mendapatkan imej asas {{ .name }}"
+PHPBuildStep: "Membina imej PHP (langkah {{ .name }})"
+PHPBuildStartContainer: "Memulakan kontena PHP"
+PHPBuildInstallExtensions: "Memasang sambungan PHP"
+PHPBuildCommitImage: "Menyimpan imej dengan sambungan PHP"
+PHPBuildApplyConfig: "Menggunakan konfigurasi dan memulakan persekitaran PHP"
+PHPBuildSeeLog: "Lihat build.log untuk butiran"
 ErrImageExist: 'Imej sudah wujud Sila ubah nama imej.'
 ErrDelWithWebsite: 'Persekitaran pengendalian sudah dikaitkan dengan tapak web dan tidak boleh dipadamkan'
 ErrRuntimeStart: 'Permulaan gagal'
@@ -478,6 +517,9 @@ AgentPluginUninstall: 'Nyahpasang pemalam'
 TaskRestart: 'Mulakan semula'
 TaskProtect: 'Lindungi'
 TaskBackup: 'Sandaran'
+ClusterBackupPlanAlertType: "Sandaran kluster"
+ClusterBackupPlanWarningTitle: "{{ .name }} selesai dengan amaran"
+ClusterBackupPlanWarningAlert: "Pelan sandaran kluster {{ .name }} selesai dengan amaran pada {{ .node }} ({{ .ip }}). Lihat laporan pelan."
 TaskRecover: 'Pulihkan'
 TaskRollback: 'Pulangkan semula'
 TaskPull: 'Tarik'
@@ -490,6 +532,7 @@ TaskImport: 'Import data'
 TaskExport: 'Eksport'
 Website: 'Laman web'
 App: 'Aplikasi'
+TaskClusterMemberOperation: "{{ .operation }} ahli kluster [{{ .name }}]"
 Runtime: 'Persekitaran masa jalan'
 Database: 'Pangkalan Data'
 ConfigFTP: 'Buat pengguna FTP {{ .name }}'
@@ -638,6 +681,8 @@ ErrWebhookTestFailed: 'Sila semak konfigurasi Webhook. Lihat log sistem untuk bu
 
 # tugas - runtime
 ErrInstallExtension: 'Tugas pemasangan sudah sedang berjalan, silakan tunggu tugas selesai'
+PHPExtensionsInstallWarning: "Sesetengah sambungan PHP gagal dipasang: {{ .name }}"
+PHPExtensionsInstallManually: "Cuba lagi dari halaman Sambungan supaya pemasangan yang berjaya disimpan dalam imej. Untuk menyelesaikan masalah secara manual, jalankan arahan berikut pada hos Docker:"
 
 # templat mel amaran
 PanelAlertTitle: 'Notifikasi Amaran Panel'
@@ -651,6 +696,7 @@ SSLAlert: 'Panel {{ .node }}{{ .ip }} Anda, {{ .num }} sijil SSL akan tamat temp
 DiskUsedAlert: 'Panel {{ .node }}{{ .ip }} Anda, penggunaan cakera {{ .name }} telah mencapai {{ .used }}. Sila log masuk ke panel untuk butiran lanjut.'
 ResourceAlert: 'Panel {{ .node }}{{ .ip }} Anda, kadar penggunaan purata {{ .name }} dalam tempoh {{ .time }} minit ialah {{ .used }}. Sila log masuk ke panel untuk butiran lanjut.'
 PanelVersionAlert: 'Panel {{ .node }}{{ .ip }} Anda, versi panel terkini tersedia untuk dinaik taraf. Sila log masuk ke panel untuk butiran lanjut.'
+AppUpdateAlert: "Kemas kini tersedia untuk {{ .num }} aplikasi pada nod {{ .node }}{{ .ip }}. Lihat butiran di App Store → Kemaskini."
 PanelPwdExpirationAlert: 'Panel {{ .node }}{{ .ip }} Anda, kata laluan panel akan tamat tempoh dalam {{ .day }} hari. Sila log masuk ke panel untuk butiran lanjut.'
 CommonAlert: 'Panel {{ .node }}{{ .ip }} Anda, {{ .msg }}. Sila log masuk ke panel untuk butiran lanjut.'
 NodeExceptionAlert: 'Panel {{ .node }}{{ .ip }} Anda, {{ .num }} nod tidak normal. Sila log masuk ke panel untuk butiran lanjut.'
@@ -663,8 +709,23 @@ DeviceNotFound: 'Peranti {{ .name }} tidak ditemui'
 DeviceIsMounted: 'Peranti {{ .name }} telah dikaitkan, sila nyahkaitkan terlebih dahulu'
 PartitionDiskErr: 'Gagal membahagikan, {{ .err }}'
 FormatDiskErr: 'Gagal memformat cakera, {{ .err }}'
+DiskFilesystemUnknown: "Gagal mengaitkan partition. Sistem fail tidak dapat dikenal pasti. Pastikan partition telah diformat dan sistem menyokong format tersebut."
+DiskFilesystemMountFailed: "Gagal mengaitkan partition {{ .name }}. Semak integriti sistem fail dan sokongan pemacu."
+DiskAutoMountConfigFailed: "Cakera telah dikaitkan tetapi tetapan kaitan automatik semasa but gagal disimpan. Semak /etc/fstab."
 MountDiskErr: 'Gagal mengkaitkan cakera, {{ .err }}'
 XfsNotFound: 'Sistem fail xfs tidak dikesan, sila pasang xfsprogs terlebih dahulu'
+
+# Pengurusan rangkaian
+ErrNetworkPersistencePlatform: "Tetapan rangkaian kekal hanya disokong pada nod Linux."
+ErrNetworkPersistencePrivilege: "Tetapan rangkaian kekal memerlukan 1Panel Agent berjalan sebagai root dengan kebenaran pentadbiran rangkaian."
+ErrNetworkIPRoute2: "Pasang atau kemas kini iproute2 dan pastikan arahan ip tersedia.{{ if .detail }}: {{ .detail }}{{ end }}"
+ErrNetworkPrimaryAddress: "Alamat IP utama ini mempunyai alamat sekunder dalam subnet yang sama. Padamkan alamat sekunder dahulu atau laraskannya dengan alat rangkaian sistem sebelum mencuba semula."
+ErrNetworkRouteReadOnly: "Laluan ini adalah baca sahaja."
+ErrNetworkPersistenceConflict: "Alamat atau laluan ini sudah wujud atau bercanggah dengan tetapan yang disimpan.{{ if .detail }}: {{ .detail }}{{ end }}"
+ErrNetworkLoopbackReadOnly: "Konfigurasi antara muka gelung balik adalah baca sahaja."
+ErrNetworkPersistentSourceMissing: "Tiada konfigurasi sistem kekal yang disokong ditemui untuk antara muka {{ .name }}. Ia adalah baca sahaja."
+ErrNetworkVirtualBridgeReadOnly: "Antara muka maya ini adalah baca sahaja dan tidak disertakan dalam semakan kebolehcapaian."
+ErrNetworkDefaultRouteUnsupported: "Sistem ini belum menyokong konfigurasi laluan lalai ini."
 
 # terminal
 TerminalAIBlockedRiskyCommand: 'Perintah berisiko telah disekat: {{ .command }}'
@@ -675,7 +736,7 @@ TerminalAIRequestFailed: 'Permintaan AI gagal: {{ .err }}'
 
 # gerbang AI
 ErrAIProxyServiceNotInstalled: 'Perkhidmatan {{ .name }} belum dipasang'
-ErrAIProxyModelAccountNotFound: 'Akaun model {{ .id }} tidak ditemui'
+ErrAIProxyModelAccountNotFound: 'Perkhidmatan model {{ .id }} tidak ditemui'
 ErrAIProxyModelMapRequired: 'Medan ini wajib diisi.'
 ErrAIProxyModelMapInvalid: 'Pemetaan model mestilah objek JSON yang sah: {{ .err }}'
 ErrAIProxyModelMapEmpty: 'Pemetaan model tidak boleh kosong'
@@ -686,6 +747,7 @@ AIProviderBailian: 'Alibaba Cloud Model Studio'
 AIProviderBailianCodingPlan: 'Alibaba Cloud Model Studio Coding Plan'
 AIProviderArk: 'Volcengine Ark'
 AIProviderArkCodingPlan: 'Volcengine Ark Coding Plan'
+AIProvider1PanelGateway: 'Gerbang AI 1Panel'
 
 # Firewall
 ErrDockerIptablesChainUnavailable: 'Rantaian DOCKER-USER Docker tidak ditemui. Mulakan semula Docker dan cuba lagi'
@@ -713,6 +775,9 @@ FirewallRestoreForwardingRulesStep: 'Pulihkan peraturan pemajuan port pangkalan 
 FirewallInspectDockerGuardStep: 'Periksa backend firewall Docker dan polisi'
 FirewallInitializeDockerGuardStep: 'Mulakan dan ikat rantai perlindungan port {{ .name }}'
 FirewallPersistDockerGuardStep: 'Simpan status perlindungan port Docker'
+FileTaskBackup: "Sandarkan fail"
+FileTaskBackupDestination: "Laluan sandaran: {{ .path }}"
+FileTaskBackupWaiting: "Menunggu untuk menyandarkan fail"
 FileTaskCopy: 'Salin fail ke {{ .dst }}'
 FileTaskMove: 'Pindahkan fail ke {{ .dst }}'
 FileTaskCompress: 'Mampatkan fail ke {{ .dst }}'
@@ -731,11 +796,12 @@ ErrIPv6RACheckFailed: "Pemajuan IPv6 disekat kerana konfigurasi rangkaian tidak 
 ErrSSHPublicKey: "Masukkan kunci awam SSH yang sah"
 ErrSSHPrivateKey: "Kunci peribadi SSH tidak sah atau frasa laluan salah; kunci yang disulitkan memerlukan frasa laluan asal"
 ErrSSHKeyMismatch: "Kunci awam dan peribadi SSH tidak sepadan"
+ErrSSHAuth: "Pengesahan SSH gagal. Semak nama pengguna dan kata laluan atau kunci SSH, dan pastikan hos sasaran membenarkan kaedah pengesahan yang dipilih."
 
 # mesin maya
 ErrVMNotFound: "Mesin maya tidak wujud"
 ErrVMAlreadyExists: "Mesin maya sudah wujud"
-ErrVMCountLimit: "Edisi Professional membenarkan penciptaan sehingga {{ .limit }} mesin maya. Padamkan mesin maya sedia ada atau naik taraf kepada Enterprise dan cuba lagi."
+ErrVMCountLimit: "Edisi semasa membenarkan penciptaan sehingga {{ .limit }} mesin maya. Padamkan mesin maya sedia ada atau naik taraf edisi anda dan cuba lagi."
 ErrVMImageAlreadyExists: "Fail imej mesin maya sudah wujud: {{ .detail }}"
 ErrVMStoragePathInUse: "Laluan kolam storan sudah digunakan oleh [{{ .name }}]"
 ErrVMHelperNotFound: "1panel-kvm tidak ditemui"
@@ -773,3 +839,204 @@ VMSnapshotRecoverTask: "Pulihkan syot kilat [{{ .snapshot }}] untuk mesin maya [
 VMSnapshotRecoverStep: "Pulihkan syot kilat mesin maya [{{ .snapshot }}]"
 VMSnapshotDeleteTask: "Padam syot kilat [{{ .snapshot }}] untuk mesin maya [{{ .vm }}]"
 VMSnapshotDeleteStep: "Padam syot kilat mesin maya [{{ .snapshot }}]"
+
+ErrCAUpload: "Upload a ZIP (up to 10 MB) containing a valid self-signed CA certificate ca.crt and its matching private key ca.key, with a supported RSA or EC algorithm."
+
+ErrCAImport: "Provide a valid self-signed root CA certificate and matching private key (up to 1 MB each), using a supported RSA or EC algorithm."
+
+# Built-in Feishu
+ErrFeishuConfig: "Betulkan konfigurasi tidak serasi sebelum meneruskan: {{ .detail }}"
+ErrFeishuConfigChanged: "Konfigurasi berubah semasa pertukaran. Muat semula dan cuba lagi."
+ErrFeishuImageRequired: "Gunakan imej yang mengandungi Feishu terbina dalam."
+ErrFeishuAlreadySwitched: "Feishu sudah menggunakan pemalam terbina dalam."
+ErrFeishuSwitchRequired: "Tukar dahulu kepada pemalam terbina dalam pada halaman saluran Feishu."
+ErrFeishuManaged: "Urus Feishu pada halaman salurannya; pemalam dikemas kini bersama imej."
+ErrFeishuRestore: "Gagal memulihkan konfigurasi Feishu: {{ .err }}"
+ErrFeishuActivation: "Pemalam Feishu terbina dalam atau gerbang gagal dimulakan."
+AgentFeishuSwitch: "Tukar pemalam Feishu"
+AgentFeishuBackup: "Sandaran konfigurasi: {{ .name }}"
+AgentFeishuRestored: "Konfigurasi sebelumnya dipulihkan."
+AgentFeishuProbeWarning: "Semakan sambungan Feishu gagal. Semak rangkaian dan kelayakan; pertukaran dikekalkan."
+AgentFeishuVerifyMessages: "Pengaktifan setempat selesai. Sahkan pasangan, mesej peribadi, kumpulan, penghalaan bot dan penstriman dalam Feishu."
+
+ErrFeishuUpgradeConfirm: "Sahkan pilihan peralihan Feishu pada halaman naik taraf."
+
+ErrFeishuUpgradeBackup: "Naik taraf keserasian Feishu memerlukan sandaran aplikasi penuh."
+
+ErrFeishuUpgradeMounts: "Lekapan ini tidak boleh disandar dan dipulihkan sepenuhnya. Gunakan lekapan data standard dalam direktori aplikasi."
+
+AgentFeishuRecoveryDisabled: "Gerbang dipulihkan dengan Feishu dinyahaktifkan; sandaran konfigurasi asal dikekalkan."
+
+ContainerUpgradeWaiting: "Waiting for a container upgrade execution slot"
+ContainerImageCheckUpdate: "Semak kemas kini imej"
+ContainerImageCheckScope: "Menyemak kesemua {{ .count }} kontena pada nod ini tanpa mengira pembahagian halaman atau penapis"
+ContainerImageCheckItem: "Menyemak kontena {{ .name }}, imej {{ .image }}"
+ContainerImageCheckFailed: "Semakan kontena {{ .name }} gagal: {{ .error }}; keputusan terdahulu yang sepadan dengan imej semasa dikekalkan"
+ContainerImageCheckSkipped: "Melangkau {{ .name }}: bukan imej Docker Hub bertag, imej setempat atau digest ditetapkan"
+ContainerImageCheckAvailable: "Kontena {{ .name }} mempunyai kemas kini: {{ .image }} → {{ .target }}"
+ContainerImageCheckCurrent: "Tiada kemas kini ditemui untuk kontena {{ .name }}"
+ContainerImageCheckUsingMirror: "Menggunakan cermin pendaftaran {{ .mirror }}."
+ContainerImageCheckMirrorDiffers: "Imej {{ .image }} bagi bekas {{ .name }} berbeza daripada tag yang sama pada cermin. Versi sumber asal belum disahkan."
+ContainerImageCheckMirrorMatches: "Imej {{ .image }} bagi bekas {{ .name }} sepadan dengan tag yang sama pada cermin. Versi sumber asal belum disahkan."
+ContainerImageCheckCurrentTagOnly: "Hanya tag semasa {{ .image }} disemak untuk kontena {{ .name }}. Versi lain belum disemak."
+ContainerImageCheckChanged: "Kontena {{ .name }} telah dipadam atau imejnya berubah; keputusan tidak disimpan"
+ContainerImageCheckSummary: "Semakan selesai: disemak {{ .checked }}, boleh dikemas kini {{ .updates }}, gagal {{ .failed }}, dilangkau {{ .skipped }}"
+ContainerImageCheckFailures: "Semakan {{ .count }} kontena gagal; lihat log tugas"
+
+ContainerImageCheckStopped: "Semakan dihentikan. {{ .reason }} Baki kontena yang belum disemak: {{ .remaining }}."
+ErrImageCheckProxyInvalid: "Konfigurasi proksi panel tidak sah."
+ErrImageCheckRateLimited: "Had permintaan Docker Hub telah dicapai (HTTP 429). Cuba lagi kemudian."
+ErrImageCheckSourcesUnavailable: "Docker Hub dan semua cermin pendaftaran yang dikonfigurasikan tidak tersedia."
+ErrImageCheckRegistryUnavailable: "Docker Hub tidak tersedia buat sementara waktu. Cuba lagi kemudian."
+ErrImageCheckRegistryUnreachable: "Nod ini tidak dapat menyambung ke Docker Hub. Semak rangkaian atau konfigurasikan cermin pendaftaran Docker atau proksi panel dan cuba lagi."
+
+ErrPHPExtensionsConflict: "Templat sambungan PHP dengan nama ini sudah wujud tetapi kandungannya berbeza; tidak ditulis ganti"
+
+ErrModelTokenizerDirOverlap: "Direktori model dan tokenizer mestilah berbeza dan tidak boleh mengandungi satu sama lain"
+ErrClusterDatabaseEnvironmentInvalid: "Tetapan persekitaran yang disimpan untuk instans kluster tidak dapat dibaca."
+ErrClusterInstallDockerUnavailable: "Sambungan ke Docker gagal. Semak sama ada perkhidmatan Docker sedang berjalan."
+ErrClusterInstallContainerInspect: "Status kontena pangkalan data {{ .name }} tidak dapat dibaca."
+ErrClusterInstallDatabaseNotReady: "Pangkalan data gagal dalam semakan kesediaan."
+ErrClusterInstallContainerStartup: "Kontena pangkalan data {{ .name }} belum sedia selepas dimulakan. Semak log kontena."
+ErrClusterAppOnly: "Pasang dan naik taraf aplikasi ini di Ketersediaan Tinggi Aplikasi."
+ErrPanelMCPAppOnly: "Pasang atau naik taraf 1Panel MCP dari bahagian Pengurusan MCP."
+ErrClusterUpgradeRequest: "Permintaan naik taraf kluster tidak sah."
+ErrClusterUpgradeMember: "Ahli kluster mesti sedang berjalan sebelum boleh dinaik taraf."
+ErrClusterUpgradeMultipleContainers: "Naik taraf ahli kluster yang mempunyai berbilang bekas tidak disokong."
+ErrClusterUpgradeRuntime: "Tidak dapat mengesahkan versi, peranan atau pengecam replikasi pangkalan data yang sedang berjalan."
+ErrClusterUpgradeReplicaNotReady: "Replikasi pada {{ .name }} belum sedia. Cuba lagi apabila replikasi kembali normal."
+ErrClusterReplicaStatusRead: "Status replikasi pangkalan data tidak dapat dibaca. Semak status dan tetapan sambungan replika."
+ErrClusterUpgradeLayout: "Konfigurasi naik taraf tidak sepadan dengan bekas yang sedang berjalan. Semak fail Compose, port, lekapan dan rangkaian."
+ErrClusterUpgradePersistence: "Pengekalan data Redis utama belum sedia. Semak tetapan pengekalan dan status cakera sebelum mencuba lagi."
+ErrClusterUpgradeRecoveryRequired: "Data ahli kluster mungkin berubah semasa naik taraf gagal. Pulihkan sandaran yang disahkan sebagai kluster baharu sebelum menyambung perkhidmatan."
+ErrClusterUpgradeTarget: "Versi ahli kluster telah berubah atau sasaran tidak lagi layak untuk dinaik taraf. Muat semula pelan naik taraf."
+TaskClusterImageInUse: "Imej sedang digunakan. Pemadaman dilangkau."
+ErrClusterUpgradeImageCleanup: "Naik taraf berjaya, tetapi imej lama {{ .name }} tidak dapat dipadamkan."
+ErrClusterUpgradeImageProbe: "Versi {{ .engine }} dalam imej sasaran {{ .image }} tidak dapat disahkan. Semak imej dan templat aplikasi."
+ErrClusterUpgradeImageVersion: "Imej sasaran {{ .image }} mengandungi {{ .engine }} {{ .actual }}, tetapi naik taraf memerlukan {{ .expected }}. Semak templat aplikasi."
+ErrClusterUpgradeComposePullPolicy: "Docker Compose tidak dapat memulakan ahli kluster hanya dengan imej tempatan yang telah disahkan. Kemas kini Docker Compose atau gunakan tag imej tetap."
+ErrClusterArchivePassphraseRequired: "Masukkan kata laluan sandaran."
+ErrClusterArchiveFormat: "Format fail sandaran kluster ini tidak disokong."
+ErrClusterArchiveTruncated: "Fail sandaran kluster tidak lengkap."
+ErrClusterArchiveAuthentication: "Kata laluan sandaran tidak betul atau fail sandaran kluster rosak."
+ErrClusterArchiveEncryption: "Sandaran kluster tidak dapat disulitkan atau dinyahsulit. Semak OpenSSL pada pelayan."
+ErrClusterArchiveTrailingData: "Terdapat data yang tidak dijangka selepas penghujung fail sandaran kluster."
+ErrClusterArchiveManifest: "Metadata sandaran kluster tidak sah."
+ErrClusterArchiveManifestTooLarge: "Metadata sandaran kluster terlalu besar."
+ErrClusterArchiveInvalid: "Struktur fail sandaran kluster tidak sah."
+ErrClusterArchivePayload: "Data sandaran tidak sepadan dengan metadata sandaran kluster."
+ErrClusterArchiveChecksum: "Jumlah semak data sandaran kluster tidak sepadan."
+ErrClusterArchiveImportHeader: "Pengepala permintaan import sandaran kluster tidak sah."
+ErrClusterBackupID: "ID sandaran kluster tidak sah."
+ErrClusterBackupEngineMismatch: "Enjin pangkalan data dalam sandaran tidak sepadan dengan jenis pangkalan data yang dipilih."
+ErrClusterBackupSelectFile: "Pilih fail sandaran kluster (.tar.gz)."
+ErrClusterBackupFileInaccessible: "Fail sandaran kluster tidak dapat diakses."
+ErrClusterBackupRegularFile: "Sandaran kluster mestilah fail biasa."
+ErrClusterBackupFileChanged: "Fail sandaran kluster telah berubah. Pilih fail itu semula."
+ErrClusterBackupNotPrimary: "Tika yang dipilih bukan tika utama kluster ketersediaan tinggi."
+ErrClusterBackupContainerUnavailable: "Kontena pangkalan data tidak tersedia."
+ErrClusterBackupMySQLInnoDB: "Sandaran MySQL dalam talian memerlukan semua jadual pengguna menggunakan InnoDB."
+ErrClusterBackupPostgresRecovery: "Tika PostgreSQL berada dalam mod pemulihan."
+ErrClusterBackupPostgresTablespaces: "Sandaran kluster PostgreSQL hanya menyokong ruang jadual lalai."
+ErrClusterBackupPostgresReplicationCredentials: "Kelayakan replikasi PostgreSQL tidak tersedia."
+ErrClusterBackupRedisNotPrimary: "Tika Redis bukan tika utama."
+ErrClusterBackupRedisVersion: "Versi Redis tidak dapat dikenal pasti."
+ErrClusterBackupUnsupportedEngine: "Enjin pangkalan data ini tidak menyokong sandaran kluster."
+ErrClusterBackupStorageAccount: "Akaun sandaran dikongsi tidak tersedia atau tidak menyokong sandaran kluster."
+ErrClusterBackupStorageLocation: "Lokasi sandaran kluster tidak sah atau telah berubah."
+ErrClusterBackupStorageUpload: "Sandaran kluster tidak dapat dimuat naik."
+ErrClusterBackupStorageDownload: "Sandaran kluster tidak dapat dimuat turun daripada storan."
+ErrClusterBackupStorageDelete: "Sandaran kluster tidak dapat dipadamkan daripada storan."
+ErrClusterCommandFailed: "Gagal menjalankan {{ .name }}"
+ErrClusterPasswordRequestInvalid: "Permintaan penukaran kata laluan kluster tidak sah."
+ErrClusterPasswordMemberUnavailable: "Ahli pangkalan data telah berubah atau bekasnya tidak berjalan."
+ErrClusterPasswordConfiguration: "Tidak dapat mengesahkan bahawa konfigurasi permulaan sepadan dengan pangkalan data yang sedang berjalan."
+ErrClusterPasswordPortBindings: "Port yang diterbitkan oleh bekas yang sedang berjalan tidak sepadan dengan konfigurasi yang disimpan. Segerakkan pemetaan port sebelum mencuba lagi."
+ErrClusterPasswordSourceMismatch: "Sumber replikasi ahli pangkalan data tidak sepadan dengan sumber yang dijangka."
+ErrClusterPasswordApply: "Tidak dapat menggunakan atau mengesahkan perubahan kelayakan pangkalan data."
+ErrClusterPasswordUnconfirmed: "Hasil perubahan kata laluan pangkalan data tidak dapat disahkan. Semak status tika yang terlibat."
+ErrClusterPasswordSave: "Tidak dapat menyimpan kelayakan pangkalan data yang telah disahkan."
+ErrClusterPasswordAuthentication: "Pengesahan ahli pangkalan data gagal."
+ErrClusterPasswordAuthenticationNotEnforced: "Sambungan pangkalan data setempat tidak memerlukan pengesahan kata laluan."
+ErrClusterPasswordReplicationUnhealthy: "Pastikan replikasi berfungsi sebelum mengemas kini atau membaiki kelayakan."
+ErrClusterPasswordReplicaSourceUnavailable: "Tidak dapat menyambung ke Redis utama bagi replika ini. Semak alamat, port dan rangkaian sumber replikasi."
+ErrClusterPasswordReplicaSourceAuthentication: "Redis utama menolak kelayakan replikasi."
+ErrClusterPasswordMySQLAccounts: "Akaun root MySQL berbeza atau tidak tersedia."
+ErrClusterPasswordMySQLNotWritable: "MySQL utama mesti membenarkan penulisan dan mendayakan log binari."
+ErrClusterPasswordRedisPersistence: "Penyimpanan kekal Redis tidak tersedia atau konfigurasi tidak boleh digunakan dengan selamat."
+ErrClusterRestoreCatalogInstance: "Pemulihan kepada kluster baharu memerlukan tika baharu yang dicipta daripada templat katalog aplikasi."
+ErrClusterRestorePrimaryTemplate: "Pemulihan memerlukan templat tika utama yang sama seperti yang direkodkan dalam sandaran."
+ErrClusterRestoreUnsupportedEngine: "Enjin pangkalan data ini tidak menyokong pemulihan kluster."
+ErrClusterRestoreRedisSnapshot: "Syot kilat Redis tidak sah."
+ErrClusterRestorePostgresMajorVersion: "Versi utama data PostgreSQL tidak sepadan dengan versi dalam sandaran."
+ErrClusterRestoreSingleContainer: "Pemulihan memerlukan tika dengan hanya satu bekas pangkalan data."
+ErrClusterRestoreCatalogDataMount: "Pemulihan memerlukan lekapan data yang ditetapkan dalam templat katalog aplikasi."
+ErrClusterRestoreDataDirectoryNotEmpty: "Direktori data sasaran pemulihan tidak kosong."
+ErrClusterRestorePostgresUnsafePath: "Sandaran PostgreSQL mengandungi laluan yang tidak selamat."
+ErrClusterRestorePostgresFileType: "Sandaran PostgreSQL mengandungi pautan atau jenis fail yang tidak disokong."
+ErrClusterRestoreRedisCatalogPersistence: "Pemulihan Redis memerlukan konfigurasi pengekalan data daripada templat katalog aplikasi."
+ErrClusterRestoreRedisCatalogRDB: "Pemulihan syot kilat Redis memerlukan konfigurasi RDB daripada templat katalog aplikasi."
+ErrClusterRestoreMySQLCredentials: "Bukti kelayakan pentadbir MySQL yang dipulihkan tidak dapat disahkan. Gunakan bukti kelayakan yang sah semasa sandaran dicipta."
+ErrClusterRestoreCredentialsInvalid: "Tetapan bukti kelayakan pemulihan tidak sah."
+ErrClusterRestoreIncomplete: "Pemulihan kluster belum selesai. Semak log tugas pemulihan."
+ErrClusterRestoreReplicationCredentials: "Bukti kelayakan replikasi tidak dapat digunakan atau disahkan."
+ErrClusterRestoreEngineVersion: "Versi enjin pangkalan data {{ .current }} tidak sepadan dengan versi sandaran {{ .expected }}."
+ErrClusterRestoreDatabaseNotReady: "Pangkalan data yang dipulihkan tidak bersedia"
+ErrClusterRestoreOriginalRequest: "Permintaan pemulihan ke kluster asal tidak sah."
+ErrClusterRestoreMemberVersionChanged: "Versi ahli kluster berubah sebelum pemulihan."
+ErrClusterRestoreMemberChanged: "Ahli kluster berubah sebelum pemulihan."
+ErrClusterRestoreMemberBusy: "Ahli kluster ini sedang digunakan oleh tugas pemulihan lain."
+ErrClusterRestoreMemberState: "Keadaan pemulihan semasa ahli kluster tidak membenarkan operasi ini."
+ErrClusterRestoreRollbackRequiresReview: "Data yang dipulihkan mungkin telah menerima penulisan. Pengunduran automatik disekat dan data sebelumnya telah disimpan."
+ErrClusterRestoreOriginalAction: "Operasi pemulihan ke kluster asal tidak sah."
+ErrClusterRestoreDataMountDirectory: "Lekapan data kluster mestilah direktori."
+ErrClusterRestoreMemberRoleMismatch: "Peranan replikasi yang dikonfigurasikan untuk bekas pangkalan data tidak sepadan dengan peranan yang didaftarkan untuk ahli ini."
+ErrClusterRestoreOriginalCatalogMounts: "Pemulihan ke kluster asal memerlukan lekapan pangkalan data yang ditetapkan oleh templat aplikasi."
+ErrClusterRestoreDataMountUnavailable: "Lekapan data pangkalan data tiada atau tidak boleh ditulis."
+ErrClusterRestoreOriginalTemplateVersion: "Sandaran tidak sepadan dengan templat aplikasi atau versi enjin pangkalan data kluster asal."
+ErrClusterRestoreValidationContainer: "Bekas untuk mengesahkan pemulihan tidak sepadan dengan tugas pemulihan semasa."
+ErrClusterRestoreDataOwnership: "Pemilik dan kumpulan data pangkalan data tidak dapat dibaca."
+ErrClusterRestoreConfigFileType: "Konfigurasi pangkalan data mengandungi pautan atau fail khas."
+ErrClusterRestoreRedisActiveRDB: "Pemulihan syot kilat Redis memerlukan tika yang sedang berjalan menggunakan tetapan RDB yang serasi."
+ErrClusterRestoreDataDirectoryMismatch: "Pangkalan data yang sedang berjalan tidak menggunakan direktori data yang ditetapkan oleh templat aplikasi."
+ErrClusterRestoreReplicaNotReady: "Replika yang dipulihkan tidak mencapai keadaan sedia"
+ErrClusterRestoreDataPathDirectory: "Laluan data pemulihan mestilah direktori."
+ErrClusterRestoreOriginalDataUnavailable: "Direktori data kluster asal tiada."
+ErrClusterRestoreDataDirectoryChanged: "Direktori data kluster berubah semasa pemulihan."
+ErrClusterRestoreDataReplacementIncomplete: "Penggantian data kluster tidak selesai."
+ErrClusterRestoreRollbackDirectoryChanged: "Direktori data kluster berubah semasa pemulihan diundur."
+TaskClusterRestoreCredentials: "Konfigurasikan bukti kelayakan pemulihan"
+ErrRedisAOFRestoreUnavailable: "Pemulihan AOF tidak tersedia untuk versi Redis ini."
+
+# Scheduled task website selection
+ErrCronjobWebsiteSelection: "Pilihan laman web tidak sah: {{ .value }}"
+ErrCronjobWebsiteGroup: "Tidak dapat mengakses kumpulan laman web {{ .id }}"
+ErrCronjobWebsiteExportEmpty: "{{ .name }}: tiada laman web yang dipilih wujud"
+ErrCronjobWebsiteVersion: "Versi pilihan laman web tidak disokong: {{ .version }}"
+ErrCronjobWebsiteAllConflict: "Semua laman web tidak boleh dipilih bersama laman web atau kumpulan tertentu"
+ErrCronjobWebsiteGroupName: "Nama kumpulan laman web tidak boleh kosong"
+ErrCronjobWebsiteGroupMissing: "Kumpulan laman web “{{ .group }}” tidak wujud dan tiada laman web yang sepadan ditemui dalam senarai tersimpan"
+CronjobWebsiteGroupFallback: "{{ .name }}: kumpulan laman web “{{ .group }}” tidak wujud; diimport sebagai senarai laman web tetap yang tidak lagi mengikuti perubahan kumpulan"
+CronjobWebsiteMissing: "{{ .name }}: laman web tidak ditemui: {{ .website }}"
+ErrCronjobWebsiteImportEmpty: "Tiada kumpulan laman web atau laman web yang sepadan dengan pilihan ditemui"
+
+ProxyCacheClear: "Kosongkan cache proksi terbalik"
+ProxyCacheEmpty: "Tiada cache untuk dikosongkan"
+ProxyCacheSummary: "Dikosongkan: {{ .cleared }}, tiada cache untuk dikosongkan: {{ .skipped }}, gagal: {{ .failed }}"
+ProxyCacheReloadFailed: "Cache telah dikosongkan, tetapi OpenResty gagal dimuat semula"
+
+PartedNotFound: 'parted atau partprobe tidak ditemui; pasang pakej parted terlebih dahulu'
+
+ErrDiagnosticTarget: "Sasaran tidak sah"
+ErrDiagnosticBusy: "Diagnostik sibuk. Cuba lagi kemudian."
+ErrDiagnosticNXDomain: "Domain tidak wujud"
+ErrDiagnosticNoRecord: "Tiada rekod jenis yang diminta"
+ErrDiagnosticFailed: "Semakan gagal: {{ .detail }}"
+
+# Server language
+ErrLocaleOperation: 'Operasi bahasa pelayan gagal.'
+ErrLocaleReview: 'Pemulihan tidak dapat disahkan. Semak tetapan bahasa sistem.'
+ErrLocaleTransaction: 'Pelan pemasangan tidak dapat disahkan atau menjejaskan pakej lain. Semak kebergantungan.'
+ErrLocaleBusy: 'Operasi bahasa lain sedang berjalan.'
+ErrLocaleConflict: 'Tetapan bahasa berubah atau bercanggah. Semak dan buka semula tetapan.'
+ErrLocaleInvalid: 'Bahasa tidak sah atau tidak tersedia untuk operasi ini.'

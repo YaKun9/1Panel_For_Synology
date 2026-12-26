@@ -147,7 +147,7 @@ import { MsgError, MsgSuccess } from '@/utils/message';
 import { handleRecoverByUpload, uploadByRecover } from '@/api/modules/backup';
 import TaskLog from '@/components/log/task/index.vue';
 
-const emit = defineEmits(['close']);
+const emit = defineEmits(['close', 'recover-submitted']);
 
 interface DialogProps {
     type: string;
@@ -196,6 +196,7 @@ const acceptParams = async (params: DialogProps): Promise<void> => {
         case 'mysql':
         case 'mariadb':
         case 'postgresql':
+        case 'pgvector':
         case 'mysql-cluster':
         case 'postgresql-cluster':
         case 'mongodb':
@@ -325,6 +326,7 @@ const onHandleRecover = async () => {
     loading.value = true;
     await handleRecoverByUpload(params, node.value)
         .then(() => {
+            emit('recover-submitted', params.taskID, params.name, node.value);
             loading.value = false;
             handleUploadClose();
             handleRecoverClose();
@@ -349,6 +351,7 @@ const isDb = () => {
         type.value === 'mysql' ||
         type.value === 'mariadb' ||
         type.value === 'postgresql' ||
+        type.value === 'pgvector' ||
         type.value === 'mysql-cluster' ||
         type.value === 'postgresql-cluster'
     );

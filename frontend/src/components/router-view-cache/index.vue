@@ -8,6 +8,7 @@
         >
             <keep-alive :include="include">
                 <component
+                    v-if="showRoute"
                     :is="getRouteWrapper(route.path, route.name)"
                     :key="route.path"
                     :route-component="Component"
@@ -42,9 +43,11 @@ const props = withDefaults(
         keepAlive?: KeepAlivePattern | null;
         routeProps?: Record<string, unknown>;
         withTransition?: boolean;
+        showRoute?: boolean;
     }>(),
     {
         withTransition: false,
+        showRoute: true,
     },
 );
 

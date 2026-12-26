@@ -13,7 +13,9 @@ an environment value cannot disable protection on a detected DSM host.
 
 The initial DSM profile leaves container, Compose, file and terminal access
 available while restricting managed host configuration, Docker daemon changes,
-generic panel updates, and whole-panel snapshot recovery. Automatic host firewall
+generic panel updates, and whole-panel snapshot recovery. DSM manages host
+addresses, routes, language packs, system restarts, Fail2Ban and virtual machines.
+The Agent skips libvirt discovery and denies VM management on DSM. Automatic host firewall
 restoration is skipped. These limits are compatibility controls, not a sandbox:
 an administrator's terminal or file access still carries its normal privileges.
 
@@ -39,5 +41,8 @@ switch, verify unit files, ownership/ACLs, matching Core/Agent paths and databas
 backups. Generic update and restore paths are intentionally blocked on DSM until
 a validated Synology package workflow is available.
 
-Run unit tests with `go test -race ./...` in this directory. Build DS920+ binaries
-with `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOAMD64=v1`.
+Run the platform tests with `go test -race platform.go paths.go platform_test.go`
+in this directory. Use `make build_synology` at the repository root for the DS920+.
+For standalone Agent builds, vet and tests, pass `-tags=synology` to omit
+the embedded KVM helper. Cross-compile both services with
+`CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOAMD64=v1`.

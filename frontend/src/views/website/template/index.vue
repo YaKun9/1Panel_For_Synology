@@ -11,11 +11,22 @@
                 </el-button>
             </template>
             <template #rightToolBar>
-                <TableSearch @search="search()" v-model:searchName="searchName" />
+                <TableSearch
+                    :placeholder="$t('commons.search.nameOrRemark')"
+                    @search="search()"
+                    v-model:searchName="searchName"
+                />
                 <TableRefresh @search="search()" />
             </template>
             <template #main>
-                <ComplexTable :data="data" :pagination-config="paginationConfig" @search="search()" v-loading="loading">
+                <ComplexTable
+                    :data="data"
+                    :cache-pagination="false"
+                    :selection-context="() => [searchName]"
+                    :pagination-config="paginationConfig"
+                    @search="search()"
+                    v-loading="loading"
+                >
                     <el-table-column :label="$t('template.name')" prop="name" min-width="120px" show-overflow-tooltip />
                     <el-table-column :label="$t('template.type')" prop="type" width="150px">
                         <template #default="{ row }">

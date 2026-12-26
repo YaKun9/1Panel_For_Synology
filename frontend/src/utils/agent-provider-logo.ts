@@ -1,3 +1,5 @@
+import menuLogo from '../assets/images/1panel-menu-logo.svg?raw';
+
 export interface AgentProviderLogo {
     src?: string;
     mark: string;
@@ -28,6 +30,14 @@ const volcengineLogo: AgentProviderLogo = {
 };
 
 const providerLogos: Record<string, AgentProviderLogo> = {
+    nvidia: {
+        src: asset('nvidia.ico'),
+        mark: 'NV',
+        background: '#ffffff',
+        color: '#76b900',
+        borderColor: '#dcdfe6',
+        source: 'https://www.nvidia.com/favicon.ico',
+    },
     ollama: {
         src: asset('ollama.webp'),
         mark: 'OL',
@@ -44,18 +54,56 @@ const providerLogos: Record<string, AgentProviderLogo> = {
         borderColor: '#dcdfe6',
         source: 'https://vllm.ai/vLLM-Logo.svg',
     },
+    '1panel-ai-gateway': {
+        src: `data:image/svg+xml,${encodeURIComponent(menuLogo.replace('currentColor', '#005eeb'))}`,
+        mark: '1P',
+        background: '#ffffff',
+        color: '#005eeb',
+    },
     deepseek: {
-        src: asset('deepseek.png'),
+        src: asset('deepseek.svg'),
         mark: 'DS',
         background: '#ffffff',
         color: '#4d6bfe',
         borderColor: '#dcdfe6',
-        source: 'https://cdn.deepseek.com/logo.png',
+        source: 'https://github.com/1Panel-dev/AI-Gateway/blob/main/frontend/src/assets/providers/deepseek.svg',
     },
     bailian: aliyunLogo,
     'bailian-coding-plan': aliyunLogo,
     ark: volcengineLogo,
     'ark-coding-plan': volcengineLogo,
+    tokenhub: {
+        src: asset('tencentcloud.svg'),
+        mark: 'TH',
+        background: '#ffffff',
+        color: '#111827',
+        borderColor: '#dcdfe6',
+        source: 'https://github.com/1Panel-dev/AI-Gateway/blob/main/frontend/src/assets/providers/tencentcloud.svg',
+    },
+    qianfan: {
+        src: asset('qianfan.svg'),
+        mark: 'QF',
+        background: '#ffffff',
+        color: '#111827',
+        borderColor: '#dcdfe6',
+        source: 'https://github.com/1Panel-dev/AI-Gateway/blob/main/frontend/src/assets/providers/qianfan.svg',
+    },
+    siliconflow: {
+        src: asset('siliconflow.svg'),
+        mark: 'SF',
+        background: '#ffffff',
+        color: '#111827',
+        borderColor: '#dcdfe6',
+        source: 'https://github.com/1Panel-dev/AI-Gateway/blob/main/frontend/src/assets/providers/siliconflow.svg',
+    },
+    opencode: {
+        src: asset('opencode.svg'),
+        mark: 'OC',
+        background: '#ffffff',
+        color: '#111827',
+        borderColor: '#dcdfe6',
+        source: 'https://github.com/1Panel-dev/AI-Gateway/blob/main/frontend/src/assets/providers/opencode.svg',
+    },
     zai: {
         src: asset('zai.webp'),
         mark: 'Z',
@@ -81,7 +129,7 @@ const providerLogos: Record<string, AgentProviderLogo> = {
         source: 'https://www.mi.com/favicon.ico',
     },
     kimi: {
-        src: asset('kimi.svg'),
+        src: asset('kimi.png'),
         mark: 'KM',
         background: '#ffffff',
         color: '#111827',
@@ -89,7 +137,7 @@ const providerLogos: Record<string, AgentProviderLogo> = {
         source: 'https://moonshotai.github.io/Branding-Guide/',
     },
     'kimi-coding': {
-        src: asset('kimi.svg'),
+        src: asset('kimi.png'),
         mark: 'KC',
         background: '#ffffff',
         color: '#111827',
@@ -129,7 +177,7 @@ const providerLogos: Record<string, AgentProviderLogo> = {
         source: 'https://gemini.google.com/',
     },
     moonshot: {
-        src: asset('kimi.svg'),
+        src: asset('kimi.png'),
         mark: 'MS',
         background: '#ffffff',
         color: '#111827',

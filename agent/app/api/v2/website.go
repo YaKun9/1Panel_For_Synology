@@ -153,6 +153,50 @@ func (b *BaseApi) UpdateWebsite(c *gin.Context) {
 }
 
 // @Tags Website
+// @Summary Update website favorite marker
+// @Description The website is moved to the end of its target pinned or regular group and its favorite marker is updated atomically.
+// @Accept json
+// @Param request body request.WebsiteFavorite true "request"
+// @Success 200
+// @Security ApiKeyAuth
+// @Security Timestamp
+// @Router /websites/favorite [post]
+// @x-panel-log {"bodyKeys":["favorite"],"paramKeys":[],"BeforeFunctions":[],"formatZH":"更新网站置顶标记","formatEN":"Update website favorite marker"}
+func (b *BaseApi) UpdateWebsiteFavorite(c *gin.Context) {
+	var req request.WebsiteFavorite
+	if err := helper.CheckBindAndValidate(&req, c); err != nil {
+		return
+	}
+	if err := websiteService.UpdateWebsiteFavorite(req); err != nil {
+		helper.InternalServer(c, err)
+		return
+	}
+	helper.Success(c)
+}
+
+// @Tags Website
+// @Summary Update website sort
+// @Description IDs must contain every website exactly once in the submitted display order.
+// @Accept json
+// @Param request body request.WebsiteSort true "request"
+// @Success 200
+// @Security ApiKeyAuth
+// @Security Timestamp
+// @Router /websites/sort/update [post]
+// @x-panel-log {"bodyKeys":[],"paramKeys":[],"BeforeFunctions":[],"formatZH":"更新网站排序","formatEN":"Update website sort"}
+func (b *BaseApi) UpdateWebsiteSort(c *gin.Context) {
+	var req request.WebsiteSort
+	if err := helper.CheckBindAndValidate(&req, c); err != nil {
+		return
+	}
+	if err := websiteService.UpdateWebsiteSort(req); err != nil {
+		helper.InternalServer(c, err)
+		return
+	}
+	helper.Success(c)
+}
+
+// @Tags Website
 // @Summary Search website by id
 // @Accept json
 // @Param id path integer true "request"
@@ -402,7 +446,7 @@ func (b *BaseApi) ChangeDefaultServer(c *gin.Context) {
 // @Security ApiKeyAuth
 // @Security Timestamp
 // @Router /websites/php/version [post]
-// @x-panel-log {"bodyKeys":["websiteId"],"paramKeys":[],"BeforeFunctions":[{"input_column":"id","input_value":"websiteId","isList":false,"db":"websites","output_column":"primary_domain","output_value":"domain"}],"formatZH":"php 版本变更 [domain]","formatEN":"php version update [domain]"}
+// @x-panel-log {"bodyKeys":["websiteID"],"paramKeys":[],"BeforeFunctions":[{"input_column":"id","input_value":"websiteID","isList":false,"db":"websites","output_column":"primary_domain","output_value":"domain"}],"formatZH":"php 版本变更 [domain]","formatEN":"php version update [domain]"}
 func (b *BaseApi) ChangePHPVersion(c *gin.Context) {
 	var req request.WebsitePHPVersionReq
 	if err := helper.CheckBindAndValidate(&req, c); err != nil {
@@ -1339,4 +1383,17 @@ func (b *BaseApi) BatchSetHttps(c *gin.Context) {
 		return
 	}
 	helper.Success(c)
+}
+
+func (b *BaseApi) BatchChangePHPVersion(c *gin.Context) {
+	var req request.WebsiteBatchPHPVersionReq
+	if err := helper.CheckBindAndValidate(&req, c); err != nil {
+		return
+	}
+	results, err := websiteService.BatchChangePHPVersion(req)
+	if err != nil {
+		helper.InternalServer(c, err)
+		return
+	}
+	helper.SuccessWithData(c, results)
 }

@@ -30,6 +30,7 @@ func normalizeGPU(item *gpu.Device) Device {
 		MemoryFrequency:    metric(item.MemoryFrequency, "MHz"),
 		MemoryUsed:         memoryMetric(item.MemUsed),
 		MemoryTotal:        memoryMetric(item.MemTotal),
+		MemoryUtil:         metric(item.MemoryUtil, "%"),
 		FanSpeed:           metric(item.FanSpeed, "%"),
 	}
 	device := Device{
@@ -39,6 +40,7 @@ func normalizeGPU(item *gpu.Device) Device {
 		Vendor:        item.Type,
 		Index:         int(item.Index),
 		Name:          item.ProductName,
+		DriverVersion: item.DriverVersion,
 		Label:         fmt.Sprintf("%d - %s", item.Index, item.ProductName),
 		BusID:         item.BusID,
 		Metrics:       metrics,
@@ -121,6 +123,7 @@ func normalizeXPU(item *xpu.Device) Device {
 		Vendor:        item.Basic.VendorName,
 		Index:         item.Basic.DeviceID,
 		Name:          item.Basic.DeviceName,
+		DriverVersion: item.Basic.DriverVersion,
 		Label:         fmt.Sprintf("%d - %s", item.Basic.DeviceID, item.Basic.DeviceName),
 		BusID:         item.Basic.PciBdfAddress,
 		Metrics:       metrics,

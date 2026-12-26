@@ -1,3 +1,4 @@
+import { AI } from './ai';
 import { ReqPage, CommonModel } from '.';
 
 export namespace App {
@@ -5,6 +6,7 @@ export namespace App {
         enabled: boolean;
     }
     export interface App extends CommonModel {
+        clusterOnly?: boolean;
         name: string;
         icon?: string;
         key: string;
@@ -52,6 +54,7 @@ export namespace App {
 
     export interface AppItem {
         name: string;
+        icon?: string;
         key: string;
         id: number;
         description: string;
@@ -108,6 +111,8 @@ export namespace App {
         required: boolean;
         default: any;
         envKey: string;
+        disabled?: boolean;
+        rule?: string;
         key?: string;
         values?: ServiceParam[];
         child?: FromFieldChild;
@@ -136,6 +141,10 @@ export namespace App {
     }
 
     export interface AppInstall {
+        gpu?: AI.ModelGPUConfig;
+        syncModelAccount?: boolean;
+        modelAccountBaseURLType?: string;
+        modelAccountBaseURL?: string;
         appDetailId: number;
         params: any;
         taskID: string;
@@ -143,6 +152,8 @@ export namespace App {
     }
 
     export interface AppInstallSearch extends ReqPage {
+        syncDatabases?: boolean;
+        appStore?: boolean;
         name?: string;
         tags?: string[];
         update?: boolean;
@@ -178,6 +189,13 @@ export namespace App {
         version?: string;
     }
 
+    export interface ClusterReplicaSource {
+        host: string;
+        port: number;
+        internal: boolean;
+        mappedPort: number;
+    }
+
     export interface AppInstalledInfo {
         id: number;
         name: string;
@@ -191,6 +209,7 @@ export namespace App {
     }
 
     export interface AppInstallDto {
+        taskID?: string;
         id: number;
         name: string;
         appID: number;
@@ -224,9 +243,12 @@ export namespace App {
     }
 
     export interface CheckInstalled {
+        taskID?: string;
         name: string;
         version: string;
         isExist: boolean;
+        modelAccountBaseURLType: string;
+        modelAccountBaseURL: string;
         app: string;
         status: string;
         createdAt: string;
@@ -255,6 +277,7 @@ export namespace App {
     }
 
     export interface AppInstalledOp {
+        feishuTransition?: AI.AgentFeishuTransition;
         installId: number;
         operate: string;
         backupId?: number;
@@ -280,8 +303,11 @@ export namespace App {
     }
 
     export interface VersionDetail {
+        feishuLegacy?: boolean;
+        feishuConfigured?: boolean;
         version: string;
         detailId: number;
+        dockerCompose?: string;
     }
 
     export interface InstallParams {
@@ -301,8 +327,17 @@ export namespace App {
     }
 
     export interface AppConfig {
+        gpu?: AI.ModelGPUConfig;
+        appKey: string;
+        name: string;
+        httpPort: number;
+        syncModelAccount: boolean;
+        modelAccountBaseURLType: string;
+        modelAccountBaseURL: string;
         params: InstallParams[];
         rawCompose?: string;
+        isEdit?: boolean;
+        currentTemplateUnavailable?: boolean;
         cpuQuota: number;
         memoryLimit: number;
         memoryUnit: string;
@@ -326,6 +361,7 @@ export namespace App {
     export interface AppUpdateVersionReq {
         appInstallID: number;
         updateVersion?: string;
+        loadCompose?: boolean;
     }
 
     export interface AppIgnoreReq {
@@ -337,6 +373,8 @@ export namespace App {
     export interface CancelAppIgnore {
         id: number;
     }
+
+    export type AppSyncType = 'local' | 'remote';
 
     export interface AppStoreSync {
         taskID: string;

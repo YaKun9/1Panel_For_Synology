@@ -16,6 +16,7 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/buserr"
 	"github.com/1Panel-dev/1Panel/agent/constant"
 	"github.com/1Panel-dev/1Panel/agent/utils/req_helper"
+	"github.com/spf13/afero"
 	"golang.org/x/text/encoding"
 	"golang.org/x/text/encoding/charmap"
 	"golang.org/x/text/encoding/japanese"
@@ -39,7 +40,11 @@ func IsBlockDevice(mode os.FileMode) bool {
 }
 
 func GetMimeType(path string) string {
-	file, err := os.Open(path)
+	return getMimeTypeFromFS(afero.NewOsFs(), path)
+}
+
+func getMimeTypeFromFS(fs afero.Fs, path string) string {
+	file, err := fs.Open(path)
 	if err != nil {
 		return ""
 	}
@@ -329,8 +334,8 @@ func IsEmptyDir(dir string) bool {
 	return err == io.EOF
 }
 
-func DownloadFileWithProxy(url, dst string) error {
-	resp, cancel, err := req_helper.RequestFile(url, http.MethodGet, constant.TimeOut5m)
+func DownloadFileWithProxy(url, dst string, options ...req_helper.RequestOption) error {
+	resp, cancel, err := req_helper.RequestFile(url, http.MethodGet, constant.TimeOut5m, options...)
 	if err != nil {
 		return err
 	}

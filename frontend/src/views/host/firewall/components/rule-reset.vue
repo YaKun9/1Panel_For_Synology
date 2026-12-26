@@ -28,7 +28,11 @@
                         :placeholder="provider"
                         autocomplete="off"
                         @keyup.enter="submit"
-                    />
+                    >
+                        <template #append>
+                            <AutoFillButton v-model="confirmation" :confirmation-text="provider" :disabled="false" />
+                        </template>
+                    </el-input>
                 </div>
             </div>
         </template>
@@ -42,6 +46,7 @@
 </template>
 
 <script setup lang="ts">
+import AutoFillButton from '@/components/auto-fill-button/index.vue';
 import { ref } from 'vue';
 import DialogPro from '@/components/dialog-pro/index.vue';
 

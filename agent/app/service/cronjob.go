@@ -18,6 +18,8 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/global"
 	alertUtil "github.com/1Panel-dev/1Panel/agent/utils/alert"
 	"github.com/1Panel-dev/1Panel/agent/utils/docker"
+	"github.com/1Panel-dev/1Panel/platform"
+	"github.com/docker/docker/client"
 	"github.com/jinzhu/copier"
 	"github.com/pkg/errors"
 	"github.com/robfig/cron/v3"
@@ -40,7 +42,7 @@ type ICronjobService interface {
 	HandleStop(id uint) error
 
 	Export(req dto.OperateByIDs) (string, error)
-	Import(req []dto.CronjobTrans, operator string) error
+	Import(req []dto.CronjobTrans, operator string) ([]string, error)
 	LoadScriptOptions() []dto.ScriptOptions
 
 	LoadInfo(req dto.OperateByID) (*dto.CronjobOperate, error)
@@ -51,12 +53,22 @@ func NewICronjobService() ICronjobService {
 	return &CronjobService{}
 }
 
+func CheckCronjobPlatform(jobType string) error {
+	if jobType == "ntp" {
+		return platform.Require(platform.HostSettings)
+	}
+	return nil
+}
+
 func (u *CronjobService) SearchWithPage(search dto.PageCronjob) (int64, interface{}, error) {
 	total, cronjobs, err := cronjobRepo.Page(search.Page,
 		search.PageSize,
 		repo.WithByGroups(search.GroupIDs),
 		repo.WithByLikeName(search.Info),
 		repo.WithOrderRuleBy(search.OrderBy, search.Order))
+	if err != nil {
+		return 0, nil, err
+	}
 	var dtoCronjobs []dto.CronjobInfo
 	for _, cronjob := range cronjobs {
 		var item dto.CronjobInfo
@@ -92,6 +104,9 @@ func (u *CronjobService) SearchWithPage(search dto.PageCronjob) (int64, interfac
 
 func (u *CronjobService) LoadInfo(req dto.OperateByID) (*dto.CronjobOperate, error) {
 	cronjob, err := cronjobRepo.Get(repo.WithByID(req.ID))
+	if err != nil {
+		return nil, err
+	}
 	var item dto.CronjobOperate
 	if err := copier.Copy(&item, &cronjob); err != nil {
 		return nil, buserr.WithDetail("ErrStructTransform", err.Error(), nil)
@@ -115,6 +130,7 @@ func (u *CronjobService) LoadInfo(req dto.OperateByID) (*dto.CronjobOperate, err
 	if cronjob.Type == "cleanLog" {
 		_ = json.Unmarshal([]byte(cronjob.Config), &item.CleanLogConfig)
 	}
+	item.URLItems, err = loadCronjobURLs(cronjob)
 	return &item, err
 }
 
@@ -147,7 +163,12 @@ func (u *CronjobService) Export(req dto.OperateByIDs) (string, error) {
 			Timeout:        cronjob.Timeout,
 			IgnoreErr:      cronjob.IgnoreErr,
 			Secret:         cronjob.Secret,
+			CompressType:   cronjob.CompressType,
 			Args:           cronjob.Args,
+		}
+		item.URLItems, err = loadCronjobURLs(cronjob)
+		if err != nil {
+			return "", err
 		}
 		switch cronjob.Type {
 		case "app":
@@ -158,19 +179,19 @@ func (u *CronjobService) Export(req dto.OperateByIDs) (string, error) {
 			for _, app := range apps {
 				item.Apps = append(item.Apps, dto.TransHelper{Name: app.App.Key, DetailName: app.Name})
 			}
-		case "website", "cutWebsiteLog":
-			if cronjob.Website == "all" {
-				break
+		case "website", "cutWebsiteLog", "websiteStartStop":
+			if err := exportWebsiteSelection(cronjob, &item); err != nil {
+				return "", err
 			}
-			websites := loadWebsForJob(cronjob)
-			for _, website := range websites {
-				item.Websites = append(item.Websites, website.Alias)
-			}
+
 		case "database":
 			if cronjob.DBName == "all" {
 				break
 			}
-			databases := loadDbsForJob(cronjob)
+			databases, err := loadDbsForJob(cronjob)
+			if err != nil {
+				return "", err
+			}
 			for _, db := range databases {
 				item.DBNames = append(item.DBNames, dto.TransHelper{Name: db.Database, DetailName: db.Name})
 			}
@@ -210,26 +231,121 @@ func (u *CronjobService) Export(req dto.OperateByIDs) (string, error) {
 		}
 		data = append(data, item)
 	}
-	itemJson, err := json.Marshal(&data)
+	var exportData interface{} = data
+	for _, item := range data {
+		if item.WebsiteSelectionVersion == 2 {
+			exportData = struct {
+				Version  int                `json:"version"`
+				Cronjobs []dto.CronjobTrans `json:"cronjobs"`
+			}{2, data}
+			break
+		}
+	}
+	itemJson, err := json.Marshal(exportData)
 	if err != nil {
 		return "", err
 	}
 	return string(itemJson), nil
 }
 
-func (u *CronjobService) Import(req []dto.CronjobTrans, operator string) error {
+func (u *CronjobService) Import(req []dto.CronjobTrans, operator string) ([]string, error) {
+	// Skip existing names (and later duplicates in the file) before validating references.
+	if len(req) == 0 {
+		return nil, nil
+	}
+	var existing []model.Cronjob
+	if err := global.DB.Select("name").Find(&existing).Error; err != nil {
+		return nil, err
+	}
+	seenNames := make(map[string]bool, len(existing)+len(req))
+	for _, item := range existing {
+		seenNames[item.Name] = true
+	}
+	var warnings []string
+	pending := make([]dto.CronjobTrans, 0, len(req))
 	for _, item := range req {
-		advanced, err := cronJobAlertAdvancedParams(item.AlertTriggerMode)
-		if err != nil {
-			return err
+		if seenNames[item.Name] {
+			continue
 		}
-		if item.AlertCount != 0 {
-			if err := (AlertService{}).validateCronJobAlertChannels(item.Type, advanced, item.AlertMethod); err != nil {
-				return err
+		seenNames[item.Name] = true
+		if err := CheckCronjobPlatform(item.Type); err != nil {
+			warnings = append(warnings, fmt.Sprintf("%s: %v", item.Name, err))
+			continue
+		}
+		pending = append(pending, item)
+	}
+	req = pending
+	databaseIDs := make(map[string]map[dto.TransHelper]uint)
+	selectionWarnings := make(map[int][]string)
+	selections := make(map[int]string)
+	var websiteGroups []model.Group
+	var websites []model.Website
+	var websiteIDs map[string]uint
+	groupsLoaded := false
+	for index, item := range req {
+		if item.Type == "websiteStartStop" {
+			if _, err := websiteStartStopTimes(item.Spec); err != nil {
+				return nil, err
+			}
+		}
+		if item.Type == "website" || item.Type == "cutWebsiteLog" || item.Type == "websiteStartStop" {
+			if websiteIDs == nil && (len(item.Websites) > 0 || len(item.WebsiteGroups) > 0) {
+				var err error
+				websites, err = websiteRepo.GetBy()
+				if err != nil {
+					return nil, err
+				}
+				websiteIDs = make(map[string]uint, len(websites))
+				for _, website := range websites {
+					websiteIDs[website.Alias] = website.ID
+				}
+			}
+			if item.WebsiteSelectionVersion != 0 || len(item.WebsiteGroups) > 0 {
+				if !groupsLoaded && len(item.WebsiteGroups) > 0 {
+					var err error
+					websiteGroups, err = groupRepo.GetList(repo.WithByType("website"))
+					if err != nil {
+						return nil, err
+					}
+					groupsLoaded = true
+				}
+				selection, notes, err := importWebsiteSelection(item, websiteGroups, websites)
+				if err != nil {
+					return nil, fmt.Errorf("%s: %w", item.Name, err)
+				}
+				selections[index] = selection
+				selectionWarnings[index] = notes
+				warnings = append(warnings, notes...)
 			}
 		}
 	}
-	for _, item := range req {
+	for index, item := range req {
+		compression := dto.CronjobOperate{Type: item.Type, CompressType: item.CompressType, Secret: item.Secret}
+		if err := validateCronjobCompression(&compression); err != nil {
+			return nil, err
+		}
+		req[index].CompressType = compression.CompressType
+		if item.Type == "curl" {
+			items := item.URLItems
+			if items == nil {
+				items = legacyCronjobURLs(item.URL)
+			}
+			if err := validateCronjobURLs(items); err != nil {
+				return nil, err
+			}
+		}
+		advanced, err := alertUtil.CronJobAlertAdvancedParams(item.AlertTriggerMode)
+		if err != nil {
+			return nil, err
+		}
+		if item.AlertCount != 0 {
+			if err := (AlertService{}).validateCronJobAlertChannels(item.Type, advanced, item.AlertMethod); err != nil {
+				return nil, err
+			}
+		}
+	}
+	var dockerClient *client.Client
+	for index, item := range req {
 		cronjobItem, _ := cronjobRepo.Get(repo.WithByName(item.Name))
 		if cronjobItem.ID != 0 {
 			continue
@@ -254,7 +370,11 @@ func (u *CronjobService) Import(req []dto.CronjobTrans, operator string) error {
 			Timeout:        item.Timeout,
 			IgnoreErr:      item.IgnoreErr,
 			Secret:         item.Secret,
+			CompressType:   item.CompressType,
 			Args:           item.Args,
+		}
+		if err := storeCronjobURLs(&cronjob, item.URLItems); err != nil {
+			return nil, err
 		}
 		hasNotFound := false
 		switch item.Type {
@@ -273,19 +393,29 @@ func (u *CronjobService) Import(req []dto.CronjobTrans, operator string) error {
 				appIDs = append(appIDs, fmt.Sprintf("%v", appItem.ID))
 			}
 			cronjob.AppID = strings.Join(appIDs, ",")
-		case "website", "cutWebsiteLog":
+		case "website", "cutWebsiteLog", "websiteStartStop":
+			if selection, ok := selections[index]; ok {
+				cronjob.Website = selection
+				// Keep the legacy pending status for unresolved individually selected websites.
+				for _, alias := range item.Websites {
+					if _, exists := websiteIDs[alias]; !exists {
+						hasNotFound = true
+					}
+				}
+				break
+			}
 			if len(item.Websites) == 0 {
 				cronjob.Website = "all"
 				break
 			}
 			var webIDs []string
 			for _, web := range item.Websites {
-				webItem, err := websiteRepo.GetFirst(websiteRepo.WithAlias(web))
-				if err != nil {
+				websiteID, exists := websiteIDs[web]
+				if !exists {
 					hasNotFound = true
 					continue
 				}
-				webIDs = append(webIDs, fmt.Sprintf("%v", webItem.ID))
+				webIDs = append(webIDs, strconv.FormatUint(uint64(websiteID), 10))
 			}
 			cronjob.Website = strings.Join(webIDs, ",")
 		case "database":
@@ -293,46 +423,41 @@ func (u *CronjobService) Import(req []dto.CronjobTrans, operator string) error {
 				cronjob.DBName = "all"
 				break
 			}
+			byName := databaseIDs[cronjob.DBType]
+			if byName == nil {
+				items, err := listDatabaseItems(cronjob.DBType, nil)
+				if err != nil {
+					return nil, err
+				}
+				byName = make(map[dto.TransHelper]uint, len(items))
+				for _, target := range items {
+					byName[dto.TransHelper{Name: target.Database, DetailName: target.Name}] = target.ID
+				}
+				databaseIDs[cronjob.DBType] = byName
+			}
 			var dbIDs []string
-			if strings.Contains(cronjob.DBType, "postgresql") {
-				for _, db := range item.DBNames {
-					dbItem, err := postgresqlRepo.Get(postgresqlRepo.WithByPostgresqlName(db.Name), repo.WithByName(db.DetailName))
-					if err != nil {
-						hasNotFound = true
-						continue
-					}
-					dbIDs = append(dbIDs, fmt.Sprintf("%v", dbItem.ID))
+			for _, db := range item.DBNames {
+				id, ok := byName[db]
+				if !ok {
+					hasNotFound = true
+					continue
 				}
-			} else if cronjob.DBType == constant.AppMongodb {
-				for _, db := range item.DBNames {
-					dbItem, err := mongodbRepo.Get(mongodbRepo.WithByMongodbName(db.Name), repo.WithByName(db.DetailName))
-					if err != nil {
-						hasNotFound = true
-						continue
-					}
-					dbIDs = append(dbIDs, fmt.Sprintf("%v", dbItem.ID))
-				}
-			} else {
-				for _, db := range item.DBNames {
-					dbItem, err := mysqlRepo.Get(mysqlRepo.WithByMysqlName(db.Name), repo.WithByName(db.DetailName))
-					if err != nil {
-						hasNotFound = true
-						continue
-					}
-					dbIDs = append(dbIDs, fmt.Sprintf("%v", dbItem.ID))
-				}
+				dbIDs = append(dbIDs, strconv.FormatUint(uint64(id), 10))
 			}
 			cronjob.DBName = strings.Join(dbIDs, ",")
 		case "shell":
 			if len(item.ContainerName) != 0 {
 				cronjob.Script = item.Script
-				client, err := docker.NewDockerClient()
-				if err != nil {
-					hasNotFound = true
-					break
+				if dockerClient == nil {
+					cli, err := docker.NewDockerClient()
+					if err != nil {
+						hasNotFound = true
+						break
+					}
+					dockerClient = cli
+					defer dockerClient.Close()
 				}
-				defer client.Close()
-				if _, err := client.ContainerStats(context.Background(), item.ContainerName, false); err != nil {
+				if _, err := dockerClient.ContainerInspect(context.Background(), item.ContainerName); err != nil {
 					hasNotFound = true
 					break
 				}
@@ -412,10 +537,13 @@ func (u *CronjobService) Import(req []dto.CronjobTrans, operator string) error {
 			cronjob.Status = constant.StatusDisable
 		}
 		if err := cronjobRepo.Create(&cronjob); err != nil {
-			return err
+			return nil, err
+		}
+		for _, warning := range selectionWarnings[index] {
+			global.LOG.Warnf("import cronjob id=%d name=%q operator=%q: %q", cronjob.ID, cronjob.Name, operator, warning)
 		}
 		if item.AlertTitle != "" && item.AlertMethod != "" {
-			advanced, _ := cronJobAlertAdvancedParams(item.AlertTriggerMode)
+			advanced, _ := alertUtil.CronJobAlertAdvancedParams(item.AlertTriggerMode)
 			status := constant.AlertEnable
 			if item.AlertCount == 0 {
 				status = constant.AlertDisable
@@ -430,11 +558,11 @@ func (u *CronjobService) Import(req []dto.CronjobTrans, operator string) error {
 				AdvancedParams: advanced,
 			}
 			if err := NewIAlertService().CreateAlert(createAlert, operator); err != nil {
-				return err
+				return warnings, err
 			}
 		}
 	}
-	return nil
+	return warnings, nil
 }
 
 func (u *CronjobService) LoadScriptOptions() []dto.ScriptOptions {
@@ -580,15 +708,31 @@ func (u *CronjobService) HandleOnce(id uint) error {
 	if cronjob.ID == 0 {
 		return buserr.New("ErrRecordNotFound")
 	}
-	if cronjob.IsExecuting {
-		return buserr.New("InExecuting")
-	}
-	u.HandleJob(&cronjob)
-	return nil
+	return u.handleJob(&cronjob, false)
 }
 
 func (u *CronjobService) Create(req dto.CronjobOperate, operator string) error {
-	advanced, err := cronJobAlertAdvancedParams(req.AlertTriggerMode)
+	if err := CheckCronjobPlatform(req.Type); err != nil {
+		return err
+	}
+	if err := validateCronjobCompression(&req); err != nil {
+		return err
+	}
+	if req.Type == "websiteStartStop" {
+		if _, err := websiteStartStopTimes(req.Spec); err != nil {
+			return err
+		}
+		req.SpecCustom = false
+		req.RetainCopies = 7
+	}
+	if req.Type == "website" || req.Type == "cutWebsiteLog" || req.Type == "websiteStartStop" {
+		normalized, err := validateWebsiteSelection(req.Website)
+		if err != nil {
+			return err
+		}
+		req.Website = normalized
+	}
+	advanced, err := alertUtil.CronJobAlertAdvancedParams(req.AlertTriggerMode)
 	if err != nil {
 		return err
 	}
@@ -604,6 +748,9 @@ func (u *CronjobService) Create(req dto.CronjobOperate, operator string) error {
 	cronjob.Secret = req.Secret
 	if err := copier.Copy(&cronjob, &req); err != nil {
 		return buserr.WithDetail("ErrStructTransform", err.Error(), nil)
+	}
+	if err := storeCronjobURLs(&cronjob, req.URLItems); err != nil {
+		return err
 	}
 	if cronjob.Type == "snapshot" {
 		rule, err := json.Marshal(req.SnapshotRule)
@@ -621,21 +768,28 @@ func (u *CronjobService) Create(req dto.CronjobOperate, operator string) error {
 	}
 	cronjob.Status = constant.StatusEnable
 
-	global.LOG.Infof("create cronjob %s successful, spec: %s", cronjob.Name, cronjob.Spec)
-	spec := cronjob.Spec
-	entryIDs, err := u.StartJob(&cronjob, false)
-	if err != nil {
-		return err
-	}
-	cronjob.Spec = spec
-	cronjob.EntryIDs = entryIDs
 	if req.Type == "cleanLog" {
 		config, _ := json.Marshal(req.CleanLogConfig)
 		cronjob.Config = string(config)
 	}
+	// Scheduled callbacks capture copies: persist first so every copy has its real ID.
 	if err := cronjobRepo.Create(&cronjob); err != nil {
 		return err
 	}
+	entryIDs, err := u.StartJob(&cronjob, false)
+	if err != nil {
+		_ = cronjobRepo.Delete(repo.WithByID(cronjob.ID))
+		return err
+	}
+	if err := cronjobRepo.Update(cronjob.ID, map[string]interface{}{"entry_ids": entryIDs}); err != nil {
+		for _, id := range strings.Split(entryIDs, ",") {
+			entryID, _ := strconv.Atoi(id)
+			global.Cron.Remove(cron.EntryID(entryID))
+		}
+		_ = cronjobRepo.Delete(repo.WithByID(cronjob.ID))
+		return err
+	}
+	global.LOG.Infof("create cronjob %s successful, spec: %s", cronjob.Name, cronjob.Spec)
 	if req.AlertCount != 0 && req.AlertTitle != "" && req.AlertMethod != "" {
 		createAlert := dto.AlertCreate{
 			Title:          req.AlertTitle,
@@ -655,6 +809,14 @@ func (u *CronjobService) Create(req dto.CronjobOperate, operator string) error {
 }
 
 func (u *CronjobService) StartJob(cronjob *model.Cronjob, isUpdate bool) (string, error) {
+	if err := CheckCronjobPlatform(cronjob.Type); err != nil {
+		return "", err
+	}
+	if cronjob.Type == "websiteStartStop" {
+		if _, err := websiteStartStopTimes(cronjob.Spec); err != nil {
+			return "", err
+		}
+	}
 	if len(cronjob.EntryIDs) != 0 && isUpdate {
 		ids := strings.Split(cronjob.EntryIDs, ",")
 		for _, id := range ids {
@@ -664,10 +826,21 @@ func (u *CronjobService) StartJob(cronjob *model.Cronjob, isUpdate bool) (string
 	}
 	specs := strings.Split(cronjob.Spec, "&&")
 	var ids []string
-	for _, spec := range specs {
-		cronjob.Spec = spec
-		entryID, err := u.AddCronJob(cronjob)
+	for index, spec := range specs {
+		job := *cronjob
+		job.Spec = spec
+		if job.Type == "websiteStartStop" {
+			job.Args = constant.StartWeb
+			if index == 1 {
+				job.Args = constant.StopWeb
+			}
+		}
+		entryID, err := u.AddCronJob(&job)
 		if err != nil {
+			for _, id := range ids {
+				registeredID, _ := strconv.Atoi(id)
+				global.Cron.Remove(cron.EntryID(registeredID))
+			}
 			return "", err
 		}
 		ids = append(ids, fmt.Sprintf("%v", entryID))
@@ -718,7 +891,24 @@ func (u *CronjobService) Delete(req dto.CronjobBatchDelete) error {
 }
 
 func (u *CronjobService) Update(id uint, req dto.CronjobOperate, operator string) error {
-	advanced, err := cronJobAlertAdvancedParams(req.AlertTriggerMode)
+	if err := validateCronjobCompression(&req); err != nil {
+		return err
+	}
+	if req.Type == "websiteStartStop" {
+		if _, err := websiteStartStopTimes(req.Spec); err != nil {
+			return err
+		}
+		req.SpecCustom = false
+		req.RetainCopies = 7
+	}
+	if req.Type == "website" || req.Type == "cutWebsiteLog" || req.Type == "websiteStartStop" {
+		normalized, err := validateWebsiteSelection(req.Website)
+		if err != nil {
+			return err
+		}
+		req.Website = normalized
+	}
+	advanced, err := alertUtil.CronJobAlertAdvancedParams(req.AlertTriggerMode)
 	if err != nil {
 		return err
 	}
@@ -754,8 +944,11 @@ func (u *CronjobService) Update(id uint, req dto.CronjobOperate, operator string
 	upMap := make(map[string]interface{})
 	cronjob.EntryIDs = cronModel.EntryIDs
 	cronjob.Type = cronModel.Type
+	if err := storeCronjobURLs(&cronjob, req.URLItems); err != nil {
+		return err
+	}
 	spec := cronjob.Spec
-	if cronModel.Status == constant.StatusEnable {
+	if cronModel.Status == constant.StatusEnable || cronModel.Status == constant.StatusPending {
 		newEntryIDs, err := u.StartJob(&cronjob, true)
 		if err != nil {
 			return err
@@ -789,7 +982,8 @@ func (u *CronjobService) Update(id uint, req dto.CronjobOperate, operator string
 	upMap["exclusion_rules"] = req.ExclusionRules
 	upMap["db_type"] = req.DBType
 	upMap["db_name"] = req.DBName
-	upMap["url"] = req.URL
+	upMap["url"] = cronjob.URL
+	upMap["url_items"] = cronjob.URLItemsJSON
 	upMap["is_dir"] = req.IsDir
 	upMap["source_dir"] = req.SourceDir
 	upMap["snapshot_rule"] = cronjob.SnapshotRule
@@ -801,6 +995,7 @@ func (u *CronjobService) Update(id uint, req dto.CronjobOperate, operator string
 	upMap["timeout"] = req.Timeout
 	upMap["ignore_err"] = req.IgnoreErr
 	upMap["secret"] = req.Secret
+	upMap["compress_type"] = req.CompressType
 	upMap["args"] = req.Args
 	err = cronjobRepo.Update(id, upMap)
 	if err != nil {
@@ -819,17 +1014,6 @@ func (u *CronjobService) Update(id uint, req dto.CronjobOperate, operator string
 		return err
 	}
 	return nil
-}
-
-func cronJobAlertAdvancedParams(mode string) (string, error) {
-	if mode == "" {
-		return "", nil
-	}
-	data, err := json.Marshal(map[string]string{"alertTriggerMode": mode})
-	if err != nil {
-		return "", err
-	}
-	return alertUtil.MergeCronJobAlertParams("", string(data))
 }
 
 func (u *CronjobService) UpdateStatus(id uint, status string) error {
@@ -868,13 +1052,88 @@ func (u *CronjobService) UpdateGroup(req dto.ChangeGroup) error {
 
 func (u *CronjobService) AddCronJob(cronjob *model.Cronjob) (int, error) {
 	addFunc := func() {
-		u.HandleJob(cronjob)
+		global.LOG.Infof("trigger cronjob id=%d name=%s type=%s spec=%s", cronjob.ID, cronjob.Name, cronjob.Type, cronjob.Spec)
+		if err := u.handleJob(cronjob, true); err != nil {
+			global.LOG.Errorf("run cronjob %d failed: %v", cronjob.ID, err)
+		}
 	}
 	global.LOG.Infof("add %s job %s successful", cronjob.Type, cronjob.Name)
 	entryID, err := global.Cron.AddFunc(cronjob.Spec, addFunc)
 	if err != nil {
 		return 0, err
 	}
-	global.LOG.Infof("start cronjob entryID: %d", entryID)
+	global.LOG.Infof("start cronjob entryID=%d id=%d name=%s spec=%s next=%s timezone=%s", entryID, cronjob.ID, cronjob.Name, cronjob.Spec, global.Cron.Entry(entryID).Schedule.Next(time.Now().In(global.Cron.Location())).Format(time.RFC3339), global.Cron.Location())
 	return int(entryID), nil
+}
+
+func legacyCronjobURLs(raw string) []dto.CronjobURL {
+	items := make([]dto.CronjobURL, 0)
+	for _, value := range strings.Split(raw, ",") {
+		if value = strings.TrimSpace(value); value != "" {
+			items = append(items, dto.CronjobURL{URL: value})
+		}
+	}
+	return items
+}
+
+func loadCronjobURLs(job model.Cronjob) ([]dto.CronjobURL, error) {
+	if job.URLItemsJSON == "" {
+		return legacyCronjobURLs(job.URL), nil
+	}
+	var items []dto.CronjobURL
+	if err := json.Unmarshal([]byte(job.URLItemsJSON), &items); err != nil {
+		return nil, fmt.Errorf("invalid cronjob URL configuration")
+	}
+	return items, nil
+}
+
+func validateCronjobURLs(items []dto.CronjobURL) error {
+	if len(items) == 0 {
+		return fmt.Errorf("at least one URL is required")
+	}
+	for i, item := range items {
+		if strings.TrimSpace(item.URL) == "" || strings.ContainsAny(item.URL, "\r\n\x00") {
+			return fmt.Errorf("invalid URL in group %d", i+1)
+		}
+		if strings.ContainsAny(item.Header, "\r\n\x00") {
+			return fmt.Errorf("User-Agent in group %d must not contain line breaks or NUL", i+1)
+		}
+	}
+	return nil
+}
+
+func storeCronjobURLs(job *model.Cronjob, items []dto.CronjobURL) error {
+	job.URLItemsJSON = ""
+	if job.Type != "curl" {
+		return nil
+	}
+	// A missing field indicates a legacy API request or import.
+	if items == nil {
+		items = legacyCronjobURLs(job.URL)
+	}
+	if err := validateCronjobURLs(items); err != nil {
+		return err
+	}
+	normalized := make([]dto.CronjobURL, len(items))
+	urls := make([]string, len(items))
+	for i, item := range items {
+		item.URL = strings.TrimSpace(item.URL)
+		normalized[i] = item
+		urls[i] = item.URL
+	}
+	data, err := json.Marshal(normalized)
+	if err != nil {
+		return err
+	}
+	job.URLItemsJSON = string(data)
+	job.URL = strings.Join(urls, ",")
+	return nil
+}
+
+func cronjobCurlArgs(item dto.CronjobURL) []string {
+	args := make([]string, 0, 4)
+	if item.Header != "" {
+		args = append(args, "--user-agent", item.Header)
+	}
+	return append(args, "--", item.URL)
 }

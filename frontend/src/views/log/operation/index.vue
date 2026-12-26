@@ -10,7 +10,7 @@
                 </el-button>
             </template>
             <template #rightToolBar>
-                <el-select v-model="searchGroup" @change="search()" clearable filterable class="p-w-200">
+                <el-select v-model="searchGroup" @change="onResourceChange" clearable filterable class="p-w-200">
                     <template #prefix>{{ $t('logs.resource') }}</template>
                     <el-option :label="$t('commons.table.all')" value="" />
                     <el-option :label="$t('logs.detail.dashboard')" value="dashboard" />
@@ -21,6 +21,7 @@
                     <el-option :label="$t('logs.detail.monitor')" value="monitor" />
                     <el-option :label="$t('logs.detail.runtimes')" value="runtimes" />
                     <el-option :label="$t('logs.detail.ai')" value="ai" />
+                    <el-option :label="$t('logs.detail.mcp')" value="mcp" />
                     <el-option :label="$t('aiTools.agents.agent')" value="agents" />
                     <el-option :label="$t('aiTools.model.downloader')" value="model" />
                     <el-option label="vLLM" value="vllm" />
@@ -54,6 +55,7 @@
                     <el-option :label="$t('logs.detail.users')" value="users" />
                     <el-option :label="$t('logs.detail.roles')" value="roles" />
                     <el-option :label="$t('logs.detail.auth')" value="auth" />
+                    <el-option :label="$t('logs.detail.api_key')" value="api_key" />
                     <el-option :label="$t('logs.detail.auth_sources')" value="auth-sources" />
                     <el-option :label="$t('logs.detail.commands')" value="commands" />
                 </el-select>
@@ -78,56 +80,100 @@
                 <TableSetting title="operation-log-refresh" @search="search()" />
             </template>
             <template #main>
-                <ComplexTable :pagination-config="paginationConfig" :data="data" @search="search" :heightDiff="330">
-                    <el-table-column :label="$t('logs.resource')" prop="group" fix>
+                <ComplexTable
+                    :cache-pagination="false"
+                    :pagination-config="paginationConfig"
+                    :data="data"
+                    @search="search"
+                    :heightDiff="330"
+                >
+                    <el-table-column :label="$t('logs.resource')" prop="resource" min-width="110" fix>
                         <template #default="{ row }">
-                            <span v-if="row.source && row.source.indexOf('-') === -1">
-                                {{ $t('logs.detail.' + row.source) }}
-                            </span>
-                            <span v-else>{{ $t('logs.detail.' + row.source.replace('-', '_')) }}</span>
+                            <span>{{ $t('logs.detail.' + (row.resource || row.source).replace('-', '_')) }}</span>
                         </template>
                     </el-table-column>
                     <el-table-column
                         :label="$t('commons.table.user')"
                         prop="user"
-                        min-width="140"
+                        min-width="110"
                         show-overflow-tooltip
                     >
                         <template #default="{ row }">
-                            <div>{{ row.user }}</div>
-                            <el-tooltip
-                                v-if="row.authMethod === 'api_key' && row.apiKeyID"
-                                :content="row.apiKeyID"
-                                placement="top"
-                            >
-                                <el-text type="info" size="small">
-                                    API Key · {{ row.apiKeyName || row.apiKeyID }}
-                                </el-text>
-                            </el-tooltip>
+                            <el-text v-if="isAPIKeyAccess(row) && row.status === 'Failed'" type="info">
+                                {{ $t('logs.unauthenticated') }}
+                            </el-text>
+                            <span v-else>{{ row.user || '-' }}</span>
                         </template>
                     </el-table-column>
-                    <el-table-column :label="$t('commons.table.operate')" min-width="150px" prop="detailZH">
+                    <el-table-column :label="$t('logs.sourceIP')" prop="ip" min-width="150" show-overflow-tooltip>
                         <template #default="{ row }">
-                            <span v-if="language === 'zh' || language === 'zh-Hant'">
-                                {{ row.detailZH }}
+                            {{ row.ip || '-' }}
+                        </template>
+                    </el-table-column>
+                    <el-table-column :label="$t('commons.table.operate')" min-width="280" prop="detailZH">
+                        <template #default="{ row }">
+                            <span v-if="row.mcpCredential" class="break-words">
+                                {{ $t('logs.mcpCredential.' + row.mcpCredential.action) }}
+                                <span v-if="row.mcpCredential.name">[{{ row.mcpCredential.name }}]</span>
                             </span>
-                            <span v-if="language === 'en'">{{ row.detailEN }}</span>
+                            <span v-else-if="isAPIKeyAccess(row) && row.status === 'Success'" class="break-words">
+                                {{
+                                    row.apiKeyName
+                                        ? $t('logs.apiKeyAccessSuccessNamed', { name: row.apiKeyName })
+                                        : $t('logs.apiKeyAccessSuccess')
+                                }}
+                            </span>
+                            <span v-else class="break-words">
+                                {{ language === 'zh' || language === 'zh-Hant' ? row.detailZH : row.detailEN }}
+                            </span>
+                            <el-tooltip
+                                v-if="isAPIKeyAccess(row)"
+                                :content="$t('logs.apiKeyAccessHelp')"
+                                v-bind="TABLE_TOOLTIP_OPTIONS"
+                                :trigger="isMobile ? 'click' : ['hover', 'focus']"
+                                :popper-style="{ maxWidth: 'min(360px, calc(100vw - 32px))' }"
+                            >
+                                <el-button
+                                    link
+                                    type="info"
+                                    icon="InfoFilled"
+                                    :aria-label="$t('logs.apiKeyAccessHelp')"
+                                    @click.stop
+                                />
+                            </el-tooltip>
+                            <span
+                                v-else-if="row.authMethod === 'api_key'"
+                                class="ms-1 break-words text-xs text-[var(--el-text-color-secondary)]"
+                            >
+                                {{
+                                    row.apiKeyName
+                                        ? $t('logs.viaAPIKeyNamed', { name: row.apiKeyName })
+                                        : $t('logs.viaAPIKey')
+                                }}
+                            </span>
                         </template>
                     </el-table-column>
-                    <el-table-column v-if="isXpackOrEE" :label="$t('xpack.node.node')" prop="node">
+                    <el-table-column
+                        v-if="isXpackOrEE"
+                        :label="$t('xpack.node.node')"
+                        prop="node"
+                        min-width="90"
+                        show-overflow-tooltip
+                    >
                         <template #default="{ row }">
-                            <span>{{ loadNodeName(row.node) }}</span>
+                            <span>{{ loadNodeName(row.node) || '-' }}</span>
                         </template>
                     </el-table-column>
                     <el-table-column :label="$t('commons.table.status')" prop="status">
                         <template #default="{ row }">
-                            <Status :status="row.status" :msg="row.message" />
+                            <Status :status="row.status" :msg="operationLogMessage(row, $t)" />
                         </template>
                     </el-table-column>
                     <el-table-column
                         prop="createdAt"
                         :label="$t('commons.table.date')"
                         :formatter="dateFormat"
+                        min-width="180"
                         show-overflow-tooltip
                     />
                 </ComplexTable>
@@ -139,6 +185,7 @@
 </template>
 
 <script setup lang="ts">
+import { TABLE_TOOLTIP_OPTIONS } from '@/components/table/shared';
 import { useSearchState } from '@/utils/search-reset';
 import ConfirmDialog from '@/components/confirm-dialog/index.vue';
 import LogRouter from '@/views/log/router/index.vue';
@@ -149,9 +196,11 @@ import i18n from '@/lang';
 import { MsgSuccess } from '@/utils/message';
 import { useGlobalStore } from '@/composables/useGlobalStore';
 import { listNodes } from '@/utils/node';
+import { apiKeyManagementDetail, isAPIKeyAccess } from './api-key';
+import { operationLogMessage, parseMCPCredential, type OperationLogRow } from './mcp';
 
 const loading = ref();
-const data = ref();
+const data = ref<OperationLogRow[]>([]);
 const confirmDialogRef = ref();
 const paginationConfig = reactive({
     currentPage: 1,
@@ -169,7 +218,12 @@ const searchStatus = ref<string>('');
 const searchNode = ref<string>('');
 const nodes = ref();
 
-const { globalStore, currentNode, isAdmin, isXpackOrEE, language } = useGlobalStore();
+const { globalStore, currentNode, isAdmin, isXpackOrEE, isMobile, language } = useGlobalStore();
+
+const onResourceChange = () => {
+    paginationConfig.currentPage = 1;
+    search();
+};
 
 const search = async () => {
     let params = {
@@ -177,18 +231,21 @@ const search = async () => {
         page: paginationConfig.currentPage,
         pageSize: paginationConfig.pageSize,
         status: searchStatus.value,
-        source: searchGroup.value,
+        source: searchGroup.value === 'api_key' ? '' : searchGroup.value,
+        resource: searchGroup.value,
         node: searchNode.value,
     };
     loading.value = true;
     await getOperationLogs(params)
         .then((res) => {
             loading.value = false;
-            data.value = res.data.items || [];
-            for (const item of data.value) {
-                item.detailZH = loadDetail(item.detailZH);
-                item.detailEN = loadDetail(item.detailEN);
-            }
+            data.value = (res.data.items || []).map((item) => ({
+                ...item,
+                apiKeyName: item.apiKeyName?.trim(),
+                mcpCredential: parseMCPCredential(item),
+                detailZH: apiKeyManagementDetail(item.source, item.detailZH) ?? loadDetail(item.detailZH),
+                detailEN: apiKeyManagementDetail(item.source, item.detailEN) ?? loadDetail(item.detailEN),
+            }));
             paginationConfig.total = res.data.total;
         })
         .catch(() => {

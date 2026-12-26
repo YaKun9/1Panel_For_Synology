@@ -10,11 +10,14 @@ import (
 type HostRepo struct{}
 
 type IHostRepo interface {
+	ListUsers() ([]string, error)
+	WithHostOrder(field, order string) DBOption
 	Get(opts ...DBOption) (model.Host, error)
 	GetList(opts ...DBOption) ([]model.Host, error)
 	Page(limit, offset int, opts ...DBOption) (int64, []model.Host, error)
 	Create(host *model.Host) error
 	Update(id uint, vars map[string]interface{}) error
+	BatchUpdateGroup(ids []uint, groupID uint) error
 	UpdateGroup(group, newGroup uint) error
 	Delete(opts ...DBOption) error
 
@@ -73,7 +76,7 @@ func (h *HostRepo) WithByInfo(info string) DBOption {
 			return g
 		}
 		infoStr := "%" + info + "%"
-		return g.Where("name LIKE ? OR addr LIKE ?", infoStr, infoStr)
+		return g.Where("(name LIKE ? OR addr LIKE ? OR description LIKE ?)", infoStr, infoStr, infoStr)
 	}
 }
 
@@ -95,6 +98,10 @@ func (h *HostRepo) Create(host *model.Host) error {
 
 func (h *HostRepo) Update(id uint, vars map[string]interface{}) error {
 	return global.DB.Model(&model.Host{}).Where("id = ?", id).Updates(vars).Error
+}
+
+func (h *HostRepo) BatchUpdateGroup(ids []uint, groupID uint) error {
+	return global.DB.Model(&model.Host{}).Where("id IN ?", ids).Update("group_id", groupID).Error
 }
 
 func (h *HostRepo) UpdateGroup(group, newGroup uint) error {
@@ -187,3 +194,46 @@ func (u *HostRepo) SyncCert(data []model.RootCert) error {
 	tx.Commit()
 	return nil
 }
+
+func (h *HostRepo) ListUsers() ([]string, error) {
+	users := make([]string, 0)
+	err := global.DB.Model(&model.Host{}).Distinct("user").Where("user <> ?", "").Order("user ASC").Pluck("user", &users).Error
+	return users, err
+}
+
+// WithHostOrder restricts ordering to known expressions and keeps pagination stable.
+func (h *HostRepo) WithHostOrder(field, order string) DBOption {
+	return func(g *gorm.DB) *gorm.DB {
+		columns := map[string]string{
+			"addr":     hostAddressOrder,
+			"user":     "hosts.user",
+			"port":     "hosts.port",
+			"group":    "COALESCE((SELECT name FROM groups WHERE groups.id = hosts.group_id), '')",
+			"authMode": "hosts.auth_mode",
+		}
+		if column, ok := columns[field]; ok && (order == "ascending" || order == "descending") {
+			direction := " ASC"
+			if order == "descending" {
+				direction = " DESC"
+			}
+			g = g.Order(column + direction)
+		}
+		return g.Order("hosts.id ASC")
+	}
+}
+
+// Normalize valid IPv4 addresses to fixed-width octets for numeric ordering.
+// Other addresses retain their text order. This runs before LIMIT/OFFSET so
+// sorting remains correct across pages.
+const hostAddressOrder = `(SELECT CASE
+	WHEN printf('%d.%d.%d.%d', a, b, c, d) = hosts.addr
+		AND a BETWEEN 0 AND 255 AND b BETWEEN 0 AND 255
+		AND c BETWEEN 0 AND 255 AND d BETWEEN 0 AND 255
+	THEN printf('%03d.%03d.%03d.%03d', a, b, c, d)
+	ELSE hosts.addr END
+	FROM (SELECT a, b, CAST(substr(rest, 1, instr(rest, '.') - 1) AS INTEGER) AS c,
+		CAST(substr(rest, instr(rest, '.') + 1) AS INTEGER) AS d
+		FROM (SELECT a, CAST(substr(rest, 1, instr(rest, '.') - 1) AS INTEGER) AS b,
+			substr(rest, instr(rest, '.') + 1) AS rest
+			FROM (SELECT CAST(substr(hosts.addr, 1, instr(hosts.addr, '.') - 1) AS INTEGER) AS a,
+				substr(hosts.addr, instr(hosts.addr, '.') + 1) AS rest))))`

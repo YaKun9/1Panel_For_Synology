@@ -13,6 +13,7 @@
             </el-form-item>
             <el-form-item :label="$t('database.version')" prop="version">
                 <el-radio-group v-model="dialogData.rowData!.version" @change="isOK = false">
+                    <el-radio label="19.x" value="19.x" />
                     <el-radio label="18.x" value="18.x" />
                     <el-radio label="17.x" value="17.x" />
                     <el-radio label="16.x" value="16.x" />
@@ -41,6 +42,7 @@
                     show-password
                     v-model.trim="dialogData.rowData!.password"
                 />
+                <span class="input-help">{{ $t('commons.rule.illegalChar') }}</span>
             </el-form-item>
 
             <el-form-item :label="$t('database.timeout')" prop="timeout">
@@ -111,8 +113,8 @@ const rules = reactive({
     version: [Rules.requiredSelect],
     address: [Rules.ipV4V6OrDomain],
     port: [Rules.port],
-    username: [Rules.requiredInput],
-    password: [Rules.requiredInput],
+    username: [Rules.requiredInput, Rules.databaseUsername],
+    password: [Rules.requiredInput, Rules.databasePassword],
 
     clientKey: [Rules.requiredInput],
     clientCert: [Rules.requiredInput],

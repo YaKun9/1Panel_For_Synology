@@ -7,10 +7,21 @@
                 </el-button>
             </template>
             <template #rightToolBar>
-                <TableSearch @search="search()" v-model:searchName="searchName" />
+                <TableSearch
+                    :placeholder="$t('commons.search.nameOrDescription')"
+                    @search="search()"
+                    v-model:searchName="searchName"
+                />
             </template>
             <template #main>
-                <ComplexTable :pagination-config="paginationConfig" @sort-change="search" @search="search" :data="data">
+                <ComplexTable
+                    :cache-pagination="false"
+                    :selection-context="() => [searchName]"
+                    :pagination-config="paginationConfig"
+                    @sort-change="search"
+                    @search="search"
+                    :data="data"
+                >
                     <el-table-column show-overflow-tooltip :label="$t('commons.table.name')" prop="name" sortable />
                     <el-table-column :label="$t('database.version')" prop="version" />
                     <el-table-column show-overflow-tooltip :label="$t('database.address')" prop="address" />

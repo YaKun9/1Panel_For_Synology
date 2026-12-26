@@ -9,7 +9,7 @@
 
         <LayoutContent v-if="isExist" :title="$t('container.repo', 2)" :class="{ mask: !isActive }">
             <template #leftToolBar>
-                <el-button v-permission type="primary" @click="onOpenDialog('add')">
+                <el-button v-permission :disabled="!platformReady" type="primary" @click="onOpenDialog('add')">
                     {{ $t('commons.button.add') }}
                 </el-button>
             </template>
@@ -20,6 +20,7 @@
             </template>
             <template #main>
                 <ComplexTable
+                    :cache-pagination="false"
                     :pagination-config="paginationConfig"
                     v-model:selects="selects"
                     :data="data"
@@ -66,8 +67,10 @@ import { dateFormat } from '@/utils/date';
 import { Container } from '@/api/interface/container';
 import { checkRepoStatus, deleteImageRepo, searchImageRepo } from '@/api/modules/container';
 import DockerStatus from '@/views/container/docker-status/index.vue';
+import { usePlatform } from '@/composables/usePlatform';
 import i18n from '@/lang';
 
+const { supports, platformReady } = usePlatform();
 const loading = ref();
 const data = ref();
 const selects = ref<any>([]);
@@ -115,7 +118,7 @@ const onOpenDialog = async (
     title: string,
     rowData: Partial<Container.RepoInfo> = {
         auth: true,
-        protocol: 'http',
+        protocol: supports('dockerDaemonWrite') ? 'http' : 'https',
     },
 ) => {
     let params = {
@@ -172,6 +175,9 @@ const onCheckConn = async (row: Container.RepoInfo) => {
         });
 };
 
+const repoReadOnly = (row: Container.RepoInfo) =>
+    row.id === 1 || (row.protocol === 'http' && !supports('dockerDaemonWrite'));
+
 const buttons = [
     {
         label: i18n.global.t('commons.button.sync'),
@@ -186,9 +192,7 @@ const buttons = [
     {
         label: i18n.global.t('commons.button.edit'),
         permission: true,
-        disabled: (row: Container.RepoInfo) => {
-            return row.id === 1;
-        },
+        disabled: repoReadOnly,
         click: (row: Container.RepoInfo) => {
             onOpenDialog('edit', row);
         },
@@ -196,9 +200,7 @@ const buttons = [
     {
         label: i18n.global.t('commons.button.delete'),
         permission: true,
-        disabled: (row: Container.RepoInfo) => {
-            return row.id === 1;
-        },
+        disabled: repoReadOnly,
         click: (row: Container.RepoInfo) => {
             onDelete(row);
         },

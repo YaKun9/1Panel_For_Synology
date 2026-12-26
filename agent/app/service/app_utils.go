@@ -13,6 +13,8 @@ import (
 	"path"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -28,6 +30,8 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/constant"
 	"github.com/1Panel-dev/1Panel/agent/global"
 	"github.com/1Panel-dev/1Panel/agent/i18n"
+	vllmTools "github.com/1Panel-dev/1Panel/agent/utils/ai_tools/vllm"
+	"github.com/1Panel-dev/1Panel/agent/utils/appicon"
 	"github.com/1Panel-dev/1Panel/agent/utils/cmd"
 	"github.com/1Panel-dev/1Panel/agent/utils/common"
 	"github.com/1Panel-dev/1Panel/agent/utils/compose"
@@ -41,10 +45,13 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/utils/xpack"
 	"github.com/compose-spec/compose-go/v2/types"
 	"github.com/docker/docker/api/types/container"
+	"github.com/docker/docker/api/types/image"
+	"github.com/docker/docker/errdefs"
 	"github.com/pkg/errors"
 	"github.com/sirupsen/logrus"
 	"github.com/subosito/gotenv"
 	"gopkg.in/yaml.v3"
+	"gorm.io/gorm"
 )
 
 type DatabaseOp string
@@ -54,7 +61,16 @@ var (
 	Delete DatabaseOp = "delete"
 )
 
-func checkPort(key string, params map[string]interface{}) (int, error) {
+type ClusterPortConflict struct {
+	Port          int    `json:"port"`
+	AppInstallIDs []uint `json:"appInstallIDs"`
+}
+
+func (e *ClusterPortConflict) Error() string {
+	return buserr.WithDetail("ErrPortInUsed", e.Port, nil).Error()
+}
+
+func checkPort(key string, params map[string]interface{}, cluster bool) (int, error) {
 	port, ok := params[key]
 	if ok {
 		portN := 0
@@ -73,6 +89,13 @@ func checkPort(key string, params map[string]interface{}) (int, error) {
 
 		oldInstalled, _ := appInstallRepo.ListBy(context.Background(), appInstallRepo.WithPort(portN))
 		if len(oldInstalled) > 0 {
+			if cluster && portN > 0 && portN <= 65535 {
+				conflict := &ClusterPortConflict{Port: portN, AppInstallIDs: make([]uint, 0, len(oldInstalled))}
+				for _, install := range oldInstalled {
+					conflict.AppInstallIDs = append(conflict.AppInstallIDs, install.ID)
+				}
+				return portN, conflict
+			}
 			var apps []string
 			for _, install := range oldInstalled {
 				apps = append(apps, install.App.Name)
@@ -127,6 +150,7 @@ var DatabaseKeys = map[string]uint{
 	constant.AppMysql:             3306,
 	constant.AppMariaDB:           3306,
 	constant.AppPostgresql:        5432,
+	constant.AppPgvector:          5432,
 	constant.AppPostgres:          5432,
 	constant.AppMongodb:           27017,
 	constant.AppRedis:             6379,
@@ -169,7 +193,7 @@ func CreateDB(ctx context.Context, app model.App, appInstall *model.AppInstall, 
 	}
 
 	switch app.Key {
-	case constant.AppMysql, constant.AppMariaDB, constant.AppPostgresql, constant.AppMongodb, constant.AppMysqlCluster, constant.AppPostgresqlCluster:
+	case constant.AppMysql, constant.AppMariaDB, constant.AppPostgresql, constant.AppPgvector, constant.AppMongodb, constant.AppMysqlCluster, constant.AppPostgresqlCluster:
 		if password, ok := params["PANEL_DB_ROOT_PASSWORD"]; ok {
 			if password != "" {
 				database.Password = password.(string)
@@ -266,15 +290,15 @@ func createLink(ctx context.Context, installTask *task.Task, app model.App, appI
 			var resourceId uint
 			if dbConfig.DbName != "" && dbConfig.DbUser != "" && dbConfig.Password != "" {
 				switch database.Type {
-				case constant.AppPostgresql, constant.AppPostgres, constant.AppPostgresqlCluster:
-					oldPostgresqlDb, _ := postgresqlRepo.Get(repo.WithByName(dbConfig.DbName), repo.WithByFrom(constant.ResourceLocal))
-					if oldPostgresqlDb.ID == 0 {
-						oldPostgresqlDb, _ = postgresqlRepo.Get(repo.WithByName(dbConfig.DbName), postgresqlRepo.WithByPostgresqlName(dbConfig.DatabaseName), repo.WithByFrom(constant.AppResourceRemote))
+				case constant.AppPostgresql, constant.AppPgvector, constant.AppPostgres, constant.AppPostgresqlCluster:
+					oldPostgresqlDb, err := postgresqlRepo.Get(repo.WithByName(dbConfig.DbName), postgresqlRepo.WithByPostgresqlName(database.Name), repo.WithByFrom(database.From))
+					if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+						return err
 					}
 					resourceId = oldPostgresqlDb.ID
 					if oldPostgresqlDb.ID > 0 {
-						if oldPostgresqlDb.Username != dbConfig.DbUser || oldPostgresqlDb.Password != dbConfig.Password {
-							return buserr.New("ErrDbUserNotValid")
+						if err := ensureAppPostgresqlDBUser(database, dbConfig); err != nil {
+							return err
 						}
 					} else {
 						var createPostgresql dto.PostgresqlDBCreate
@@ -373,7 +397,9 @@ func deleteAppInstall(deleteReq request.AppInstallDelete) error {
 				if scriptErr := runScript(t, &install, "uninstall"); scriptErr != nil {
 					cleanupFailed = true
 					if !deleteReq.ForceDelete {
-						_, _ = compose.Up(install.GetComposePath())
+						if !constant.IsClusterApp(install.App.Key) || guardClusterStart(install) == nil {
+							_, _ = compose.Up(install.GetComposePath())
+						}
 						return scriptErr
 					}
 				}
@@ -382,14 +408,26 @@ func deleteAppInstall(deleteReq request.AppInstallDelete) error {
 				t.LogSuccess(logStr)
 			}
 			if deleteReq.DeleteImage {
-				content, err := op.GetContent(install.GetEnvPath())
-				if err != nil {
-					return err
-				}
-				if err = deleteAppImagesByCompose(t, content, []byte(install.DockerCompose), nil); err != nil {
-					return err
+				if constant.IsClusterApp(install.App.Key) {
+					if !cleanupFailed {
+						if err := deleteClusterUninstallImages(t, install); err != nil {
+							t.LogFailedWithOps(task.TaskDelete, i18n.GetMsgByKey("Image"), err)
+						}
+					}
+				} else {
+					content, err := op.GetContent(install.GetEnvPath())
+					if err != nil {
+						return err
+					}
+					if err := deleteAppImagesByCompose(t, content, []byte(install.DockerCompose), nil); err != nil {
+						return err
+					}
 				}
 			}
+		}
+		if install.App.Key == "ollama" {
+			ollamaModelMu.Lock()
+			defer ollamaModelMu.Unlock()
 		}
 		tx, ctx := helper.GetTxAndContext()
 		defer tx.Rollback()
@@ -397,6 +435,17 @@ func deleteAppInstall(deleteReq request.AppInstallDelete) error {
 			return err
 		}
 		appKey := install.App.Key
+		if appKey == "ollama" {
+			remaining, listErr := appInstallRepo.ListBy(ctx, appInstallRepo.WithAppId(install.AppId))
+			if listErr != nil {
+				return listErr
+			}
+			if len(remaining) == 0 {
+				if err = aiRepo.DeleteAll(ctx); err != nil {
+					return err
+				}
+			}
+		}
 		if isAgentAppKey(appKey) {
 			_ = agentRepo.DeleteByAppInstallIDWithCtx(ctx, install.ID)
 		}
@@ -423,10 +472,6 @@ func deleteAppInstall(deleteReq request.AppInstallDelete) error {
 			}
 		}
 
-		if DatabaseKeys[install.App.Key] > 0 {
-			_ = databaseRepo.Delete(ctx, databaseRepo.WithAppInstallID(install.ID))
-		}
-
 		switch install.App.Key {
 		case constant.AppMysql, constant.AppMariaDB, constant.AppMysqlCluster:
 			if err = databaseUserGrantRepo.DeleteBy(
@@ -446,8 +491,15 @@ func deleteAppInstall(deleteReq request.AppInstallDelete) error {
 			_ = mysqlRepo.Delete(ctx, mysqlRepo.WithByMysqlName(install.Name))
 		case constant.AppMongodb:
 			_ = mongodbRepo.Delete(ctx, mongodbRepo.WithByMongodbName(install.Name))
-		case constant.AppPostgresql, constant.AppPostgresqlCluster:
-			_ = postgresqlRepo.Delete(ctx, postgresqlRepo.WithByPostgresqlName(install.Name))
+		case constant.AppPostgresql, constant.AppPgvector, constant.AppPostgresqlCluster:
+			if err := repo.DeleteInstalledPostgresqlRecords(ctx, install); err != nil {
+				return err
+			}
+		}
+		if DatabaseKeys[install.App.Key] > 0 {
+			if err := databaseRepo.Delete(ctx, databaseRepo.WithAppInstallID(install.ID)); err != nil {
+				return err
+			}
 		}
 
 		_ = backupRepo.DeleteRecord(ctx, repo.WithByType("app"), repo.WithByName(install.App.Key), repo.WithByDetailName(install.Name))
@@ -469,7 +521,17 @@ func deleteAppInstall(deleteReq request.AppInstallDelete) error {
 		if err == nil && len(entries) == 0 {
 			_ = op.DeleteDir(parentDir)
 		}
-		tx.Commit()
+		if err := tx.Commit().Error; err != nil {
+			return err
+		}
+		if install.App.Key == "ollama" || install.App.Key == "vllm" {
+			CleanupLocalModelAccount(install.ID)
+		}
+		if install.App.Key == "vllm" && global.CleanupVLLMMonitor != nil {
+			if err := global.CleanupVLLMMonitor(install.ID); err != nil {
+				global.LOG.Errorf("Remove vLLM monitoring database for %d failed: %v", install.ID, err)
+			}
+		}
 
 		existApps, _ := appInstallRepo.ListBy(context.Background(), appInstallRepo.WithAppId(install.AppId))
 		if len(existApps) == 0 {
@@ -477,7 +539,11 @@ func deleteAppInstall(deleteReq request.AppInstallDelete) error {
 		}
 		return nil
 	}
-	uninstallTask.AddSubTask(task.GetTaskName(install.Name, task.TaskUninstall, task.TaskScopeApp), uninstall, nil)
+	uninstallTimeout := 30 * time.Minute
+	if install.App.Key == "ollama" || install.App.Key == "vllm" {
+		uninstallTimeout = 0
+	}
+	uninstallTask.AddSubTaskWithOps(task.GetTaskName(install.Name, task.TaskUninstall, task.TaskScopeApp), uninstall, nil, 0, uninstallTimeout)
 	go func() {
 		if err := uninstallTask.Execute(); err != nil {
 			install.Status = constant.StatusError
@@ -491,6 +557,106 @@ func deleteAppInstall(deleteReq request.AppInstallDelete) error {
 type appImageID struct {
 	name string
 	id   string
+}
+
+func deleteClusterUninstallImages(t *task.Task, install model.AppInstall) error {
+	envContent, err := os.ReadFile(install.GetEnvPath())
+	if err != nil {
+		return err
+	}
+	images, err := docker.GetImagesFromDockerCompose(envContent, []byte(install.DockerCompose))
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(t.TaskCtx, time.Minute)
+	defer cancel()
+	cli, err := docker.NewDockerClientWithContext(ctx)
+	if err != nil {
+		return err
+	}
+	defer cli.Close()
+
+	names := make(map[string]string, len(images))
+	ids := make([]string, 0, len(images))
+	for _, name := range images {
+		img, err := cli.ImageInspect(ctx, name)
+		if errdefs.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			t.LogFailedWithErr(name, err)
+			continue
+		}
+		if _, seen := names[img.ID]; img.ID == "" || seen {
+			continue
+		}
+		names[img.ID] = name
+		ids = append(ids, img.ID)
+	}
+
+	results, err := RemoveUnusedAppImages(ctx, cli, ids)
+	for _, result := range results {
+		name := names[result.ID]
+		switch {
+		case result.InUse:
+			t.Logf("[%s] %s", name, i18n.GetMsgByKey("TaskClusterImageInUse"))
+		case result.Err != nil:
+			t.LogFailedWithOps(task.TaskDelete, name, result.Err)
+		default:
+			t.LogSuccessWithOps(task.TaskDelete, name)
+		}
+	}
+	return err
+}
+
+type appImageCleanupClient interface {
+	ContainerList(context.Context, container.ListOptions) ([]container.Summary, error)
+	ImageRemove(context.Context, string, image.RemoveOptions) ([]image.DeleteResponse, error)
+}
+
+type AppImageRemoval struct {
+	ID    string
+	InUse bool
+	Err   error
+}
+
+// RemoveUnusedAppImages retains any image referenced by a running or stopped container.
+func RemoveUnusedAppImages(ctx context.Context, cli appImageCleanupClient, imageIDs []string) ([]AppImageRemoval, error) {
+	if len(imageIDs) == 0 {
+		return nil, nil
+	}
+	listOptions := container.ListOptions{All: true}
+	containers, err := cli.ContainerList(ctx, listOptions)
+	if err != nil {
+		return nil, err
+	}
+	referenced := make(map[string]bool, len(containers))
+	for _, item := range containers {
+		referenced[item.ImageID] = true
+	}
+	results := make([]AppImageRemoval, 0, len(imageIDs))
+	for _, id := range imageIDs {
+		if err := ctx.Err(); err != nil {
+			return results, err
+		}
+		if referenced[id] {
+			results = append(results, AppImageRemoval{ID: id, InUse: true})
+			continue
+		}
+		_, err := cli.ImageRemove(ctx, id, image.RemoveOptions{Force: false})
+		if errdefs.IsConflict(err) {
+			current, listErr := cli.ContainerList(ctx, listOptions)
+			if listErr == nil && slices.ContainsFunc(current, func(item container.Summary) bool { return item.ImageID == id }) {
+				results = append(results, AppImageRemoval{ID: id, InUse: true})
+				continue
+			}
+		}
+		if errdefs.IsNotFound(err) {
+			err = nil
+		}
+		results = append(results, AppImageRemoval{ID: id, Err: err})
+	}
+	return results, nil
 }
 
 func getAppImageIDsByCompose(client docker.Client, envContent, composeContent []byte) ([]appImageID, error) {
@@ -589,6 +755,32 @@ func ensureAppMysqlDBUser(database model.Database, dbConfig dto.AppDatabase) err
 	})
 }
 
+func ensureAppPostgresqlDBUser(database model.Database, dbConfig dto.AppDatabase) error {
+	pgService := NewIPostgresqlService()
+	users, err := pgService.ListUsers(dto.PostgresqlUserSearch{Database: database.Name})
+	if err != nil {
+		return err
+	}
+	for _, user := range users {
+		if user.Username != dbConfig.DbUser {
+			continue
+		}
+		if user.Password == "" || user.Password != dbConfig.Password {
+			return buserr.New("ErrDbUserNotValid")
+		}
+		if user.SuperUser {
+			return nil
+		}
+		for _, name := range user.Databases {
+			if name == dbConfig.DbName {
+				return nil
+			}
+		}
+		return pgService.GrantUser(dto.PostgresqlUserGrant{Database: database.Name, Name: dbConfig.DbName, Username: dbConfig.DbUser})
+	}
+	return buserr.New("ErrDbUserNotValid")
+}
+
 func deleteLink(del dto.DelAppLink) error {
 	install := del.Install
 	resources, _ := appInstallResourceRepo.GetBy(appInstallResourceRepo.WithAppInstallId(install.ID))
@@ -613,7 +805,7 @@ func deleteLink(del dto.DelAppLink) error {
 					return err
 				}
 			}
-		case constant.AppPostgresql:
+		case constant.AppPostgresql, constant.AppPgvector:
 			pgsqlService := NewIPostgresqlService()
 			database, _ := postgresqlRepo.Get(repo.WithByID(re.ResourceId))
 			if reflect.DeepEqual(database, model.DatabasePostgresql{}) {
@@ -633,7 +825,7 @@ func deleteLink(del dto.DelAppLink) error {
 	return appInstallResourceRepo.DeleteBy(del.Ctx, appInstallResourceRepo.WithAppInstallId(install.ID))
 }
 
-func handleUpgradeCompose(install model.AppInstall, detail model.AppDetail) (map[string]interface{}, error) {
+func handleUpgradeCompose(install model.AppInstall, detail model.AppDetail, params map[string]interface{}) (map[string]interface{}, error) {
 	composeMap := make(map[string]interface{})
 	if err := yaml.Unmarshal([]byte(detail.DockerCompose), &composeMap); err != nil {
 		return nil, err
@@ -642,7 +834,10 @@ func handleUpgradeCompose(install model.AppInstall, detail model.AppDetail) (map
 	if !ok || value == nil {
 		return nil, buserr.New("ErrFileParse")
 	}
-	servicesMap := value.(map[string]interface{})
+	servicesMap, ok := value.(map[string]interface{})
+	if !ok {
+		return nil, buserr.New("ErrFileParse")
+	}
 	if len(servicesMap) == 1 {
 		index := 0
 		oldServiceName := ""
@@ -658,7 +853,10 @@ func handleUpgradeCompose(install model.AppInstall, detail model.AppDetail) (map
 			delete(servicesMap, oldServiceName)
 		}
 	}
-	serviceValue := servicesMap[install.ServiceName].(map[string]interface{})
+	serviceValue, ok := servicesMap[install.ServiceName].(map[string]interface{})
+	if !ok {
+		return nil, buserr.New("ErrFileParse")
+	}
 
 	oldComposeMap := make(map[string]interface{})
 	if err := yaml.Unmarshal([]byte(install.DockerCompose), &oldComposeMap); err != nil {
@@ -680,11 +878,17 @@ func handleUpgradeCompose(install model.AppInstall, detail model.AppDetail) (map
 	if !ok {
 		return nil, buserr.New("ErrFileParse")
 	}
-	if oldServiceValue["deploy"] != nil {
-		serviceValue["deploy"] = oldServiceValue["deploy"]
-	}
 	if oldServiceValue["restart"] != nil {
 		serviceValue["restart"] = oldServiceValue["restart"]
+	}
+	if install.App.Key == vllmAppKeyForUpgrade {
+		if err := applyVllmUpgradeSettings(serviceValue, oldServiceValue, detail.Version, params); err != nil {
+			return nil, err
+		}
+		return composeMap, nil
+	}
+	if oldServiceValue["deploy"] != nil {
+		serviceValue["deploy"] = oldServiceValue["deploy"]
 	}
 	if install.App.Key == constant.AppOpenresty {
 		mergeOpenrestyModuleVolumes(serviceValue, oldServiceValue)
@@ -738,17 +942,27 @@ func composeVolumeContainerPath(volume interface{}) (string, bool) {
 	return parts[1], true
 }
 
-func getUpgradeCompose(install model.AppInstall, detail model.AppDetail) (string, error) {
+func getUpgradeCompose(install *model.AppInstall, detail model.AppDetail) (string, error) {
 	if detail.DockerCompose == "" {
 		return "", nil
 	}
-	composeMap, err := handleUpgradeCompose(install, detail)
+	if err := validateAppDetailCompose([]byte(install.DockerCompose)); err != nil {
+		return "", err
+	}
+	if err := repairLegacyComposePrimary(install); err != nil {
+		return "", err
+	}
+	envs, err := parseAppInstallEnv(install.Env)
 	if err != nil {
 		return "", err
 	}
-	envs := make(map[string]interface{})
-	if err := json.Unmarshal([]byte(install.Env), &envs); err != nil {
+	composeMap, err := handleUpgradeCompose(*install, detail, envs)
+	if err != nil {
 		return "", err
+	}
+	if install.App.Key == vllmAppKeyForUpgrade && vllmTools.IsGB10Version(detail.Version) {
+		content, err := yaml.Marshal(composeMap)
+		return string(content), err
 	}
 	config := getAppCommonConfig(envs)
 	if config.ContainerName == "" {
@@ -756,14 +970,9 @@ func getUpgradeCompose(install model.AppInstall, detail model.AppDetail) (string
 		envs[constant.ContainerName] = install.ContainerName
 	}
 	config.Advanced = true
-	if err := addDockerComposeCommonParam(composeMap, install.ServiceName, config, envs); err != nil {
+	if err := AddDockerComposeCommonParam(composeMap, install.ServiceName, config, envs, install.App.Key); err != nil {
 		return "", err
 	}
-	paramByte, err := json.Marshal(envs)
-	if err != nil {
-		return "", err
-	}
-	install.Env = string(paramByte)
 	composeByte, err := yaml.Marshal(composeMap)
 	if err != nil {
 		return "", err
@@ -841,7 +1050,7 @@ func coverEnvJsonToStr(envJson string) (string, error) {
 	envMap := make(map[string]interface{})
 	_ = json.Unmarshal([]byte(envJson), &envMap)
 	newEnvMap := make(map[string]string, len(envMap))
-	handleMap(envMap, newEnvMap)
+	MergeAppEnvironment(envMap, newEnvMap)
 	envStr, err := gotenv.Marshal(newEnvMap)
 	if err != nil {
 		return "", err
@@ -869,7 +1078,7 @@ func checkRequiredAndLimit(app model.App) error {
 	return nil
 }
 
-func handleMap(params map[string]interface{}, envParams map[string]string) {
+func MergeAppEnvironment(params map[string]interface{}, envParams map[string]string) {
 	for k, v := range params {
 		switch t := v.(type) {
 		case string:
@@ -887,7 +1096,7 @@ func handleMap(params map[string]interface{}, envParams map[string]string) {
 			}
 			envParams[k] = strings.Join(strArray, ",")
 		case map[string]interface{}:
-			handleMap(t, envParams)
+			MergeAppEnvironment(t, envParams)
 		}
 	}
 }
@@ -953,7 +1162,7 @@ func downloadApp(app model.App, appDetail model.AppDetail, appInstall *model.App
 
 	filePath := path.Join(appVersionDir, app.Key+"-"+appDetail.Version+".tar.gz")
 
-	if err = files.DownloadFileWithProxy(downloadURL, filePath); err != nil {
+	if err = files.DownloadFileWithProxy(downloadURL, filePath, req_helper.WithAppStoreUserAgent); err != nil {
 		if logger == nil {
 			global.LOG.Errorf("download app [%s] error %v", app.Name, err)
 		} else {
@@ -973,8 +1182,13 @@ func downloadApp(app model.App, appDetail model.AppDetail, appInstall *model.App
 	if err = os.WriteFile(cacheVersionPath, []byte(storeVersion), constant.FilePerm); err != nil {
 		return err
 	}
-	appDetail.Update = false
-	_ = appDetailRepo.Update(context.Background(), appDetail)
+	marked, err := appDetailRepo.MarkDownloaded(appDetail)
+	if err != nil {
+		return err
+	}
+	if !marked {
+		return buserr.WithDetail("ErrGetCompose", "application resources changed; retry the operation", nil)
+	}
 	return
 }
 
@@ -1029,7 +1243,7 @@ func copyData(task *task.Task, app model.App, appDetail model.AppDetail, appInst
 			envParams = make(map[string]string)
 		}
 	}
-	handleMap(req.Params, envParams)
+	MergeAppEnvironment(req.Params, envParams)
 	if err = env.Write(envParams, envPath); err != nil {
 		return
 	}
@@ -1067,6 +1281,9 @@ func runScript(task *task.Task, appInstall *model.AppInstall, operate string) er
 	timeout := 10 * time.Minute
 	if operate == "start" || operate == "restart" {
 		timeout = time.Hour
+		if appInstall.App.Key == "vllm" && vllmTools.IsGB10Version(appInstall.Version) {
+			timeout = 2 * time.Hour
+		}
 	}
 	cmdMgr := cmd.NewCommandMgr(cmd.WithTimeout(timeout), cmd.WithWorkDir(workDir), cmd.WithTask(*task))
 	if err := cmdMgr.Run("bash", scriptPath); err != nil {
@@ -1103,7 +1320,11 @@ func checkContainerNameIsExist(containerName, appDir string) (bool, error) {
 	return false, nil
 }
 
-func upApp(task *task.Task, appInstall *model.AppInstall, pullImages, useLifecycleScripts bool) error {
+func upApp(task *task.Task, appInstall *model.AppInstall, pullImages, useLifecycleScripts, waitForCluster bool, beforeStart func(*model.AppInstall, *task.Task) error) error {
+	logStr := fmt.Sprintf("%s %s", i18n.GetMsgByKey("Run"), i18n.GetMsgByKey("App"))
+	if constant.IsClusterApp(appInstall.App.Key) {
+		logStr = appInstanceTaskName(*appInstall, "Run")
+	}
 	upProject := func(appInstall *model.AppInstall) (err error) {
 		var (
 			out    string
@@ -1112,7 +1333,11 @@ func upApp(task *task.Task, appInstall *model.AppInstall, pullImages, useLifecyc
 		if useLifecycleScripts {
 			return runScript(task, appInstall, "start")
 		}
-		if pullImages && appInstall.App.Type != "php" {
+		if constant.IsClusterApp(appInstall.App.Key) {
+			if err := compose.PullComposeImages(appInstall.GetComposePath(), pullImages, task); err != nil {
+				return err
+			}
+		} else if pullImages && appInstall.App.Type != "php" {
 			envByte, err := files.NewFileOp().GetContent(appInstall.GetEnvPath())
 			if err != nil {
 				return err
@@ -1160,7 +1385,11 @@ func upApp(task *task.Task, appInstall *model.AppInstall, pullImages, useLifecyc
 				}
 			}
 		}
-		logStr := fmt.Sprintf("%s %s", i18n.GetMsgByKey("Run"), i18n.GetMsgByKey("App"))
+		if beforeStart != nil {
+			if err := beforeStart(appInstall, task); err != nil {
+				return err
+			}
+		}
 		task.Log(logStr)
 		out, err = compose.Up(appInstall.GetComposePath())
 		if err != nil {
@@ -1171,58 +1400,107 @@ func upApp(task *task.Task, appInstall *model.AppInstall, pullImages, useLifecyc
 			task.LogFailedWithErr(logStr, err)
 			return err
 		}
-		task.LogSuccess(logStr)
 		return
 	}
-	exist, _ := appInstallRepo.GetFirst(repo.WithByID(appInstall.ID))
-	if exist.ID > 0 {
-		containerNames, err := getContainerNames(*appInstall)
-		if err == nil {
-			if len(containerNames) > 0 {
-				appInstall.ContainerName = strings.Join(containerNames, ",")
-			}
-			_ = appInstallRepo.Save(context.Background(), appInstall)
-		}
+	if containerNames, err := getContainerNames(*appInstall); err == nil && len(containerNames) > 0 {
+		appInstall.ContainerName = strings.Join(containerNames, ",")
+		_ = appInstallRepo.BatchUpdateBy(map[string]interface{}{"container_name": appInstall.ContainerName}, repo.WithByID(appInstall.ID))
 	}
-	if err := upProject(appInstall); err != nil {
+	err := upProject(appInstall)
+	if err == nil && waitForCluster {
+		err = waitClusterInstallReady(task, *appInstall)
+	}
+	if err != nil {
 		if appInstall.Message == "" {
 			appInstall.Message = err.Error()
 		}
 		appInstall.Status = constant.StatusUpErr
-		_ = appInstallRepo.Save(context.Background(), appInstall)
+		_ = appInstallRepo.UpdateStatus(appInstall, false)
 		return err
-	} else {
-		appInstall.Status = constant.StatusRunning
-		_ = appInstallRepo.Save(context.Background(), appInstall)
+	}
+	if !useLifecycleScripts {
+		task.LogSuccess(logStr)
+	}
+	if appInstall.RestorePending {
 		return nil
 	}
+	appInstall.Status = constant.StatusRunning
+	_ = appInstallRepo.UpdateStatus(appInstall, false)
+	return nil
 }
 
-func rebuildApp(appInstall model.AppInstall) error {
+func rebuildApp(appInstall model.AppInstall, taskID string, onFailure func(error), releaseClusterOperation func()) error {
 	appInstall.Status = constant.StatusRebuilding
-	_ = appInstallRepo.Save(context.Background(), &appInstall)
-	go func() {
-		dockerComposePath := appInstall.GetComposePath()
-		out, err := compose.Down(dockerComposePath)
-		if err != nil {
-			_ = handleErr(appInstall, err, out)
-			return
+	if err := appInstallRepo.Save(context.Background(), &appInstall); err != nil {
+		return err
+	}
+	buildTask, err := newAppInstanceTask(appInstall, task.TaskBuild, taskID)
+	if err != nil {
+		return handleErr(appInstall, err, "")
+	}
+	buildTask.AddSubTaskWithOps(buildTask.Name, func(t *task.Task) error {
+		if err := resetLocalModelAccountVerification(appInstall); err != nil {
+			return err
 		}
-		out, err = compose.Up(appInstall.GetComposePath())
-		if err != nil {
-			_ = handleErr(appInstall, err, out)
-			return
+		var composeOutput string
+		runCompose := func(action string, command func(string, ...string) (string, error)) error {
+			if releaseClusterOperation != nil {
+				return compose.LifecycleWithTask(appInstall.GetComposePath(), action, t, clusterInstallDiagnosticRedactor(appInstall.Env, nil))
+			}
+			out, err := command(appInstall.GetComposePath())
+			composeOutput = out
+			if strings.TrimSpace(out) != "" {
+				t.Log(out)
+			}
+			if err != nil {
+				return handleErr(appInstall, err, out)
+			}
+			return nil
+		}
+		t.Log(appInstanceTaskName(appInstall, "Stop"))
+		if err := runCompose("down", compose.Down); err != nil {
+			return err
+		}
+		t.Log(appInstanceTaskName(appInstall, "Run"))
+		if err := runCompose("up", compose.Up); err != nil {
+			return err
 		}
 		containerNames, err := getContainerNames(appInstall)
 		if err != nil {
-			_ = handleErr(appInstall, err, out)
-			return
+			if releaseClusterOperation != nil {
+				return err
+			}
+			return handleErr(appInstall, err, composeOutput)
 		}
 		appInstall.ContainerName = strings.Join(containerNames, ",")
-
+		if releaseClusterOperation != nil {
+			return completeTrackedClusterStartup(t, &appInstall)
+		}
 		appInstall.Status = constant.StatusRunning
-		_ = appInstallRepo.Save(context.Background(), &appInstall)
-	}()
+		return appInstallRepo.Save(context.Background(), &appInstall)
+	}, nil, 0, 0)
+	finish := func(err error) {
+		if err == nil {
+			return
+		}
+		if onFailure != nil {
+			onFailure(err)
+		} else {
+			_ = handleErr(appInstall, err, "")
+		}
+	}
+	if releaseClusterOperation != nil {
+		if err := buildTask.ExecuteAsync(func(err error) {
+			defer releaseClusterOperation()
+			if err != nil {
+				persistTrackedClusterFailure(&appInstall, taskID, err)
+			}
+		}); err != nil {
+			return handleErr(appInstall, err, "")
+		}
+		return nil
+	}
+	go func() { finish(buildTask.Execute()) }()
 	return nil
 }
 
@@ -1248,9 +1526,8 @@ func getAppDetails(details []model.AppDetail, versions []dto.AppConfigVersion) m
 	return appDetails
 }
 
-func getApps(oldApps []model.App, items []dto.AppDefine, systemVersion string, task *task.Task) (map[string]model.App, map[string]string) {
+func getApps(oldApps []model.App, items []dto.AppDefine, systemVersion string, task *task.Task) map[string]model.App {
 	apps := make(map[string]model.App, len(oldApps))
-	pendingIcons := make(map[string]string, len(items))
 	for _, old := range oldApps {
 		old.Status = constant.AppTakeDown
 		apps[old.Key] = old
@@ -1291,12 +1568,14 @@ func getApps(oldApps []model.App, items []dto.AppDefine, systemVersion string, t
 		app.Architectures = strings.Join(config.Architectures, ",")
 		app.GpuSupport = config.GpuSupport
 		app.BatchInstallSupport = config.BatchInstallSupport
-		if item.Icon != "" {
-			pendingIcons[key] = item.Icon
+		if appicon.IsRemoteURL(item.Icon) {
+			app.Icon = item.Icon
+		} else if item.Icon != "" {
+			global.LOG.Warnf("[AppStore] invalid icon URL for app %s, keeping existing icon", key)
 		}
 		apps[key] = app
 	}
-	return apps, pendingIcons
+	return apps
 }
 
 func handleLocalAppDetail(versionDir string, appDetail *model.AppDetail) error {
@@ -1412,8 +1691,8 @@ func handleLocalApp(appDir string) (app *model.App, err error) {
 	app.Resource = constant.AppResourceLocal
 	app.Status = constant.AppNormal
 	app.Recommend = 9999
-	readMeByte, err := fileOp.GetContent(path.Join(appDir, "README.md"))
-	if err == nil {
+	readMeByte, readMeErr := fileOp.GetContent(path.Join(appDir, "README.md"))
+	if readMeErr == nil {
 		app.ReadMe = string(readMeByte)
 	}
 	iconByte, _ := fileOp.GetContent(iconPath)
@@ -1442,17 +1721,29 @@ func doNotNeedSync(installed model.AppInstall) bool {
 }
 
 func synAppInstall(containers map[string]container.Summary, appInstall *model.AppInstall, force bool) {
-	oldStatus := appInstall.Status
-	containerNames := strings.Split(appInstall.ContainerName, ",")
-	if len(containers) == 0 {
-		if appInstall.Status == constant.StatusUpErr && !force {
-			return
-		}
-		appInstall.Status = constant.StatusError
-		appInstall.Message = buserr.WithName("ErrContainerNotFound", strings.Join(containerNames, ",")).Error()
-		_ = appInstallRepo.Save(context.Background(), appInstall)
+	if appInstall.RestorePending {
 		return
 	}
+	oldStatus := appInstall.Status
+	oldContainerName := appInstall.ContainerName
+	if appInstall.App.Key == "vllm" && !strings.Contains(appInstall.ContainerName, ",") {
+		if _, exists := containers["/"+appInstall.ContainerName]; !exists {
+			matchedNames := make(map[string]struct{})
+			for _, con := range containers {
+				if con.Labels["com.docker.compose.project.working_dir"] == appInstall.GetPath() &&
+					con.Labels["com.docker.compose.service"] == appInstall.ServiceName &&
+					!strings.EqualFold(con.Labels["com.docker.compose.oneoff"], "true") && len(con.Names) > 0 {
+					matchedNames[strings.TrimPrefix(con.Names[0], "/")] = struct{}{}
+				}
+			}
+			if len(matchedNames) == 1 {
+				for name := range matchedNames {
+					appInstall.ContainerName = name
+				}
+			}
+		}
+	}
+	containerNames := strings.Split(appInstall.ContainerName, ",")
 	notFoundNames := make([]string, 0)
 	exitNames := make([]string, 0)
 	exitedCount := 0
@@ -1482,7 +1773,7 @@ func synAppInstall(containers map[string]container.Summary, appInstall *model.Ap
 		appInstall.Status = constant.StatusStopped
 	case runningCount == total:
 		appInstall.Status = constant.StatusRunning
-		if oldStatus == constant.StatusRunning {
+		if oldStatus == constant.StatusRunning && oldContainerName == appInstall.ContainerName {
 			return
 		}
 	case restartingCount == total:
@@ -1490,11 +1781,20 @@ func synAppInstall(containers map[string]container.Summary, appInstall *model.Ap
 	case pausedCount == total:
 		appInstall.Status = constant.StatusPaused
 	case len(notFoundNames) == total:
-		if appInstall.Status == constant.StatusUpErr && !force {
-			return
+		if appInstall.App.Key == "vllm" {
+			switch oldStatus {
+			case constant.StatusInstallErr, constant.StatusUpgradeErr, constant.StatusUpErr:
+				return
+			}
+			appInstall.Status = constant.StatusStopped
+			appInstall.Message = ""
+		} else {
+			if appInstall.Status == constant.StatusUpErr && !force {
+				return
+			}
+			appInstall.Status = constant.StatusError
+			appInstall.Message = buserr.WithName("ErrContainerNotFound", strings.Join(notFoundNames, ",")).Error()
 		}
-		appInstall.Status = constant.StatusError
-		appInstall.Message = buserr.WithName("ErrContainerNotFound", strings.Join(notFoundNames, ",")).Error()
 	default:
 		var msg string
 		if exitedCount > 0 {
@@ -1509,30 +1809,61 @@ func synAppInstall(containers map[string]container.Summary, appInstall *model.Ap
 		appInstall.Message = msg
 		appInstall.Status = constant.StatusUnHealthy
 	}
-	_ = appInstallRepo.Save(context.Background(), appInstall)
+	_ = appInstallRepo.UpdateStatus(appInstall, true)
 }
 
 func handleInstalled(appInstallList []model.AppInstall, updated, sync, checkUpdate bool) ([]response.AppInstallDTO, error) {
+	return handleInstalledWithContext(context.Background(), appInstallList, updated, sync, checkUpdate)
+}
+
+func handleInstalledWithContext(ctx context.Context, appInstallList []model.AppInstall, updated, sync, checkUpdate bool) ([]response.AppInstallDTO, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	var (
 		res           []response.AppInstallDTO
 		containersMap map[string]container.Summary
 	)
-	if sync {
-		cli, err := docker.NewClient()
-		if err == nil {
-			defer cli.Close()
-			containers, err := cli.ListAllContainers()
-			if err == nil {
-				containersMap = make(map[string]container.Summary, len(containers))
-				for _, contain := range containers {
-					containersMap[contain.Names[0]] = contain
-				}
-			}
+	syncContainers := sync
+	for _, installed := range appInstallList {
+		if installed.App.Key == "ollama" || installed.App.Key == "vllm" {
+			syncContainers = true
+			break
+		}
+	}
+	if syncContainers {
+		cli, err := docker.NewClientWithContext(ctx)
+		if err != nil {
+			return nil, err
+		}
+		defer cli.Close()
+		containers, err := cli.ListAllContainersWithContext(ctx)
+		if err != nil {
+			return nil, err
+		}
+		containersMap = make(map[string]container.Summary, len(containers))
+		for _, contain := range containers {
+			containersMap[contain.Names[0]] = contain
 		}
 	}
 
 	for _, installed := range appInstallList {
-		if sync && appInstallOperationPending(installed.Status) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		localEngine := installed.App.Key == "ollama" || installed.App.Key == "vllm"
+		if localEngine {
+			operationTask, err := taskRepo.GetExecutingTask(task.TaskScopeApp, installed.ID)
+			if err != nil {
+				return nil, err
+			}
+			installed.TaskID = operationTask.ID
+			if operationTask.ID != "" {
+				installed.Status = localEngineTaskStatus(operationTask.Operate, installed.Status)
+			} else {
+				synAppInstall(containersMap, &installed, true)
+			}
+		} else if sync && appInstallOperationPending(installed.Status) {
 			if err := syncAppInstallStatus(&installed, false); err != nil {
 				return nil, err
 			}
@@ -1541,7 +1872,7 @@ func handleInstalled(appInstallList []model.AppInstall, updated, sync, checkUpda
 			continue
 		}
 
-		if sync && !doNotNeedSync(installed) {
+		if sync && !localEngine && !doNotNeedSync(installed) {
 			synAppInstall(containersMap, &installed, false)
 		}
 
@@ -1555,10 +1886,12 @@ func handleInstalled(appInstallList []model.AppInstall, updated, sync, checkUpda
 			AppDetailID: installed.AppDetailId,
 			Version:     installed.Version,
 			Status:      installed.Status,
+			TaskID:      installed.TaskID,
 			Message:     installed.Message,
 			HttpPort:    installed.HttpPort,
 			HttpsPort:   installed.HttpsPort,
 			AppName:     installed.App.Name,
+			Icon:        appicon.RemoteURL(installed.App.Icon),
 			AppKey:      installed.App.Key,
 			AppType:     installed.App.Type,
 			Path:        installed.GetPath(),
@@ -1583,79 +1916,84 @@ func handleInstalled(appInstallList []model.AppInstall, updated, sync, checkUpda
 			continue
 		}
 
-		if installed.Version == "latest" {
+		var checked bool
+		if supportsAppUpdates(installed) {
+			installDTO.DockerCompose = installed.DockerCompose
+			installDTO.IsEdit = isEditCompose(installed)
+			var err error
+			installDTO.CanUpdate, checked, err = checkAppUpgrade(installed)
+			if err != nil {
+				return nil, err
+			}
+		}
+		if !checked {
 			if checkUpdate {
-				installDTO.CanUpdate = false
 				installDTO.LinkDB = hasLinkDBFromKeys(resourceKeys)
 				res = append(res, installDTO)
 			}
 			continue
 		}
 
-		installDTO.DockerCompose = installed.DockerCompose
-		installDTO.IsEdit = isEditCompose(installed)
-
-		details, err := appDetailRepo.GetBy(appDetailRepo.WithAppId(installed.App.ID))
-		if err != nil {
-			return nil, err
-		}
-
-		var versions []string
-		for _, appDetail := range details {
-			if !isAIGatewayUpgradeVersionAllowed(installed.App.Key, installed.Version, appDetail.Version) {
-				continue
-			}
-			ignores, _ := appIgnoreUpgradeRepo.List(runtimeRepo.WithDetailId(appDetail.ID), appIgnoreUpgradeRepo.WithScope("version"))
-			if len(ignores) > 0 {
-				continue
-			}
-			if isCrossAppVersion(installed.App.Key, installed.Version, appDetail.Version) && !installed.App.CrossVersionUpdate {
-				continue
-			}
-			versions = append(versions, appDetail.Version)
-		}
-
-		if len(versions) == 0 {
-			if checkUpdate {
-				installDTO.CanUpdate = false
-				installDTO.LinkDB = hasLinkDBFromKeys(resourceKeys)
-				res = append(res, installDTO)
-			}
+		if updated && !installDTO.CanUpdate {
 			continue
 		}
-
-		versions = sortAppVersions(installed.App.Key, versions)
-		lastVersion := versions[0]
-
-		if installed.App.Key == constant.AppMysql || installed.App.Key == constant.AppMysqlCluster {
-			for _, version := range versions {
-				majorVersion := getMajorVersion(installed.Version)
-				if !strings.HasPrefix(version, majorVersion) {
-					continue
-				} else {
-					lastVersion = version
-					break
-				}
-			}
-		}
-
-		if isCrossAppVersion(installed.App.Key, installed.Version, lastVersion) {
-			installDTO.CanUpdate = installed.App.CrossVersionUpdate
-		} else {
-			installDTO.CanUpdate = isNewerAppVersion(installed.App.Key, lastVersion, installed.Version)
-		}
-
-		if updated {
-			if installDTO.CanUpdate {
-				res = append(res, installDTO)
-			}
-		} else if checkUpdate {
-			installDTO.LinkDB = hasLinkDBFromKeys(resourceKeys)
-			res = append(res, installDTO)
-		}
+		installDTO.LinkDB = !updated && hasLinkDBFromKeys(resourceKeys)
+		res = append(res, installDTO)
 	}
 
 	return res, nil
+}
+
+func supportsAppUpdates(installed model.AppInstall) bool {
+	return installed.Version != "latest" && !isPanelMCPApp(installed.App)
+}
+
+// The installed-app view distinguishes a missing comparison version from a completed check.
+func checkAppUpgrade(installed model.AppInstall) (available, checked bool, err error) {
+	if installed.App.Key == vllmAppKeyForUpgrade {
+		versions, err := getAppUpdateVersions(installed.App, installed, request.AppUpdateVersion{LoadCompose: new(false)})
+		return len(versions) > 0, true, err
+	}
+
+	details, err := appDetailRepo.GetBy(appDetailRepo.WithAppId(installed.App.ID), repo.WithAvailableAppStatus())
+	if err != nil {
+		return false, false, err
+	}
+
+	var versions []string
+	for _, appDetail := range details {
+		if !isAIGatewayUpgradeVersionAllowed(installed.App.Key, installed.Version, appDetail.Version) {
+			continue
+		}
+		ignores, _ := appIgnoreUpgradeRepo.List(runtimeRepo.WithDetailId(appDetail.ID), appIgnoreUpgradeRepo.WithScope("version"))
+		if len(ignores) > 0 {
+			continue
+		}
+		if isCrossAppVersion(installed.App.Key, installed.Version, appDetail.Version) && !installed.App.CrossVersionUpdate {
+			continue
+		}
+		versions = append(versions, appDetail.Version)
+	}
+	if len(versions) == 0 {
+		return false, false, nil
+	}
+
+	versions = sortAppVersions(installed.App.Key, versions)
+	lastVersion := versions[0]
+	if installed.App.Key == constant.AppMysql || installed.App.Key == constant.AppMysqlCluster {
+		majorVersion := getMajorVersion(installed.Version)
+		for _, version := range versions {
+			if strings.HasPrefix(version, majorVersion) {
+				lastVersion = version
+				break
+			}
+		}
+	}
+
+	if isCrossAppVersion(installed.App.Key, installed.Version, lastVersion) {
+		return installed.App.CrossVersionUpdate, true, nil
+	}
+	return isNewerAppVersion(installed.App.Key, lastVersion, installed.Version), true, nil
 }
 
 func getAppInstallByKey(key string) (model.AppInstall, error) {
@@ -1710,7 +2048,7 @@ func updateToolApp(installed *model.AppInstall) {
 		return
 	}
 	envFileMap := make(map[string]string)
-	handleMap(envMap, envFileMap)
+	MergeAppEnvironment(envMap, envFileMap)
 	if err = env.Write(envFileMap, envPath); err != nil {
 		global.LOG.Errorf("update tool app [%s] error : %s", toolInstall.Name, err.Error())
 		return
@@ -1730,17 +2068,20 @@ func updateToolApp(installed *model.AppInstall) {
 	}
 }
 
-func addDockerComposeCommonParam(composeMap map[string]interface{}, serviceName string, req request.AppContainerConfig, params map[string]interface{}) error {
+func AddDockerComposeCommonParam(composeMap map[string]interface{}, serviceName string, req request.AppContainerConfig, params map[string]interface{}, appKey string) error {
 	services, serviceValid := composeMap["services"].(map[string]interface{})
 	if !serviceValid {
 		return buserr.New("ErrFileParse")
 	}
 	imagePreFix := xpack.MultiNodeProvider.GetImagePrefix()
 	if imagePreFix != "" {
-		for _, service := range services {
+		for name, service := range services {
 			serviceValue := service.(map[string]interface{})
 			if image, ok := serviceValue["image"]; ok {
 				imageStr := image.(string)
+				if appKey == vllmAppKeyForUpgrade && name == serviceName && imageStr == "${IMAGE}" {
+					continue
+				}
 				lastSlashIndex := strings.LastIndex(imageStr, "/")
 				if lastSlashIndex != -1 {
 					imageStr = imageStr[lastSlashIndex+1:]
@@ -1756,6 +2097,11 @@ func addDockerComposeCommonParam(composeMap map[string]interface{}, serviceName 
 		return buserr.New("ErrFileParse")
 	}
 	serviceValue := service.(map[string]interface{})
+	if appKey == "vllm" {
+		if name, _ := serviceValue["container_name"].(string); strings.TrimSpace(name) == "" {
+			serviceValue["container_name"] = "${CONTAINER_NAME}"
+		}
+	}
 
 	deploy := map[string]interface{}{}
 	if de, ok := serviceValue["deploy"]; ok {
@@ -1783,7 +2129,7 @@ func addDockerComposeCommonParam(composeMap map[string]interface{}, serviceName 
 	deploy["resources"] = resource
 	serviceValue["deploy"] = deploy
 
-	if req.RestartPolicy != "" {
+	if req.RestartPolicy != "" && !isOneShotComposeService(services, serviceName) {
 		if req.RestartPolicy == "on-failure" {
 			serviceValue["restart"] = "on-failure:5"
 		} else {
@@ -1794,15 +2140,44 @@ func addDockerComposeCommonParam(composeMap map[string]interface{}, serviceName 
 	ports, ok := serviceValue["ports"].([]interface{})
 	if ok {
 		for i, port := range ports {
-			portStr, portOK := port.(string)
-			if !portOK {
+			if config, ok := port.(map[string]interface{}); ok {
+				config["host_ip"] = "${HOST_IP}"
+				if req.Advanced && req.AllowPort && req.SpecifyIP == "" {
+					delete(config, "host_ip")
+				}
 				continue
 			}
-			portArray := strings.Split(portStr, ":")
-			if len(portArray) == 2 {
-				portArray = append([]string{"${HOST_IP}"}, portArray...)
+			portStr := fmt.Sprint(port)
+			parts := []string{}
+			depth, start := 0, 0
+			for index, char := range portStr {
+				switch char {
+				case '[', '{':
+					depth++
+				case ']', '}':
+					depth--
+				case ':':
+					if depth == 0 {
+						parts = append(parts, portStr[start:index])
+						start = index + 1
+					}
+				}
 			}
-			ports[i] = strings.Join(portArray, ":")
+			parts = append(parts, portStr[start:])
+			switch len(parts) {
+			case 1:
+				parts = []string{"", "", parts[0]}
+			case 2:
+				parts = append([]string{""}, parts...)
+			case 3:
+			default:
+				return fmt.Errorf("invalid port mapping: %s", portStr)
+			}
+			parts[0] = "${HOST_IP}"
+			if req.Advanced && req.AllowPort && strings.Contains(req.SpecifyIP, ":") {
+				parts[0] = "[${HOST_IP}]"
+			}
+			ports[i] = strings.Join(parts, ":")
 		}
 		serviceValue["ports"] = ports
 	}
@@ -1827,6 +2202,24 @@ func addDockerComposeCommonParam(composeMap map[string]interface{}, serviceName 
 	}
 	services[serviceName] = serviceValue
 	return nil
+}
+
+func parseAppInstallEnv(content string) (map[string]interface{}, error) {
+	var envs map[string]interface{}
+	if err := json.Unmarshal([]byte(content), &envs); err != nil {
+		return nil, buserr.WithNameAndErr("ErrFileParseApp", "app_installs.env", err)
+	}
+	if envs == nil {
+		return nil, buserr.WithDetail("ErrInvalidParams", "app_installs.env", nil)
+	}
+	for _, key := range []string{constant.HostIP, constant.MemoryLimit, constant.ContainerName} {
+		if value, exists := envs[key]; exists {
+			if _, ok := value.(string); !ok {
+				return nil, buserr.WithDetail("ErrInvalidParams", "app_installs.env."+key, nil)
+			}
+		}
+	}
+	return envs, nil
 }
 
 func getAppCommonConfig(envs map[string]interface{}) request.AppContainerConfig {
@@ -1932,15 +2325,235 @@ func copyAppDetailMissingTracked(fileOp files.FileOp, srcDir, dstDir string, cre
 	return nil
 }
 
-func getRestartPolicy(yml string) string {
-	var project docker.ComposeProject
-	if err := yaml.Unmarshal([]byte(yml), &project); err != nil {
+// Only service selectors carry a panel database name. Text fields carry a literal host.
+func resolveRedisParams(params map[string]interface{}, formJSON string, legacy bool) error {
+	host, supplied := params["PANEL_REDIS_HOST"]
+	name, _ := host.(string)
+	if !supplied || formJSON == "" || (legacy && (name == "" || params["PANEL_REDIS_HOST_NAME"] != nil)) {
+		return nil
+	}
+	var form dto.AppForm
+	if err := json.Unmarshal([]byte(formJSON), &form); err != nil {
+		return err
+	}
+	for _, field := range form.FormFields {
+		if field.EnvKey != "PANEL_REDIS_HOST" || field.Type != "service" {
+			continue
+		}
+		if name == "" && !field.Required {
+			return nil
+		}
+		database, err := databaseRepo.Get(repo.WithByName(name), repo.WithTypes([]string{constant.AppRedis, constant.AppRedisCluster}))
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			if legacy {
+				return nil
+			}
+			return buserr.WithName("ErrDatabaseNotFound", name)
+		}
+		if err != nil {
+			return err
+		}
+		if !legacy && database.AppInstallID > 0 {
+			install, err := appInstallRepo.GetFirst(repo.WithByID(database.AppInstallID))
+			if err != nil {
+				return err
+			}
+			if install.Status != constant.StatusRunning {
+				return buserr.WithName("ErrAppIsDown", install.Name)
+			}
+		}
+		params["PANEL_REDIS_HOST_NAME"] = name
+		params["PANEL_REDIS_HOST"] = database.Address
+		if port := params["PANEL_REDIS_PORT"]; !legacy || port == nil || port == "" {
+			params["PANEL_REDIS_PORT"] = database.Port
+		}
+		if password, ok := params["PANEL_REDIS_ROOT_PASSWORD"].(string); ok && password == "" {
+			params["PANEL_REDIS_ROOT_PASSWORD"] = database.Password
+		}
+		return nil
+	}
+	return nil
+}
+
+func selectPrimaryComposeService(servicesMap map[string]interface{}, composeContent string, appKey string) string {
+	if len(servicesMap) == 0 {
 		return ""
 	}
-	for _, service := range project.Services {
-		return service.Restart
+	ordered := orderedComposeServices(servicesMap, composeContent)
+	if len(ordered) == 1 {
+		return ordered[0]
 	}
-	return ""
+
+	oneShot := collectOneShotComposeServices(servicesMap)
+	candidates := make([]string, 0, len(ordered))
+	for _, name := range ordered {
+		if _, skip := oneShot[name]; !skip {
+			candidates = append(candidates, name)
+		}
+	}
+	if len(candidates) == 0 {
+		candidates = ordered
+	}
+
+	for _, name := range candidates {
+		serviceMap, ok := servicesMap[name].(map[string]interface{})
+		if !ok {
+			continue
+		}
+		if containerName, ok := serviceMap["container_name"].(string); ok && strings.TrimSpace(containerName) == "${CONTAINER_NAME}" {
+			return name
+		}
+	}
+	if appKey != "" {
+		for _, name := range candidates {
+			if name == appKey {
+				return name
+			}
+		}
+		for _, name := range candidates {
+			if strings.EqualFold(name, appKey) {
+				return name
+			}
+		}
+	}
+	return candidates[0]
+}
+
+func orderedComposeServices(services map[string]interface{}, content string) []string {
+	var doc struct{ Services yaml.Node }
+	var names []string
+	seen := make(map[string]bool, len(services))
+	if yaml.Unmarshal([]byte(content), &doc) == nil && doc.Services.Kind == yaml.MappingNode {
+		for i := 0; i < len(doc.Services.Content); i += 2 {
+			name := doc.Services.Content[i].Value
+			if _, exists := services[name]; exists && !seen[name] {
+				names = append(names, name)
+				seen[name] = true
+			}
+		}
+	}
+	var remaining []string
+	for name := range services {
+		if !seen[name] {
+			remaining = append(remaining, name)
+		}
+	}
+	sort.Strings(remaining)
+	return append(names, remaining...)
+}
+
+func collectOneShotComposeServices(servicesMap map[string]interface{}) map[string]struct{} {
+	oneShot := make(map[string]struct{})
+	for name, rawService := range servicesMap {
+		serviceMap, ok := rawService.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		if hasSkipStatusCheckLabel(serviceMap) {
+			oneShot[name] = struct{}{}
+		}
+		dependsOn, ok := serviceMap["depends_on"].(map[string]interface{})
+		if !ok {
+			continue
+		}
+		for depName, depRaw := range dependsOn {
+			depCfg, ok := depRaw.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			if cond, ok := depCfg["condition"].(string); ok && strings.TrimSpace(cond) == "service_completed_successfully" {
+				oneShot[depName] = struct{}{}
+			}
+		}
+	}
+	return oneShot
+}
+
+func isOneShotComposeService(servicesMap map[string]interface{}, serviceName string) bool {
+	if len(servicesMap) <= 1 {
+		return false
+	}
+	_, ok := collectOneShotComposeServices(servicesMap)[serviceName]
+	return ok
+}
+
+func hasSkipStatusCheckLabel(serviceMap map[string]interface{}) bool {
+	labels, ok := serviceMap["labels"]
+	if !ok || labels == nil {
+		return false
+	}
+	switch v := labels.(type) {
+	case map[string]interface{}:
+		raw, exists := v["skipStatusCheck"]
+		if !exists {
+			return false
+		}
+		return !strings.EqualFold(strings.TrimSpace(fmt.Sprint(raw)), "false")
+	case []interface{}:
+		for _, item := range v {
+			str, ok := item.(string)
+			if !ok {
+				continue
+			}
+			parts := strings.SplitN(strings.TrimSpace(str), "=", 2)
+			if parts[0] == "skipStatusCheck" {
+				if len(parts) == 1 {
+					return true
+				}
+				return !strings.EqualFold(strings.TrimSpace(parts[1]), "false")
+			}
+		}
+	}
+	return false
+}
+
+func installedComposeService(services map[string]interface{}, content, saved, appKey string) string {
+	if _, ok := services[saved]; ok && !isOneShotComposeService(services, saved) {
+		return saved
+	}
+	return selectPrimaryComposeService(services, content, appKey)
+}
+
+// Older multi-service installations could have recorded the migration job as the main service.
+func repairLegacyComposePrimary(install *model.AppInstall) error {
+	if install.DockerCompose == "" {
+		return nil
+	}
+	var doc map[string]interface{}
+	if err := yaml.Unmarshal([]byte(install.DockerCompose), &doc); err != nil {
+		return err
+	}
+	services, _ := doc["services"].(map[string]interface{})
+	if !isOneShotComposeService(services, install.ServiceName) {
+		return nil
+	}
+	name := installedComposeService(services, install.DockerCompose, install.ServiceName, install.App.Key)
+	if name == "" || isOneShotComposeService(services, name) {
+		return nil
+	}
+	job, _ := services[install.ServiceName].(map[string]interface{})
+	install.ServiceName = name
+	if job["restart"] == "always" || job["restart"] == "unless-stopped" {
+		delete(job, "restart")
+		content, err := yaml.Marshal(doc)
+		if err != nil {
+			return err
+		}
+		install.DockerCompose = string(content)
+	}
+	return nil
+}
+
+func getRestartPolicy(content, serviceName, appKey string) string {
+	var doc map[string]interface{}
+	if err := yaml.Unmarshal([]byte(content), &doc); err != nil {
+		return ""
+	}
+	services, _ := doc["services"].(map[string]interface{})
+	name := installedComposeService(services, content, serviceName, appKey)
+	service, _ := services[name].(map[string]interface{})
+	policy, _ := service["restart"].(string)
+	return policy
 }
 
 func getMajorVersion(version string) string {
@@ -1961,7 +2574,7 @@ func ignoreUpdate(installed model.AppInstall) bool {
 	}
 	if installed.App.Key == constant.AppMysql {
 		majorVersion := getMajorVersion(installed.Version)
-		appDetails, _ := appDetailRepo.GetBy(appDetailRepo.WithAppId(installed.App.ID))
+		appDetails, _ := appDetailRepo.GetBy(appDetailRepo.WithAppId(installed.App.ID), repo.WithAvailableAppStatus())
 		for _, appDetail := range appDetails {
 			if strings.HasPrefix(appDetail.Version, majorVersion) && common.CompareVersion(appDetail.Version, installed.Version) {
 				return false
@@ -2013,8 +2626,19 @@ func getAppTags(appID uint, lang string) ([]response.TagDTO, error) {
 	return res, nil
 }
 
+func prepareAppInstallSiteDirectory(app model.App, appDetail model.AppDetail, req request.AppInstallCreate, t *task.Task, hooks *AppInstallHooks) error {
+	if hooks != nil && hooks.PrepareSiteDir != nil {
+		return hooks.PrepareSiteDir(app, appDetail, req, t)
+	}
+	return handleSiteDir(app, appDetail, req, t)
+}
+
+func managesOpenrestySiteDirectory(app model.App, appDetail model.AppDetail) bool {
+	return app.Key == "openresty" && (app.Resource == "remote" || app.Resource == "custom") && common.CompareVersion(appDetail.Version, "1.27")
+}
+
 func handleSiteDir(app model.App, appDetail model.AppDetail, req request.AppInstallCreate, t *task.Task) error {
-	if app.Key == "openresty" && (app.Resource == "remote" || app.Resource == "custom") && common.CompareVersion(appDetail.Version, "1.27") {
+	if managesOpenrestySiteDirectory(app, appDetail) {
 		if dir, ok := req.Params["WEBSITE_DIR"]; ok {
 			siteDir := dir.(string)
 			if siteDir == "" || !strings.HasPrefix(siteDir, "/") {
@@ -2242,7 +2866,7 @@ func hasLinkDBFromKeys(resourceKeys []string) bool {
 		for _, resourceKey := range resourceKeys {
 			if resourceKey == constant.AppPostgres || resourceKey == constant.AppMysql ||
 				resourceKey == constant.AppMariaDB || resourceKey == constant.AppMysqlCluster ||
-				resourceKey == constant.AppPostgresql || resourceKey == constant.AppPostgresqlCluster {
+				resourceKey == constant.AppPostgresql || resourceKey == constant.AppPgvector || resourceKey == constant.AppPostgresqlCluster {
 				hasDB = true
 				break
 			}
@@ -2253,7 +2877,7 @@ func hasLinkDBFromKeys(resourceKeys []string) bool {
 
 func isEditCompose(installed model.AppInstall) bool {
 	detail, _ := appDetailRepo.GetFirst(repo.WithByID(installed.AppDetailId))
-	rawCompose, err := getUpgradeCompose(installed, detail)
+	rawCompose, err := getUpgradeCompose(&installed, detail)
 	if rawCompose == "" || err != nil {
 		return false
 	}

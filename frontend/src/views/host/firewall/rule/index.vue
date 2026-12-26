@@ -11,6 +11,7 @@
                 v-model:is-bind="isBind"
                 v-model:name="provider"
                 v-model:version="firewallVersion"
+                v-model:ipv6-enabled="ipv6Enabled"
                 current-tab="base"
                 @search="search"
             >
@@ -109,6 +110,7 @@
                             <ComplexTable
                                 :selection-context="() => [searchName, selectedRuleFilters]"
                                 v-model:selects="selects"
+                                :cache-pagination="false"
                                 :pagination-config="paginationConfig"
                                 :data="allRows"
                                 :heightDiff="320 + noticeHeight"
@@ -136,7 +138,7 @@
                                             <el-tooltip
                                                 v-if="row.observed.protected && !row.isWhitelist"
                                                 :content="$t('firewall.builtinRuleProtected')"
-                                                placement="top"
+                                                v-bind="TABLE_TOOLTIP_OPTIONS"
                                                 :show-after="200"
                                                 :popper-style="{ maxWidth: '320px' }"
                                             >
@@ -204,7 +206,7 @@
                                         <div v-else class="firewall-used-cell">
                                             <el-tooltip
                                                 :content="usageEntryLabel(usageEntriesByRow[row.rowKey][0])"
-                                                placement="top"
+                                                v-bind="TABLE_TOOLTIP_OPTIONS"
                                             >
                                                 <el-tag
                                                     class="cursor-pointer firewall-used-entry"
@@ -244,7 +246,7 @@
                                                         v-for="entry in usageEntriesByRow[row.rowKey]"
                                                         :key="`${row.rowKey}:${entry.key}`"
                                                         :content="usageEntryLabel(entry)"
-                                                        placement="top"
+                                                        v-bind="TABLE_TOOLTIP_OPTIONS"
                                                     >
                                                         <el-tag
                                                             class="cursor-pointer firewall-used-popover-entry"
@@ -287,7 +289,7 @@
                 </LayoutContent>
             </div>
         </div>
-        <RuleOperate ref="ruleOperateRef" @search="search" @created="openRuleTask" />
+        <RuleOperate ref="ruleOperateRef" :ipv6-enabled="ipv6Enabled" @search="search" @created="openRuleTask" />
         <RuleImport ref="ruleImportRef" @created="openRuleTask" />
         <TaskLog ref="ruleTaskLogRef" @close="fireStatusRef?.acceptParams()" />
         <ProcessDetail ref="processDetailRef" />
@@ -304,7 +306,7 @@
 <script lang="ts" setup>
 import { useSearchState } from '@/utils/search-reset';
 import { Firewall } from '@/api/interface/firewall';
-import type { FuTableOperationButton } from '@/components/table/shared';
+import { TABLE_TOOLTIP_OPTIONS, type FuTableOperationButton } from '@/components/table/shared';
 import { buildHostRuleExport } from './transfer';
 import { Process } from '@/api/interface/process';
 import {
@@ -403,6 +405,7 @@ const showFirewallUnavailablePrompt = computed(
     () => (isDirectBackend.value && (!isInit.value || !isBind.value)) || (isServiceBackend.value && !isActive.value),
 );
 const firewallVersion = ref('');
+const ipv6Enabled = ref(false);
 const selectedRuleFilters = ref<RuleFilter[]>(loadCachedFilterValues(ruleFilterStorageKey, ruleFilterOptions, []));
 const searchName = ref('');
 const inventoryItems = ref<Firewall.InventoryItem[]>([]);
@@ -431,10 +434,15 @@ const paginationConfig = reactive({
     pageSize: 20,
     total: 0,
 });
+const reloadFirewall = () => {
+    searchRequestID++;
+    loading.value = true;
+    fireStatusRef.value?.acceptParams();
+};
 useSearchState(
     'host/firewall/rule/index',
     { search: searchName, page: toRef(paginationConfig, 'currentPage'), pageSize: toRef(paginationConfig, 'pageSize') },
-    { onRevisit: () => search() },
+    { onRevisit: reloadFirewall },
 );
 
 const providerScopes = (): Firewall.Scope[] => {
@@ -1075,10 +1083,7 @@ const operationButtons: FuTableOperationButton<RuleRow>[] = [
     },
 ];
 
-onMounted(() => {
-    loading.value = true;
-    fireStatusRef.value?.acceptParams();
-});
+onMounted(reloadFirewall);
 
 onBeforeUnmount(() => {
     searchRequestID++;

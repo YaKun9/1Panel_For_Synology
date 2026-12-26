@@ -1,6 +1,12 @@
 <template>
+    <el-alert v-if="platformFailed" type="warning" :closable="false" show-icon class="mb-4">
+        <template #title>
+            {{ $t('synology.probeFailed') }}
+            <el-button link type="primary" @click="retryPlatform">{{ $t('commons.button.retry') }}</el-button>
+        </template>
+    </el-alert>
     <el-alert
-        v-if="restricted"
+        v-else-if="restricted"
         type="info"
         :closable="false"
         show-icon
@@ -10,35 +16,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed } from 'vue';
 import { useRoute } from 'vue-router';
-import { useGlobalStore } from '@/composables/useGlobalStore';
-import http from '@/api';
+import { usePlatform } from '@/composables/usePlatform';
 
-const { currentNode } = useGlobalStore();
+const { isSynology, platformFailed, retryPlatform } = usePlatform();
 const route = useRoute();
-const synology = ref(false);
 const restricted = computed(
-    () => synology.value && /^\/(hosts\/(firewall|ssh|disk)|toolbox|containers\/setting|settings)/.test(route.path),
-);
-let generation = 0;
-watch(
-    currentNode,
-    async (node) => {
-        const request = ++generation;
-        synology.value = false;
-        try {
-            const result = await http.get<{ id: string }>(
-                '/hosts/platform',
-                {},
-                { headers: { CurrentNode: node }, skipErrorMessage: true },
-            );
-            if (request === generation) synology.value = result.data.id === 'synology';
-        } catch {
-            // Older agents do not expose platform capabilities. Backend guards
-            // remain authoritative on agents that support the DSM profile.
-        }
-    },
-    { immediate: true },
+    () =>
+        isSynology.value &&
+        /^\/(hosts\/(firewall|ssh|disk|network)|toolbox\/(device|fail2ban)|containers\/setting|settings)(\/|$)/.test(
+            route.path,
+        ),
 );
 </script>

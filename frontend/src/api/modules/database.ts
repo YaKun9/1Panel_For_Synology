@@ -44,7 +44,7 @@ export const deleteCheckPostgresqlDB = (params: Database.PostgresqlDBDeleteCheck
 export const updatePostgresqlPassword = (params: Database.ChangeInfo) => {
     let request = deepCopy(params) as Database.ChangeInfo;
     encodeBase64Fields(request, ['value']);
-    return http.post(`/databases/pg/password`, request, TimeoutEnum.T_40S);
+    return http.post<{ taskID?: string }>(`/databases/pg/password`, request, TimeoutEnum.T_40S);
 };
 export const deletePostgresqlDB = (params: Database.PostgresqlDBDelete) => {
     return http.post(`/databases/pg/del`, params, TimeoutEnum.T_40S);
@@ -105,7 +105,7 @@ export const updateMysqlAccess = (params: Database.ChangeInfo) => {
 export const updateMysqlPassword = (params: Database.ChangeInfo) => {
     let request = deepCopy(params) as Database.ChangeInfo;
     encodeBase64Fields(request, ['value']);
-    return http.post(`/databases/change/password`, request);
+    return http.post<{ taskID?: string }>(`/databases/change/password`, request);
 };
 export const updateMysqlDescription = (params: DescriptionUpdate) => {
     return http.post(`/databases/description/update`, params);
@@ -202,7 +202,7 @@ export const changeRedisPassword = (database: string, password: string) => {
     if (password) {
         password = encodeBase64(password);
     }
-    return http.post(`/databases/redis/password`, { database: database, value: password });
+    return http.post<{ taskID?: string }>(`/databases/redis/password`, { database: database, value: password });
 };
 export const updateRedisPersistenceConf = (params: Database.RedisConfPersistenceUpdate) => {
     return http.post(`/databases/redis/persistence/update`, params);
@@ -257,4 +257,43 @@ export const deleteCheckDatabase = (id: number) => {
 };
 export const deleteDatabase = (params: Database.DatabaseDelete) => {
     return http.post(`/databases/db/del`, params);
+};
+
+export const searchPostgresqlUsers = (database: string) => {
+    return http.post<Database.PostgresqlUser[]>('/databases/pg/users/search', { database });
+};
+export const createPostgresqlUser = (params: Database.PostgresqlUserCreate) => {
+    const request = { ...params };
+    encodeBase64Fields(request, ['password']);
+    return http.post('/databases/pg/users', request);
+};
+export const updatePostgresqlUser = (params: Omit<Database.PostgresqlUserCreate, 'password'>) => {
+    return http.post('/databases/pg/users/update', params);
+};
+export const changePostgresqlUserPassword = (params: { database: string; username: string; password: string }) => {
+    const request = { ...params };
+    encodeBase64Fields(request, ['password']);
+    return http.post('/databases/pg/users/password', request);
+};
+export const savePostgresqlUserPassword = (params: { database: string; username: string; password: string }) => {
+    const request = { ...params };
+    encodeBase64Fields(request, ['password']);
+    return http.post('/databases/pg/users/password/save', request);
+};
+export const deletePostgresqlUser = (params: { database: string; username: string }) => {
+    return http.post('/databases/pg/users/del', params);
+};
+export const grantPostgresqlUser = (params: Database.PostgresqlUserGrant) => {
+    return http.post('/databases/pg/grants', params);
+};
+export const revokePostgresqlUser = (params: Database.PostgresqlUserGrant) => {
+    return http.post('/databases/pg/grants/del', params);
+};
+
+export const checkMysqlUserPassword = (params: Database.MysqlUserDelete & { newHost: string }) => {
+    return http.post<string[]>('/databases/users/password/check', params);
+};
+
+export const checkPostgresqlUserPassword = (params: { database: string; username: string }) => {
+    return http.post<string[]>('/databases/pg/users/password/check', params);
 };

@@ -2,7 +2,6 @@
     <div
         class="file-management-page h-full"
         :class="{ 'is-drag-over': isDragOver }"
-        ref="fileTableRef"
         @dragover="handleDragover"
         @drop="handleDrop"
         @dragleave="handleDragleave"
@@ -208,8 +207,8 @@
                         <div class="file-search-input-shell w-full min-w-0">
                             <el-input
                                 v-model="req.search"
-                                @clear="search()"
-                                @keydown.enter="search()"
+                                @clear="searchFromStart"
+                                @keydown.enter="searchFromStart"
                                 :placeholder="$t('file.search')"
                             >
                                 <template #prepend>
@@ -218,7 +217,7 @@
                                     </el-checkbox>
                                 </template>
                                 <template #append>
-                                    <el-button icon="Search" @click="search" round />
+                                    <el-button icon="Search" @click="searchFromStart" round />
                                 </template>
                             </el-input>
                         </div>
@@ -506,6 +505,7 @@
                     <template #main>
                         <ComplexTable
                             class="file-table"
+                            :cache-pagination="false"
                             :pagination-config="paginationConfig"
                             v-model:selects="selects"
                             :ref="(el) => setTableRef(item.id, el)"
@@ -527,9 +527,6 @@
                                 show-overflow-tooltip
                                 :sortable="'custom'"
                                 prop="name"
-                                :tooltip-options="{
-                                    placement: 'bottom-start',
-                                }"
                             >
                                 <template #default="{ row }">
                                     <div class="file-row">
@@ -546,23 +543,30 @@
                                             ></svg-icon>
                                         </div>
                                         <div class="file-name">
-                                            <el-input
+                                            <div
                                                 v-if="
                                                     isEdit &&
                                                     fileRename.oldPath === row.path &&
                                                     fileRename.tabId === item.id
                                                 "
-                                                v-model.trim="fileRename.newName"
-                                                :ref="(el) => setRenameRef(item.id, el)"
-                                                :autofocus="isEdit"
-                                                :readonly="renameSubmitting"
-                                                class="table-link table-input"
-                                                placeholder="file name"
-                                                @compositionstart="renameComposing = true"
-                                                @compositionend="onRenameCompositionEnd($event, row)"
-                                                @keydown.enter="onRenameEnter($event, row)"
-                                                @blur="onRenameBlur($event, row)"
-                                            />
+                                                v-click-outside="() => onRenameLeave(row)"
+                                                class="min-w-0"
+                                                @click.stop
+                                                @keydown.esc="onRenameEscape($event, row)"
+                                            >
+                                                <el-input
+                                                    v-model.trim="fileRename.newName"
+                                                    :ref="(el) => setRenameRef(item.id, el)"
+                                                    :autofocus="isEdit"
+                                                    :readonly="renameSubmitting"
+                                                    :aria-label="$t('commons.table.name')"
+                                                    class="table-input"
+                                                    @compositionstart="renameComposing = true"
+                                                    @compositionend="onRenameCompositionEnd($event, row)"
+                                                    @keydown.enter="onRenameEnter($event, row)"
+                                                    @keydown.tab="onRenameLeave(row)"
+                                                />
+                                            </div>
                                             <span v-else class="table-link" @click="open(row)" type="primary">
                                                 {{ row.name }}
                                             </span>
@@ -593,7 +597,7 @@
                                             ></el-button>
                                             <div v-else>
                                                 <el-button
-                                                    v-if="hoveredRowPath === row.path"
+                                                    v-if="hoveredRowPath === row.path && !isCurrentRename(row)"
                                                     v-permission
                                                     v-node-admin
                                                     link
@@ -663,7 +667,7 @@
                                 </template>
                             </el-table-column>
                             <fu-table-operations
-                                :max-height="dropdownMaxHeight"
+                                max-height="100vh"
                                 :ellipsis="isMobile ? 0 : 2"
                                 :buttons="tableMoreButtons"
                                 :label="$t('commons.table.operate')"
@@ -707,6 +711,7 @@
         <Decompress ref="deCompressRef" @close="search" @task-change="handleFileTaskChange('decompress', $event)" />
         <CodeEditor ref="codeEditorRef" @close="search" />
         <FileRename ref="renameRef" @close="search" />
+        <TaskLog ref="backupTaskLogRef" @close="search" />
         <Upload ref="uploadRef" @close="search" />
         <Wget ref="wgetRef" @close="closeWget" />
         <Move ref="moveRef" @close="closeMovePage" @loading="onLoading" />
@@ -740,12 +745,24 @@
 
 <script setup lang="ts">
 import { useSearchState } from '@/utils/search-reset';
-import { toRef, computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import {
+    toRef,
+    computed,
+    nextTick,
+    onActivated,
+    onBeforeUnmount,
+    onDeactivated,
+    onMounted,
+    reactive,
+    ref,
+    watch,
+} from 'vue';
 import {
     addFavorite,
     batchGetFileRemarks,
     computeDepthDirSize,
     computeDirSize,
+    createFileBackup,
     fileWgetKeys,
     getFileContent,
     checkFile,
@@ -769,8 +786,10 @@ import { useRouter } from 'vue-router';
 import { MsgSuccess, MsgWarning } from '@/utils/message';
 import { useMultipleSearchable } from './hooks/searchable';
 import { mergeDirSizeCache, sortFilesByDisplaySize, updateDirSizeCache } from './size-cache';
+import { createFileListRequest } from './list-request';
 import { ResultData } from '@/api/interface';
 import { useGlobalStore } from '@/composables/useGlobalStore';
+import { resolveMaybeFn, type FuTableOperationButton } from '@/components/table/shared';
 import { Download as ElDownload, Upload as ElUpload, View, Hide } from '@element-plus/icons-vue';
 
 import i18n from '@/lang';
@@ -796,6 +815,7 @@ import BatchRole from './batch-role/index.vue';
 import Preview from './preview/index.vue';
 import TextPreview from './text-preview/index.vue';
 import VscodeOpenDialog from '@/components/vscode-open/index.vue';
+import TaskLog from '@/components/log/task/index.vue';
 import Convert from './convert/index.vue';
 import FileAiSearchDrawer from './ai-search/file-ai-search-drawer.vue';
 import FileShare from './share/index.vue';
@@ -804,12 +824,13 @@ import TerminalDialog from './terminal/index.vue';
 import { Dashboard } from '@/api/interface/dashboard';
 import { CompressExtension, MimetypeByExtensionObject } from '@/enums/files';
 import type { TabPaneName } from 'element-plus';
+import { ClickOutside as vClickOutside } from 'element-plus';
 import { getComponentInfo } from '@/api/modules/host';
 import { routerToNameWithQuery } from '@/utils/router';
 import { loadBaseDir } from '@/api/modules/setting';
 import FileList from '@/components/file-list/index.vue';
 
-const { currentNode, isAdminOrNodeAdmin, isMobile, lastFilePath, openMenuTabs } = useGlobalStore();
+const { currentNode, isAdminOrNodeAdmin, isMobile, lastFilePath } = useGlobalStore();
 
 interface FilePaths {
     url: string;
@@ -821,8 +842,6 @@ const router = useRouter();
 const data = ref();
 const tableRefs = ref<Record<string, any>>({});
 const heightDiff = ref(365);
-const fileTableRef = ref<HTMLElement | null>(null);
-const dropdownMaxHeight = ref(450);
 const baseDir = ref();
 const remarkRequestId = ref(0);
 const remarkLoadTimer = ref<number | null>(null);
@@ -839,7 +858,7 @@ const setTableRef = (key: string, el: any) => {
 };
 const getCurrentTable = () => tableRefs.value[editableTabsKey.value];
 
-let selects = ref<any>([]);
+const selects = ref<File.File[]>([]);
 
 const initData = () => ({
     path: '/',
@@ -853,7 +872,9 @@ const initData = () => ({
     sortOrder: 'ascending',
 });
 let req = reactive(initData());
-let loading = ref(false);
+const listLoading = ref(false);
+const moveLoading = ref(false);
+const loading = computed(() => listLoading.value || moveLoading.value);
 const paths = ref<FilePaths[]>([]);
 const breadcrumbVisiblePaths = ref<FilePaths[]>([]);
 const breadcrumbHiddenPaths = ref<FilePaths[]>([]);
@@ -878,7 +899,8 @@ const fileUpload = reactive({ path: '', isAppendOnly: false });
 const fileRename = reactive({ path: '', oldPath: '', oldName: '', newName: '', tabId: '' });
 const renameSubmitting = ref(false);
 const renameComposing = ref(false);
-let renameBlurPending = false;
+const renameFailedName = ref<string | null>(null);
+const renameLeavePending = ref(false);
 const fileWget = reactive({ path: '', isAppendOnly: false });
 const fileMove = reactive({ oldPaths: [''], allNames: [''], type: '', path: '', name: '', count: 0, isDir: false });
 const fileConvert = reactive<{
@@ -920,6 +942,8 @@ const compressRef = ref();
 const deCompressRef = ref();
 const codeEditorRef = ref();
 const renameRef = ref();
+const backupTaskLogRef = ref<InstanceType<typeof TaskLog> | null>(null);
+const backupStarting = ref(false);
 const uploadRef = ref();
 const wgetRef = ref();
 const moveRef = ref();
@@ -1006,11 +1030,11 @@ const getCurrentBtnWrapper = () => btnWrapperRefs.value[editableTabsKey.value];
 const toolButtons = ref([
     {
         label: 'commons.button.copy',
-        action: () => openMove('copy'),
+        action: () => openMove('copy', selects.value),
     },
     {
         label: 'file.move',
-        action: () => openMove('cut'),
+        action: () => openMove('cut', selects.value),
     },
     {
         label: 'file.compress',
@@ -1079,34 +1103,47 @@ const updateButtons = async () => {
     moreButtons.value = toolButtons.value.slice(visibleCount);
 };
 
+let filePageUnmounted = false;
+
+const fileListRequest = createFileListRequest(
+    (params: File.ReqFile, node, signal) => getFilesList(params, node, { signal }),
+    () => ({ node: currentNode.value, tab: editableTabsKey.value, path: req.path }),
+    (value) => {
+        listLoading.value = value;
+    },
+);
+
+watch([currentNode, editableTabsKey, () => req.path], () => fileListRequest.cancel(), { flush: 'sync' });
+
+const resetPagination = () => {
+    paginationConfig.currentPage = 1;
+    req.page = 1;
+    req.pageSize = paginationConfig.pageSize;
+};
+
 const search = async () => {
-    dirTotalSize.value = -1;
-    await getWgetProcess();
-    loading.value = true;
+    void getWgetProcess();
     if (req.search != '') {
         req.sortBy = 'name';
         req.sortOrder = 'ascending';
-        getCurrentTable().clearSort();
+        getCurrentTable()?.clearSort();
     }
     req.page = paginationConfig.currentPage;
     req.pageSize = paginationConfig.pageSize;
-    await getFilesList(req)
-        .then((res) => {
-            handleSearchResult(res);
-        })
-        .finally(() => {
-            loading.value = false;
-        });
+    const result = await searchFile();
+    if (result?.isCurrent()) {
+        handleSearchResult(result.response);
+    }
 };
 
-const searchFile = async () => {
-    loading.value = true;
+const searchFromStart = () => {
+    resetPagination();
+    return search();
+};
+
+const searchFile = () => {
     dirTotalSize.value = -1;
-    try {
-        return await getFilesList(req);
-    } finally {
-        loading.value = false;
-    }
+    return fileListRequest.load(req);
 };
 
 const resetDirSizeCache = () => {
@@ -1161,6 +1198,7 @@ const findExistingPath = async (filePath: string) => {
 
 const loadInitialExistingPath = async (url: string) => {
     const existingPath = await findExistingPath(url);
+    if (filePageUnmounted) return;
     if (existingPath === normalizeFilePath(url)) {
         return;
     }
@@ -1174,6 +1212,7 @@ const loadInitialExistingPath = async (url: string) => {
         sortOrder: oldSortOrder,
         showHidden,
     });
+    resetPagination();
     lastFilePath.value = req.path;
     getPaths(req.path);
     updateTab(req.path);
@@ -1185,8 +1224,10 @@ const loadInitialExistingPath = async (url: string) => {
 const viewHideFile = async () => {
     req.showHidden = !req.showHidden;
     localStorage.setItem('show-hidden', req.showHidden ? 'true' : 'false');
-    let searchResult = await searchFile();
-    handleSearchResult(searchResult);
+    resetPagination();
+    const result = await searchFile();
+    if (!result?.isCurrent()) return;
+    handleSearchResult(result.response);
 };
 
 const open = async (row: File.File) => {
@@ -1198,17 +1239,8 @@ const open = async (row: File.File) => {
             MsgWarning(i18n.global.t('file.clashOpenAlert'));
             return;
         }
-        const name = row.name;
-        if (req.path.endsWith('/')) {
-            req.path = req.path + name;
-        } else {
-            req.path = req.path + '/' + name;
-        }
-        paths.value.push({
-            url: req.path,
-            name: name,
-        });
-        await jump(req.path);
+        const targetPath = `${req.path}${req.path.endsWith('/') ? '' : '/'}${row.name}`;
+        await jump(targetPath);
     } else {
         openView(row);
     }
@@ -1282,7 +1314,6 @@ const observeResize = () => {
 
         if (isElChanged) resizeHandler();
         if (isEleChanged || isTitleChanged) btnResizeHandler();
-        updateHeight();
     });
 
     if (el) observe.observe(el);
@@ -1345,11 +1376,15 @@ const jump = async (url: string) => {
         sortOrder: oldSortOrder,
         showHidden,
     });
-    let searchResult = await searchFile();
+    resetPagination();
+    const result = await searchFile();
+    if (!result?.isCurrent()) return;
+    const searchResult = result.response;
     if (!searchResult.data.path) {
         req.path = oldUrl;
         lastFilePath.value = req.path;
         MsgWarning(i18n.global.t('commons.res.notFound'));
+        await search();
         return;
     }
     req.path = searchResult.data.path;
@@ -1376,8 +1411,10 @@ const backForwardJump = async (url: string) => {
         sortOrder: oldSortOrder,
         showHidden,
     });
-    let searchResult = await searchFile();
-    handleSearchResult(searchResult);
+    resetPagination();
+    const result = await searchFile();
+    if (!result?.isCurrent()) return;
+    handleSearchResult(result.response);
     getPaths(req.path);
     updateTab(req.path);
     await nextTick(function () {
@@ -1414,8 +1451,8 @@ const delFile = async (row: File.File | null) => {
     deleteRef.value.acceptParams([row], currentNode.value);
 };
 
-const batchDelFiles = () => {
-    deleteRef.value.acceptParams(selects.value, currentNode.value);
+const batchDelFiles = (items: File.File[] = selects.value) => {
+    deleteRef.value.acceptParams([...items], currentNode.value);
 };
 
 const formatFileSize = (size: number) => {
@@ -1754,7 +1791,8 @@ const openRename = (item: File.File, source: string) => {
     fileRename.newName = fileRename.oldName;
     fileRename.tabId = editableTabsKey.value;
     renameComposing.value = false;
-    renameBlurPending = false;
+    renameFailedName.value = null;
+    renameLeavePending.value = false;
     if (source === 'right') {
         isEdit.value = true;
         nextTick(() => {
@@ -1780,29 +1818,41 @@ const onRenameCompositionEnd = (event: CompositionEvent, row: File.File) => {
     if (!isCurrentRename(row)) return;
     fileRename.newName = (event.target as HTMLInputElement).value.trim();
     renameComposing.value = false;
-    if (renameBlurPending) {
-        renameBlurPending = false;
-        return handleRename(row);
+    if (renameLeavePending.value) {
+        renameLeavePending.value = false;
+        return onRenameLeave(row);
     }
 };
 
-const onRenameBlur = async (e: FocusEvent, row: File.File) => {
+const cancelRename = (row: File.File) => {
+    if (!isEdit.value || renameSubmitting.value || fileRename.oldPath !== row.path) return;
+    isEdit.value = false;
+    fileRename.newName = fileRename.oldName;
+    renameComposing.value = false;
+    renameFailedName.value = null;
+    renameLeavePending.value = false;
+};
+
+const onRenameEscape = (event: KeyboardEvent, row: File.File) => {
+    if (event.isComposing || event.keyCode === 229 || renameComposing.value) return;
+    event.preventDefault();
+    event.stopPropagation();
+    cancelRename(row);
+};
+
+const onRenameLeave = async (row: File.File) => {
     if (!isCurrentRename(row) || renameSubmitting.value) return;
-    const related = e.relatedTarget as HTMLElement | null;
-    if (
-        related &&
-        (related.closest('.fu-table-more-button') || related.closest('.fu-table-more-button .el-dropdown__item'))
-    ) {
-        setTimeout(() => {
-            getCurrentRename()?.focus();
-        }, 0);
-        return;
-    }
     if (renameComposing.value) {
-        renameBlurPending = true;
+        renameLeavePending.value = true;
         return;
     }
     await nextTick();
+    if (!isCurrentRename(row) || renameSubmitting.value || renameComposing.value) return;
+    // Keep failed-name state after the toast disappears; leaving must not retry it.
+    if (renameFailedName.value === fileRename.newName.trim()) {
+        cancelRename(row);
+        return;
+    }
     return handleRename(row);
 };
 
@@ -1810,13 +1860,12 @@ const handleRename = async (row: File.File): Promise<void> => {
     if (!isCurrentRename(row) || renameSubmitting.value || renameComposing.value) return;
     const newName = fileRename.newName.trim();
     if (!newName) {
+        renameFailedName.value = newName;
         MsgWarning(i18n.global.t('commons.rule.requiredInput'));
-        getCurrentRename()?.focus();
         return;
     }
     if (newName === fileRename.oldName) {
-        isEdit.value = false;
-        fileRename.oldName = '';
+        cancelRename(row);
         return;
     }
     const addItem: File.FileRename = {
@@ -1825,21 +1874,18 @@ const handleRename = async (row: File.File): Promise<void> => {
     };
     const namePrefix = row.name.substring(0, row.name.lastIndexOf('/') + 1);
     renameSubmitting.value = true;
-    loading.value = true;
     try {
         await renameRile(addItem);
         MsgSuccess(i18n.global.t('commons.msg.updateSuccess'));
         isEdit.value = false;
         fileRename.oldName = '';
+        renameFailedName.value = null;
         row.name = namePrefix + newName;
         row.path = addItem.newName;
     } catch (error) {
+        renameFailedName.value = newName;
         console.error(error);
-        nextTick(() => {
-            if (isCurrentRename(row)) getCurrentRename()?.focus();
-        });
     } finally {
-        loading.value = false;
         renameSubmitting.value = false;
     }
 };
@@ -1848,23 +1894,23 @@ const getPath = (path: string, name: string) => {
     return path === '/' ? path + name : path + '/' + name;
 };
 
-const openMove = (type: string) => {
+const openMove = (type: string, items: File.File[]) => {
     fileMove.type = type;
     fileMove.name = '';
     fileMove.allNames = [];
     fileMove.isDir = false;
     const oldPaths = [];
-    for (const s of selects.value) {
+    for (const s of items) {
         oldPaths.push(s['path']);
     }
-    fileMove.count = selects.value.length;
+    fileMove.count = items.length;
     fileMove.oldPaths = oldPaths;
-    if (selects.value.length == 1) {
-        fileMove.name = selects.value[0].name;
-        fileMove.isDir = selects.value[0].isDir;
+    if (items.length == 1) {
+        fileMove.name = items[0].name;
+        fileMove.isDir = items[0].isDir;
     } else {
         const allNames = [];
-        for (const s of selects.value) {
+        for (const s of items) {
             allNames.push(s['name']);
         }
         fileMove.allNames = allNames;
@@ -1876,12 +1922,6 @@ const openMove = (type: string) => {
         MsgSuccess(i18n.global.t('file.copySuccess') + '! ' + i18n.global.t('file.pasteMsg'));
     }
     updateButtons();
-};
-
-const openMoveBtn = (type: string, item: File.File) => {
-    selects.value = [];
-    selects.value.push(item);
-    openMove(type);
 };
 
 const closeMove = () => {
@@ -1902,7 +1942,7 @@ const openPaste = () => {
 };
 
 function onLoading(isLoading: boolean) {
-    loading.value = isLoading;
+    moveLoading.value = isLoading;
 }
 
 const openDownload = (file: File.File) => {
@@ -1919,6 +1959,22 @@ const openShareDetail = (path: string) => {
 
 const openDetail = (row: File.File) => {
     detailRef.value.acceptParams({ path: row.path });
+};
+
+const startFileBackup = async (row: File.File) => {
+    if (backupStarting.value) {
+        return;
+    }
+    const node = currentNode.value;
+    backupStarting.value = true;
+    try {
+        const { data } = await createFileBackup(row.path);
+        if (node === currentNode.value) {
+            backupTaskLogRef.value?.openWithTaskID(data, true, node);
+        }
+    } finally {
+        backupStarting.value = false;
+    }
 };
 
 const openRecycleBin = () => {
@@ -1963,10 +2019,9 @@ const changeSort = ({ prop, order }) => {
     req.sortBy = prop;
     req.sortOrder = order;
     req.search = '';
-    req.page = 1;
-    req.pageSize = paginationConfig.pageSize;
+    resetPagination();
     req.containSub = false;
-    search();
+    return search();
 };
 
 const showFavorite = (row: File.File) => {
@@ -2055,9 +2110,16 @@ const openRemark = async (row: File.File) => {
     }
 };
 
-const beforeButtons = [
+type FileOperationButton = FuTableOperationButton<File.File> & {
+    batchClick?: (items: File.File[]) => void;
+    allowMultiple?: boolean;
+    hideOnRemarkBlackList?: boolean;
+};
+
+const beforeButtons: FileOperationButton[] = [
     {
         label: i18n.global.t('commons.button.open'),
+        menuGroup: 'access',
         click: open,
         show: (row: File.File) => {
             return row?.isDir || row?.size <= MAX_OPEN_SIZE || isDecompressFile(row);
@@ -2065,6 +2127,7 @@ const beforeButtons = [
     },
     {
         label: i18n.global.t('file.previewLargeFile'),
+        menuGroup: 'access',
         click: (row: File.File) => {
             const path = row.isSymlink ? row.linkPath : row.path;
             openTextPreview(path, row.name);
@@ -2075,6 +2138,7 @@ const beforeButtons = [
     },
     {
         label: i18n.global.t('commons.button.download'),
+        menuGroup: 'access',
         click: (row: File.File) => {
             openDownload(row);
         },
@@ -2086,37 +2150,65 @@ const beforeButtons = [
         label: i18n.global.t('commons.button.copy'),
         permission: true,
         nodeAdmin: true,
-        click: (row: File.File) => openMoveBtn('copy', row),
+        click: (row: File.File) => openMove('copy', [row]),
+        batchClick: (items) => openMove('copy', items),
     },
     {
         label: i18n.global.t('file.move'),
         permission: true,
         nodeAdmin: true,
-        click: (row: File.File) => openMoveBtn('cut', row),
+        click: (row: File.File) => openMove('cut', [row]),
+        batchClick: (items) => openMove('cut', items),
     },
     {
         label: i18n.global.t('file.paste'),
+        allowMultiple: true,
         permission: true,
         nodeAdmin: true,
         click: openPaste,
-        disabled: () => {
-            return !moveOpen.value;
-        },
+        show: () => moveOpen.value,
+    },
+];
+
+const afterButtons: FileOperationButton[] = [
+    {
+        label: i18n.global.t('commons.button.backup'),
+        menuGroup: 'process',
+        permission: true,
+        nodeAdmin: true,
+        click: (row: File.File) => startFileBackup(row),
+        show: (row) => !row.isDir && !row.isSymlink && row.isRegular !== false,
+        disabled: () => backupStarting.value,
     },
     {
         label: i18n.global.t('file.compress'),
+        menuGroup: 'process',
         permission: true,
         nodeAdmin: true,
         click: (row: File.File) => {
             openCompress([row]);
         },
+        batchClick: openCompress,
     },
     {
         label: i18n.global.t('file.deCompress'),
+        menuGroup: 'process',
         click: openDeCompress,
-        disabled: (row: File.File) => {
-            return !isDecompressFile(row);
-        },
+        show: (row) => isDecompressFile(row),
+    },
+    {
+        label: i18n.global.t('commons.button.delete'),
+        menuGroup: 'delete',
+        type: 'danger',
+        permission: true,
+        nodeAdmin: true,
+        disabled: (row) => row.name === '.1panel_clash',
+        click: delFile,
+        batchClick: batchDelFiles,
+    },
+    {
+        label: i18n.global.t('file.copyDir'),
+        click: copyDir,
     },
     {
         label: i18n.global.t('file.editPermissions'),
@@ -2125,6 +2217,7 @@ const beforeButtons = [
         click: (row: File.File) => {
             openBatchRole([row]);
         },
+        batchClick: openBatchRole,
     },
     {
         label: i18n.global.t('file.setRemark'),
@@ -2134,22 +2227,6 @@ const beforeButtons = [
         click: (row: File.File) => {
             openRemark(row);
         },
-    },
-];
-const afterButtons = [
-    {
-        label: i18n.global.t('commons.button.delete'),
-        permission: true,
-        nodeAdmin: true,
-        disabled: (row: File.File) => {
-            return row.name == '.1panel_clash';
-        },
-        click: delFile,
-        divided: true,
-    },
-    {
-        label: i18n.global.t('file.copyDir'),
-        click: copyDir,
     },
     {
         label: i18n.global.t('file.addFavoriteAction'),
@@ -2170,7 +2247,7 @@ const afterButtons = [
         show: (row: File.File) => row?.favoriteID > 0,
     },
     {
-        label: i18n.global.t('file.shareFile'),
+        label: i18n.global.t('file.share'),
         permission: true,
         nodeAdmin: true,
         click: openShareFile,
@@ -2186,7 +2263,7 @@ const afterButtons = [
             removeShareByPath(row.path);
         },
         show: (row: File.File) => {
-            return !row?.isDir && !!row?.shareCode;
+            return !!row?.shareCode;
         },
     },
     {
@@ -2196,9 +2273,7 @@ const afterButtons = [
         click: (row: File.File) => {
             openConvert(row);
         },
-        disabled: (row: File.File) => {
-            return row?.isDir || !isConvertible(row?.extension, row?.mimeType);
-        },
+        show: (row) => !row.isDir && isConvertible(row.extension, row.mimeType),
     },
     {
         label: i18n.global.t('file.openWithVscode'),
@@ -2206,12 +2281,12 @@ const afterButtons = [
     },
     {
         label: i18n.global.t('file.info'),
+        menuGroup: 'info',
         click: openDetail,
-        divided: true,
     },
 ];
 
-const rightBtnRename = [
+const rightBtnRename: FileOperationButton[] = [
     {
         label: i18n.global.t('file.rename'),
         permission: true,
@@ -2221,7 +2296,7 @@ const rightBtnRename = [
         },
     },
 ];
-const moreBtnRename = [
+const moreBtnRename: FileOperationButton[] = [
     {
         label: i18n.global.t('file.rename'),
         permission: true,
@@ -2232,14 +2307,42 @@ const moreBtnRename = [
     },
 ];
 
-const filterRemarkButtons = (buttons: any[]) => {
+const filterRemarkButtons = (buttons: FileOperationButton[]) => {
     if (!isInRemarkBlackList(req.path)) {
         return buttons;
     }
     return buttons.filter((btn) => !btn.hideOnRemarkBlackList);
 };
 
-const rightButtons = computed(() => filterRemarkButtons([...beforeButtons, ...rightBtnRename, ...afterButtons]));
+const getContextMenuFiles = (row: File.File | null): File.File[] => {
+    if (!row) return [];
+    return selects.value.some((item) => item.path === row.path) ? [...selects.value] : [row];
+};
+
+const rightButtons = computed(() =>
+    filterRemarkButtons([...beforeButtons, ...rightBtnRename, ...afterButtons]).map((button) => ({
+        ...button,
+        show: (row: File.File) => {
+            const items = getContextMenuFiles(row);
+            return (
+                items.length > 0 &&
+                (items.length === 1 || !!button.batchClick || button.allowMultiple === true) &&
+                items.every((item) => resolveMaybeFn(button.show ?? true, item))
+            );
+        },
+        disabled: (row: File.File) =>
+            getContextMenuFiles(row).some((item) => resolveMaybeFn(button.disabled ?? false, item)),
+        click: (row: File.File) => {
+            // Only the context menu expands the operation to the current selection.
+            const items = getContextMenuFiles(row);
+            if (button.batchClick) {
+                button.batchClick(items);
+            } else {
+                button.click?.(row);
+            }
+        },
+    })),
+);
 const tableMoreButtons = computed(() => filterRemarkButtons([...beforeButtons, ...moreBtnRename, ...afterButtons]));
 const openConvert = (item: File.File) => {
     if (!ffmpegExist.value) {
@@ -2400,7 +2503,9 @@ function buildPaths(path: string) {
 
 async function initHistory() {
     await loadInitialExistingPath(req.path);
+    if (filePageUnmounted) return;
     await search();
+    if (filePageUnmounted) return;
     history.push(req.path);
     pointer = history.length - 1;
 }
@@ -2513,6 +2618,7 @@ const changeTab = (targetPath: TabPaneName) => {
     saveStorageTabsKey();
     if (req.path !== current?.path) {
         resetDirSizeCache();
+        resetPagination();
     }
     req.path = current ? current.path : '';
     lastFilePath.value = req.path;
@@ -2545,36 +2651,35 @@ const checkFFmpeg = () => {
     });
 };
 
-const updateHeight = () => {
-    const el = fileTableRef.value;
-    if (!el) return;
-    let tabHeight = openMenuTabs.value ? 40 : -4;
-    const half = (el.offsetHeight + tabHeight) / 2;
-    dropdownMaxHeight.value = Math.max(half, 300);
-};
-
 onMounted(async () => {
     await loadPath();
+    if (filePageUnmounted) return;
     await nextTick();
+    if (filePageUnmounted) return;
     watchTitleHeight();
     window.addEventListener('resize', watchTitleHeight);
-    updateHeight();
-    window.addEventListener('resize', updateHeight);
     initShowHidden();
     initTabsAndPaths();
     await getHostMount();
+    if (filePageUnmounted) return;
     await initHistory();
+    if (filePageUnmounted) return;
     checkFFmpeg();
     await nextTick(function () {
+        if (filePageUnmounted) return;
         handlePath();
         observeResize();
     });
 });
 
+onActivated(() => fileListRequest.resume());
+onDeactivated(() => fileListRequest.pause());
+
 onBeforeUnmount(() => {
+    filePageUnmounted = true;
+    fileListRequest.dispose();
     if (resizeObserver) resizeObserver.disconnect();
     window.removeEventListener('resize', watchTitleHeight);
-    window.removeEventListener('resize', updateHeight);
     if (remarkLoadTimer.value) {
         window.clearTimeout(remarkLoadTimer.value);
     }

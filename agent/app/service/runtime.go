@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -46,7 +47,7 @@ type RuntimeService struct {
 type IRuntimeService interface {
 	Page(req request.RuntimeSearch) (int64, []response.RuntimeDTO, error)
 	Create(create request.RuntimeCreate) (*model.Runtime, error)
-	Delete(delete request.RuntimeDelete) error
+	Delete(delete request.RuntimeDelete) (string, error)
 	Update(req request.RuntimeUpdate) error
 	Get(id uint) (res *response.RuntimeDTO, err error)
 	GetNodePackageRunScript(req request.NodePackageReq) ([]response.PackageScripts, error)
@@ -200,7 +201,7 @@ func (r *RuntimeService) Create(create request.RuntimeCreate) (*model.Runtime, e
 		return nil, err
 	}
 
-	appDetail, err := appDetailRepo.GetFirst(repo.WithByID(create.AppDetailID))
+	appDetail, err := GetAvailableAppDetail(repo.WithByID(create.AppDetailID))
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +209,13 @@ func (r *RuntimeService) Create(create request.RuntimeCreate) (*model.Runtime, e
 	if err != nil {
 		return nil, err
 	}
+	if isPanelMCPApp(app) {
+		return nil, buserr.New("ErrPanelMCPAppOnly")
+	}
 
+	if create.Version == "" {
+		create.Version = appDetail.Version
+	}
 	appVersionDir := filepath.Join(app.GetAppResourcePath(), appDetail.Version)
 
 	runtime := &model.Runtime{
@@ -223,7 +230,7 @@ func (r *RuntimeService) Create(create request.RuntimeCreate) (*model.Runtime, e
 		Remark:        create.Remark,
 		Status:        runtimeCreateInitialStatus(create),
 	}
-	if err := runtimeRepo.Create(context.Background(), runtime); err != nil {
+	if err := saveRuntimeTarget(runtime, app.ID, 0); err != nil {
 		return nil, err
 	}
 	if err := startRuntimeCreateTask(create, runtime, app, appDetail, appVersionDir); err != nil {
@@ -241,9 +248,15 @@ func startRuntimeCreateTask(create request.RuntimeCreate, runtime *model.Runtime
 	if err != nil {
 		return err
 	}
-	createTask.AddSubTask(task.GetTaskName(create.Name, task.TaskCreate, task.TaskScopeRuntime), func(t *task.Task) error {
+	run := func(t *task.Task) error {
 		return executeRuntimeCreateTask(create, runtime, app, appDetail, appVersionDir, t)
-	}, nil)
+	}
+	if create.Type == constant.RuntimePHP && create.Resource != constant.ResourceLocal {
+		// Compose and extension commands have their own timeouts. Keep the task open until they exit.
+		createTask.AddSubTaskWithOps(createTask.Name, run, nil, 0, 0)
+	} else {
+		createTask.AddSubTask(createTask.Name, run, nil)
+	}
 	go func() {
 		_ = createTask.Execute()
 	}()
@@ -281,7 +294,7 @@ func executeRuntimeCreateTask(create request.RuntimeCreate, runtime *model.Runti
 
 	switch create.Type {
 	case constant.RuntimePHP:
-		return buildRuntimeWithResult(runtime, "", "", false)
+		return buildRuntimeWithResult(runtime, "", "", false, taskItem)
 	case constant.RuntimeNode, constant.RuntimeJava, constant.RuntimeGo, constant.RuntimePython, constant.RuntimeDotNet:
 		if err := pullRuntimeImagesBeforeStart(create, runtime, taskItem); err != nil {
 			return markRuntimeCreateFailed(runtime, err)
@@ -308,13 +321,8 @@ func markRuntimeCreateFailed(runtime *model.Runtime, err error) error {
 }
 
 func (r *RuntimeService) Page(req request.RuntimeSearch) (int64, []response.RuntimeDTO, error) {
-	var (
-		opts []repo.DBOption
-		res  []response.RuntimeDTO
-	)
-	if req.Name != "" {
-		opts = append(opts, repo.WithByLikeName(req.Name))
-	}
+	var res []response.RuntimeDTO
+	opts := []repo.DBOption{repo.WithByLikeNameOrRemark(req.Name)}
 	if req.Status != "" {
 		if req.Type == constant.TypePhp {
 			opts = append(opts, runtimeRepo.WithNormalStatus(req.Status))
@@ -376,16 +384,16 @@ func (r *RuntimeService) DeleteCheck(runTimeId uint) ([]dto.AppResource, error) 
 	return res, nil
 }
 
-func (r *RuntimeService) Delete(runtimeDelete request.RuntimeDelete) error {
+func (r *RuntimeService) Delete(runtimeDelete request.RuntimeDelete) (string, error) {
 	runtime, err := runtimeRepo.GetFirst(context.Background(), repo.WithByID(runtimeDelete.ID))
 	if err != nil {
-		return err
+		return "", err
 	}
 	website, _ := websiteRepo.GetFirst(websiteRepo.WithRuntimeID(runtimeDelete.ID))
 	if website.ID > 0 {
-		return buserr.New("ErrDelWithWebsite")
+		return runtime.Name, buserr.New("ErrDelWithWebsite")
 	}
-	return startRuntimeDeleteTask(runtimeDelete, runtime)
+	return runtime.Name, startRuntimeDeleteTask(runtimeDelete, runtime)
 }
 
 func startRuntimeDeleteTask(runtimeDelete request.RuntimeDelete, runtime *model.Runtime) error {
@@ -584,6 +592,21 @@ func (r *RuntimeService) Get(id uint) (*response.RuntimeDTO, error) {
 
 		for _, form := range appForm.FormFields {
 			if v, ok := envs[form.EnvKey]; ok {
+				if form.EnvKey == "PHP_VERSION" {
+					// Refresh only version choices; keep the saved form if synchronized metadata is unavailable.
+					var latestForm dto.AppForm
+					if json.Unmarshal([]byte(appDetail.Params), &latestForm) == nil {
+						for _, latest := range latestForm.FormFields {
+							if latest.EnvKey == form.EnvKey && len(latest.Values) > 0 {
+								form.Values = latest.Values
+								break
+							}
+						}
+					}
+					if v != "" && !slices.ContainsFunc(form.Values, func(value dto.AppFormValue) bool { return value.Value == v }) {
+						form.Values = append(form.Values, dto.AppFormValue{Label: v, Value: v})
+					}
+				}
 				appParam := response.AppParam{
 					Edit:     false,
 					Key:      form.EnvKey,
@@ -631,7 +654,7 @@ func (r *RuntimeService) Get(id uint) (*response.RuntimeDTO, error) {
 	return &res, nil
 }
 
-func (r *RuntimeService) Update(req request.RuntimeUpdate) error {
+func (r *RuntimeService) Update(req request.RuntimeUpdate) (err error) {
 	runtime, err := runtimeRepo.GetFirst(context.Background(), repo.WithByID(req.ID))
 	if err != nil {
 		return err
@@ -640,6 +663,7 @@ func (r *RuntimeService) Update(req request.RuntimeUpdate) error {
 		runtime.Version = req.Version
 		return runtimeRepo.Save(runtime)
 	}
+	oldRuntime := *runtime
 	appDetail, err := getRuntimeUpdateAppDetail(runtime, req)
 	if err != nil {
 		return err
@@ -680,10 +704,36 @@ func (r *RuntimeService) Update(req request.RuntimeUpdate) error {
 	}
 	fileOp := files.NewFileOp()
 	appVersionDir := filepath.Join(app.GetAppResourcePath(), appDetail.Version)
-	refreshTemplate := !fileOp.Stat(appVersionDir) || appDetail.Update
-	if err = downloadApp(app, appDetail, nil, nil); err != nil {
-		return err
+	historical := !versionChanged && appDetail.Status == constant.AppTakeDown
+	refreshTemplate := !historical && (!fileOp.Stat(appVersionDir) || appDetail.Update)
+	if !historical {
+		if err = downloadApp(app, appDetail, nil, nil); err != nil {
+			return err
+		}
 	}
+	var snapshot *runtimeUpdateSnapshot
+	var restoreFiles func() error
+	if runtime.Type != constant.RuntimePHP {
+		snapshot, err = snapshotRuntimeUpdate(&oldRuntime)
+		if err != nil {
+			return err
+		}
+		restoreFiles = snapshot.restoreFiles
+	} else if versionChanged {
+		files, err := createUpgradeFileSnapshot(runtime.GetPath(), []string{"docker-compose.yml", ".env", "data.yml", "build"})
+		if err != nil {
+			return err
+		}
+		defer files.Cleanup()
+		restoreFiles = files.Restore
+	}
+	defer func() {
+		if err != nil && restoreFiles != nil {
+			if restoreErr := restoreFiles(); restoreErr != nil {
+				err = fmt.Errorf("%w; restore runtime configuration: %v", err, restoreErr)
+			}
+		}
+	}()
 	if versionChanged {
 		if err = updateRuntimeVersionFiles(runtime, appVersionDir); err != nil {
 			return err
@@ -745,7 +795,7 @@ func (r *RuntimeService) Update(req request.RuntimeUpdate) error {
 		if err != nil {
 			return err
 		}
-		if err = runtimeRepo.Save(runtime); err != nil {
+		if err = saveRuntimeTarget(runtime, app.ID, oldRuntime.AppDetailID); err != nil {
 			return err
 		}
 		go buildRuntime(runtime, imageID, oldEnv, req.Rebuild || versionChanged)
@@ -754,10 +804,17 @@ func (r *RuntimeService) Update(req request.RuntimeUpdate) error {
 		runtime.Port = strings.Join(hostPorts, ",")
 		runtime.Status = constant.StatusReCreating
 		runtime.ContainerName = req.Params["CONTAINER_NAME"].(string)
-		if err = runtimeRepo.Save(runtime); err != nil {
+		// Keep the current version referenced while images for the candidate are prepared.
+		if err = saveRuntimeTarget(runtime, app.ID, oldRuntime.AppDetailID, "status"); err != nil {
 			return err
 		}
-		go reCreateRuntime(runtime)
+		go func() {
+			if err := prepareRuntimeUpdate(runtime, snapshot, app.ID); err != nil {
+				global.LOG.Errorf("prepare runtime [%s] update failed: %v", runtime.Name, err)
+				return
+			}
+			reCreateRuntime(runtime)
+		}()
 	}
 	return nil
 }
@@ -1354,7 +1411,7 @@ func (r *RuntimeService) UpdatePHPContainer(req request.PHPContainerConfig) erro
 		return err
 	}
 	newMap := make(map[string]string)
-	handleMap(create.Params, newMap)
+	MergeAppEnvironment(create.Params, newMap)
 	maps.Copy(envs, newMap)
 	envs["PANEL_APP_PORT_HTTP"] = runtime.Port
 	envStr, err := gotenv.Marshal(envs)

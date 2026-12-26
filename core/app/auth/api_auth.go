@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/1Panel-dev/1Panel/core/buserr"
 	"github.com/1Panel-dev/1Panel/core/constant"
 	"github.com/1Panel-dev/1Panel/core/global"
+	"github.com/1Panel-dev/1Panel/core/utils/apikey_audit"
 	"github.com/1Panel-dev/1Panel/core/utils/common"
 	"github.com/gin-gonic/gin"
 )
@@ -42,7 +44,7 @@ func APIAuthMiddleware(loadConfig APIAuthConfigLoader, onSuccess APIAuthSuccessH
 		ownerProvider = ownerProviders[0]
 	}
 	return func(c *gin.Context) {
-		if strings.HasPrefix(c.Request.URL.Path, "/api/v2/core/auth") {
+		if strings.HasPrefix(c.Request.URL.Path, "/api/v2/core/auth") && !isAPIKeyManagementRequest(c) {
 			c.Next()
 			return
 		}
@@ -62,6 +64,7 @@ func APIAuthMiddleware(loadConfig APIAuthConfigLoader, onSuccess APIAuthSuccessH
 		}
 		config, err := loader(c)
 		if err != nil {
+			recordAPIAuthFailure(c, APIAuthConfig{}, apiAuthAuditReason(err), false)
 			var bizErr buserr.BusinessError
 			if errors.As(err, &bizErr) && strings.HasPrefix(bizErr.Msg, "ErrApiConfig") {
 				helper.BadAuth(c, bizErr.Msg, bizErr.Err)
@@ -71,18 +74,22 @@ func APIAuthMiddleware(loadConfig APIAuthConfigLoader, onSuccess APIAuthSuccessH
 			return
 		}
 		if config.ApiInterfaceStatus != constant.StatusEnable {
+			recordAPIAuthFailure(c, config, apikey_audit.AccessUnavailable, false)
 			helper.BadAuth(c, "ErrApiConfigStatusInvalid", nil)
 			return
 		}
 		if !isValid1PanelTimestamp(panelTimestamp, config.ApiKeyValidityTime) {
+			recordAPIAuthFailure(c, config, apikey_audit.AccessTimestampInvalid, false)
 			helper.BadAuth(c, "ErrApiConfigKeyTimeInvalid", nil)
 			return
 		}
 		if !IsValid1PanelTokenWithVersion(panelToken, panelTimestamp, config.ApiKey, c.GetHeader("1Panel-Signature-Version")) {
+			recordAPIAuthFailure(c, config, apikey_audit.AccessInvalidCredential, false)
 			helper.BadAuth(c, "ErrApiConfigKeyInvalid", nil)
 			return
 		}
 		if !isIPInWhiteList(GetAPIClientIP(c, config.ApiTrustedProxies), config.IpWhiteList) {
+			recordAPIAuthFailure(c, config, apikey_audit.AccessIPNotAllowed, true)
 			helper.BadAuth(c, "ErrApiConfigIPInvalid", nil)
 			return
 		}
@@ -93,7 +100,22 @@ func APIAuthMiddleware(loadConfig APIAuthConfigLoader, onSuccess APIAuthSuccessH
 			onSuccess(c, config)
 		}
 		SetAPIKeyContext(c, config, ownerProvider)
+		recordAPIAuthSuccess(c, config)
 		c.Next()
+	}
+}
+
+func isAPIKeyManagementRequest(c *gin.Context) bool {
+	if c.Request.Method != http.MethodPost {
+		return false
+	}
+	switch c.Request.URL.Path {
+	case "/api/v2/core/auth/api/keys/search", "/api/v2/core/auth/api/keys/create",
+		"/api/v2/core/auth/api/keys/update", "/api/v2/core/auth/api/keys/status",
+		"/api/v2/core/auth/api/keys/revoke", "/api/v2/core/auth/api/keys/delete":
+		return true
+	default:
+		return false
 	}
 }
 

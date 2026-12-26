@@ -1,5 +1,5 @@
 # 基礎錯誤
-ErrInvalidParams: '請求參數錯誤: {{ .detail }}'
+ErrInvalidParams: '請求參數錯誤{{ if .detail }}: {{ .detail }}{{ end }}'
 ErrMcpGatewayArgsParse: 'MCP 自訂參數格式錯誤'
 ErrMcpGatewayArgsConflict: '參數 {{ .name }} 由 1Panel 管理，不能在自訂參數中設定'
 ErrTokenParse: 'Token 產生錯誤: {{ .detail }}'
@@ -46,7 +46,7 @@ ErrHttpReqNotFound: '無法找到要求的資源{{ .err }}'
 
 # 快速跳轉
 ErrMinQuickJump: '請至少設定一個快速跳轉入口！'
-ErrMaxQuickJump: '最多可設定四個快速跳轉入口！'
+ErrMaxQuickJump: '最多可設定五個快速跳轉入口！'
 
 # 通用
 ErrShutDown: '指令被手動結束！'
@@ -70,14 +70,14 @@ Decrypt: '解密'
 
 # 智慧體
 ErrAgentAccountBound: '該帳號已綁定到智能體，無法刪除，請重試。'
-ErrTerminalAIAccountInUse: '該模型帳號正被終端 AI 使用，請在終端 AI 設定中更換帳號或關閉終端 AI 後再試。'
-ErrFileAIAccountInUse: '該模型帳號正被檔案管理 AI 使用，請在檔案管理 AI 設定中更換帳號或關閉檔案管理 AI 後再試。'
+ErrTerminalAIAccountInUse: '該模型服務正被終端 AI 使用，請在終端 AI 設定中更換帳號或關閉終端 AI 後再試。'
+ErrFileAIAccountInUse: '該模型服務正被檔案管理 AI 使用，請在檔案管理 AI 設定中更換帳號或關閉檔案管理 AI 後再試。'
 ErrAgentAccountUnavailable: '帳號連線資訊不可用，錯誤：{{ .err }}，請重試'
 ErrAgentProviderNotSupported: '暫不支援該智能體提供商，請重試'
 ErrAgentAccountRequired: '請選擇智能體帳號後重試'
 ErrAgentAccountNotVerified: '帳號未驗證通過，請重試'
 ErrAgentAccountModelsRequired: '請至少配置一個模型'
-ErrAgentAccountSingleInitialModel: '建立帳號時只能配置一個初始模型'
+ErrAgentAccountSingleInitialModel: '目前提供商最多可設定一個模型'
 ErrAgentModelNotInAccount: '所選模型未配置在當前帳號中，請重試'
 ErrAgentVerifyModelInUse: '該模型正用於驗證帳號，請先選擇其他驗證模型後再刪除'
 ErrAgentFallbackModelDuplicate: '備用模型不能重複'
@@ -106,6 +106,7 @@ ErrBackupCheck: '備份帳號測試連線失敗{{ .err }}'
 ErrBackupLocalDelete: '暫時不支援刪除本機伺服器備份帳號'
 ErrBackupLocalCreate: '暫時不支援建立本機伺服器備份帳號'
 ErrAlertConfigInUse: '告警配置正在使用中，無法刪除'
+ErrClusterBackupPlanAlertUnavailable: "無法存取主節點的告警管道，請檢查 Agent 版本和狀態。"
 ErrAlertConfigPhoneExist: '手機號碼已存在'
 
 # 應用
@@ -116,10 +117,12 @@ ErrPortInOtherApp: '{{ .port }} 連接埠已被應用程式{{ .apps }} 佔用！
 ErrDbUserNotValid: '存量資料庫，使用者名稱密碼不符！'
 ErrMysqlUserUsedByApps: '該資料庫使用者已被【{{ .detail }}】應用使用，無法修改 Host、刪除或撤銷授權'
 ErrUpdateBuWebsite: '應用程式更新成功，但網站設定檔修改失敗，請檢查設定！'
+ErrWebsitePathAuthConfig: "請檢查網站的路徑密碼驗證設定：{{ .detail }}"
 Err1PanelNetworkFailed: '預設容器網路建立失敗！ {{ .detail }}'
 ErrFileParse: '應用docker-compose 檔解析失敗!'
 ErrInstallDirNotFound: '安裝目錄不存在，如需移除，請選擇強制移除'
 AppStoreIsUpToDate: '應用程式商店已經是最新版本'
+ErrOfflineAppStore: "離線節點需要先啟用自訂應用程式倉庫"
 LocalAppVersionNull: '{{ .name }} 應用程式未同步到版本！無法加入到應用程式列表'
 LocalAppVersionErr: '{{ .name }} 同步版本{{ .version }} 失敗！ {{ .err }}'
 ErrFileNotFound: '{{ .name }} 檔案不存在'
@@ -132,14 +135,15 @@ ErrContainerMsg: '{{ .name }} 容器異常，請在容器頁面上檢視日誌'
 ErrAppBackup: '{{ .name }} 應用備份失敗 {{ .err }}'
 ErrVersionTooLow: '目前 1Panel 版本過低，無法更新應用程式商店，請升級版本之後操作'
 ErrAppNameExist: '應用程式名稱已存在'
+ErrClusterInstallNameInUse: "所選伺服器上已使用此名稱，請修改叢集成員名稱。"
 ErrAppInstallNameExist: '應用程式安裝名稱 {{ .name }} 已存在'
 AppStoreIsSyncing: '應用程式商店正在同步中，請稍後重試'
 ErrGetCompose: 'docker-compose.yml 檔案取得失敗！{{ .detail }}'
 ErrComposeProjectNameParse: '解析 Docker Compose 設定輸出中的專案名稱失敗：{{ .detail }}'
 ErrComposeProjectNameEmpty: '無法從 Docker Compose 設定或檔案父目錄中推導出專案名稱，請填寫名稱後重試'
 ErrComposeNameInvalid: 'Compose 專案名稱格式錯誤：必須以小寫字母或數字開頭，僅支援小寫字母、數字、- 和 _，長度為 1-256 個字元'
-ErrAppVersionUnavailable: '目前應用程式版本已從遠端服務下架，請選擇其他版本後重試'
-ErrVllmGB10ProOnly: '此 vLLM 版本僅支援 1Panel 專業版'
+ErrAppVersionUnavailable: "目前應用程式版本無法使用，請選擇其他版本後重試"
+ErrInstalledVersionDetailMissing: "已安裝版本 {{ .name }} 的詳細資料遺失，無法載入應用程式參數表單。"
 ErrAIGatewayDatabaseTypeMismatch: 'AI 閘道只能在相同資料庫類型（SQLite 或 PostgreSQL）之間升級。'
 ErrAIGatewayRecoverDatabaseTypeMismatch: 'AI 閘道備份與目標應用程式的資料庫類型（SQLite 或 PostgreSQL）必須一致，無法跨資料庫類型還原。'
 ErrHermesUpgradeVersion: 'Hermes Agent 只能升級至可辨識且符合跨版本升級設定的較新版本。如需還原舊版本，請使用備份還原。'
@@ -160,7 +164,13 @@ PullImageTimeout: '拉取映像逾時,請嘗試增加映像加速或更換其他
 ErrAppIsDown: '{{ .name }} 應用程式狀態異常，請檢查'
 ErrCustomApps: '存在已安裝的應用程式，請先解除安裝'
 ErrCustomRuntimes: '存在已安裝的運作環境，請先刪除'
+ErrAppStoreSwitchBlocked: "無法切換儲存庫。目前節點已安裝 {{.runtimes}} 個執行環境、{{.apps}} 個非本機應用程式，請先移除後再試。"
 ErrAppVersionDeprecated: '{{ .name }} 應用不適配目前 1Panel 版本，跳過'
+ErrDockerDebugLocal: "僅支援預設的本機 Docker 通訊端。"
+ErrDockerLiveRestoreSwarm: "無法確認 Swarm 已停用，無法啟用 Live Restore。"
+ErrDockerDebugLevel: "啟用偵錯模式前，請將 log-level 設為 info 或 debug。"
+ErrDockerDebugRestored: "切換失敗，已還原原始設定與偵錯狀態。 {{ .detail }}"
+ErrDockerDebugRecovery: "無法確認還原結果，請檢查 daemon.json 和 Docker 執行狀態。 {{ .detail }}"
 ErrDockerFailed: 'Docker 狀態異常，請檢查服務狀態'
 ErrDockerComposeCmdNotFound: 'Docker Compose 指令不存在，請先在宿主機安裝此指令'
 UseExistImage: '映像已存在，使用現有映像'
@@ -170,6 +180,10 @@ UpgradeWaitReady: '等待應用程式就緒'
 UpgradeBackupDisabled: '未啟用升級備份，升級腳本產生的資料變更無法完整回滾'
 UpgradeRollbackFailed: '回滾失敗'
 ErrDatabaseNotFound: '資料庫 {{ .name }} 不存在'
+
+# vLLM
+ErrVllmGB10ProOnly: '此 vLLM 版本僅支援 1Panel 專業版'
+ErrVllmGB10ModelUnsupported: '此版本僅支援 DeepSeek-V4-Flash-0731 或 DeepSeek-V4-Flash-Vision-Exp，請選擇對應的模型目錄。'
 
 # SSH
 ExportIP: '登入IP'
@@ -186,11 +200,16 @@ ErrSensitiveFileRead: '不允許讀取敏感檔案'
 ErrFileToLarge: '檔案超過10M，無法開啟'
 ErrPathNotFound: '目錄不存在'
 ErrMovePathFailed: '目標路徑不可包含原路徑！'
+ErrFileSameTarget: "來源檔案或目錄與目標相同。"
 ErrLinkPathNotFound: '目標路徑不存在!'
+ErrFileBackupNotRegular: "僅支援備份一般檔案。"
+ErrFileBackupSourceChanged: "來源檔案在備份過程中發生變更，請重試。"
 ErrFileIsExist: '檔案或資料夾已存在！'
 ErrFileUpload: '{{ .name }} 上傳檔案失敗{{ .detail }}'
 ErrFileDownloadDir: '不支援下載資料夾'
 ErrFileSharePath: '無效的分享路徑或目標不是檔案'
+ErrFileShareTargetConfirmation: "請確認目前的分享目標後再產生連結"
+ErrFileShareUnavailable: "分享檔案無法使用"
 ErrFileShareInvalid: '分享連結無效或已失效'
 ErrFileShareExpired: '分享連結已過期'
 ErrFileSharePassword: '存取密碼錯誤'
@@ -199,6 +218,7 @@ ErrFileSharePasswordPolicy: '存取密碼至少 4 位'
 ErrFileShareRateLimit: '操作過於頻繁，請稍後再試'
 ErrCmdNotFound: '{{ .name }} 指令不存在，請先在宿主機安裝此指令'
 ErrSourcePathNotFound: '來源目錄不存在'
+ErrFavoriteDeleteProtected: "所選檔案或目錄涉及收藏保護，請先取消相應收藏。"
 ErrFavoriteExist: '已收藏此路徑'
 ErrInvalidChar: '禁止使用無效字元'
 ErrPathNotDelete: '所選目錄不可刪除'
@@ -206,6 +226,7 @@ ErrLogFileToLarge: '日誌檔案超過 500M，無法開啟'
 FileDropFailed: '清理檔案 {{ .name }} 失敗: {{ .err }}'
 FileDropSuccess: '清理檔案 {{ .name }} 成功，清理 {{ .count }} 個檔案，釋放 {{ .size }} 磁碟空間'
 FileDropSum: '檔案清理完成，共清理 {{ .count }} 個檔案，共釋放 {{ .size }} 磁碟空間'
+ErrArchivePasswordRequired: '此壓縮檔已加密，請輸入壓縮密碼'
 ErrBadDecrypt: '壓縮檔解壓密碼錯誤，解壓失敗，請重試。'
 
 # 網站
@@ -245,6 +266,8 @@ Set: '設定'
 # SSL 憑證
 ErrSSLCannotDelete: '{{ .name }} 憑證正在被網站使用，無法刪除'
 ErrAccountCannotDelete: '帳號關聯憑證，無法刪除'
+ErrDnsRecordUnsupported: '該服務商暫不支援 DNS 記錄管理'
+ErrDnsAccountNotFound: '未找到 DNS 服務商帳號'
 ErrSSLApply: '憑證續簽成功，openresty reload 失敗，請檢查設定！'
 ErrEmailIsExist: '信箱已存在'
 ErrSSLKeyNotFound: '私鑰檔案不存在'
@@ -252,6 +275,7 @@ ErrSSLCertificateNotFound: '憑證檔案不存在'
 ErrSSLKeyFormat: '私鑰檔案驗證失敗'
 ErrSSLCertificateFormat: '憑證檔案格式錯誤，請使用 pem 格式'
 ErrEabKidOrEabHmacKeyCannotBlank: 'EabKid 或 EabHmacKey 不可為空'
+ErrOpenrestyInstall: "請先在應用程式商店安裝 OpenResty"
 ErrOpenrestyNotFound: 'HTTP 模式需要先安裝 OpenResty'
 ApplySSLStart: '開始申請憑證，網域名稱[{{ .domain }}] 申請方式[{{ .type }}]'
 dnsAccount: 'DNS 自動'
@@ -287,6 +311,13 @@ ErrLocalExist: '本機資料庫已存在該名稱，請修改後重試'
 RemoteBackup: '備份遠端資料庫需要先使用映像 {{ .name }} 啟動本機容器資料庫服務，請稍候...'
 RemoteRecover: '復原遠端資料庫需要先使用映像 {{ .name }} 啟動本機容器資料庫服務，請稍候...'
 Arg: '參數'
+
+#PostgreSQL
+ErrPgUserProtected: "系統使用者或目前連線使用者受到保護，無法執行此操作"
+ErrPgSuperUserGrant: "超級使用者可存取所有資料庫，無需單獨授權或撤銷授權"
+ErrPgUserUsed: "關聯應用程式或網站正在使用此使用者，請先調整連線帳號"
+ErrPgUserBound: "請先撤銷此使用者的資料庫授權"
+ErrPgUserPasswordSync: "使用者密碼已修改，但以下應用程式的密碼同步失敗：{{ .detail }}"
 
 # Redis
 ErrTypeOfRedis: '復原檔案類型與目前持久化方式不符，請修改後重試'
@@ -334,12 +365,20 @@ ComposeRecoverMetaLogPath: '編排還原中繼資訊：備份路徑={{ .backupPa
 ComposeRecoverMetaLogCount: '編排還原中繼資訊：檔案數={{ .files }} 容器數={{ .containers }}'
 ComposeRecoverFiles: '還原編排檔案'
 ComposeRecoverContainers: '還原編排容器'
-ComposeRecoverRecord: '保存編排記錄'
+ComposeRecoverRecord: '儲存編排記錄'
 ComposeRecoverCleanup: '清理編排還原工作目錄'
 
 # 執行環境
 ErrFileNotExist: '{{ .detail }} 檔案不存在！請檢查來源檔案完整性！'
 ErrImageBuildErr: '映像build 失敗'
+PHPBuildImage: "正在建置 PHP 映像檔"
+PHPBuildBaseImage: "正在取得基礎映像檔 {{ .name }}"
+PHPBuildStep: "正在建置 PHP 映像檔（步驟 {{ .name }}）"
+PHPBuildStartContainer: "正在啟動 PHP 容器"
+PHPBuildInstallExtensions: "正在安裝 PHP 擴充套件"
+PHPBuildCommitImage: "正在儲存已安裝擴充套件的映像檔"
+PHPBuildApplyConfig: "正在套用設定並啟動 PHP 執行環境"
+PHPBuildSeeLog: "請查看 build.log 以瞭解詳情"
 ErrImageExist: '映像已存在！請修改映像名稱。'
 ErrDelWithWebsite: '執行環境已經關聯網站，無法刪除'
 ErrRuntimeStart: '啟動失敗'
@@ -478,6 +517,9 @@ AgentPluginUninstall: '解除安裝外掛程式'
 TaskRestart: '重新啟動'
 TaskProtect: '防護'
 TaskBackup: '備份'
+ClusterBackupPlanAlertType: "備份叢集"
+ClusterBackupPlanWarningTitle: "{{ .name }} 已完成，有警告"
+ClusterBackupPlanWarningAlert: "叢集備份計畫 {{ .name }} 在 {{ .node }}（{{ .ip }}）上完成，有警告。請查看計畫報告。"
 TaskRecover: '復原'
 TaskRollback: '回滾'
 TaskPull: '拉取'
@@ -490,6 +532,7 @@ TaskImport: '匯入'
 TaskExport: '匯出'
 Website: '網站'
 App: '應用程式'
+TaskClusterMemberOperation: "{{ .operation }}叢集成員 [{{ .name }}]"
 Runtime: '運作環境'
 Database: '資料庫'
 ConfigFTP: '建立FTP 使用者{{ .name }}'
@@ -638,6 +681,8 @@ ErrWebhookTestFailed: '請檢查 Webhook 設定，詳細原因請查看系統日
 
 # 任務 - 執行環境
 ErrInstallExtension: '已有安裝任務正在進行，請等待任務結束'
+PHPExtensionsInstallWarning: "部分 PHP 擴充套件安裝失敗：{{ .name }}"
+PHPExtensionsInstallManually: "可在面板的擴充套件管理頁重試，成功後會儲存至映像檔。也可以在 Docker 主機的終端執行以下命令手動排查："
 
 # 告警郵件範本
 PanelAlertTitle: '面板警示通知'
@@ -651,6 +696,7 @@ SSLAlert: '您的 {{ .node }}{{ .ip }} 面板，{{ .num }} 張SSL憑證將於 {{
 DiskUsedAlert: '您的 {{ .node }}{{ .ip }} 面板，磁碟 {{ .name }} 使用率已達 {{ .used }}，詳情請登入面板檢視。'
 ResourceAlert: '您的 {{ .node }}{{ .ip }} 面板，過去 {{ .time }} 分鐘內 {{ .name }} 平均使用率為 {{ .used }}，詳情請登入面板檢視。'
 PanelVersionAlert: '您的 {{ .node }}{{ .ip }} 面板，已有最新版本可供升級，詳情請登入面板檢視。'
+AppUpdateAlert: "節點 {{ .node }}{{ .ip }} 上有 {{ .num }} 個應用程式可升級，請前往「應用商店 → 可升級」查看詳情。"
 PanelPwdExpirationAlert: '您的 {{ .node }}{{ .ip }} 面板，面板密碼將於 {{ .day }} 天後到期，詳情請登入面板檢視。'
 CommonAlert: '您的 {{ .node }}{{ .ip }} 面板，{{ .msg }}，詳情請登入面板檢視。'
 NodeExceptionAlert: '您的 {{ .node }}{{ .ip }} 面板，{{ .num }} 個節點出現異常，詳情請登入面板檢視。'
@@ -663,8 +709,23 @@ DeviceNotFound: '裝置 {{ .name }} 未找到'
 DeviceIsMounted: '裝置 {{ .name }} 已掛載，請先移除'
 PartitionDiskErr: '分區失敗，{{ .err }}'
 FormatDiskErr: '格式化磁碟失敗，{{ .err }}'
+DiskFilesystemUnknown: "掛載失敗，無法辨識檔案系統。請確認分割區已格式化，且系統支援該檔案系統。"
+DiskFilesystemMountFailed: "無法掛載 {{ .name }} 分割區。請檢查檔案系統是否完整，以及系統是否支援此格式。"
+DiskAutoMountConfigFailed: "磁碟已掛載，但無法儲存開機自動掛載設定。請檢查 /etc/fstab。"
 MountDiskErr: '掛載磁碟失敗，{{ .err }}'
 XfsNotFound: '未偵測到 xfs 檔案系統，請先安裝 xfsprogs'
+
+# 網路管理
+ErrNetworkPersistencePlatform: "僅 Linux 節點支援持久化網路設定。"
+ErrNetworkPersistencePrivilege: "持久化網路設定需要以 root 執行的 1Panel Agent，並具備系統網路管理權限。"
+ErrNetworkIPRoute2: "請安裝或更新 iproute2，並確認其提供的 ip 指令可用。{{ if .detail }}: {{ .detail }}{{ end }}"
+ErrNetworkPrimaryAddress: "此主要 IP 位址下仍有同網段的次要位址。請先刪除次要位址，或使用系統網路工具調整後重試。"
+ErrNetworkRouteReadOnly: "此類型路由僅支援檢視。"
+ErrNetworkPersistenceConflict: "該位址或路由已存在，或與已儲存的設定衝突。{{ if .detail }}: {{ .detail }}{{ end }}"
+ErrNetworkLoopbackReadOnly: "回環網卡設定僅支援檢視。"
+ErrNetworkPersistentSourceMissing: "找不到網卡 {{ .name }} 支援的系統持久化設定，僅支援檢視。"
+ErrNetworkVirtualBridgeReadOnly: "此虛擬網卡僅供檢視，不參與可達性檢測。"
+ErrNetworkDefaultRouteUnsupported: "目前系統暫不支援此預設路由設定。"
 
 # 終端
 TerminalAIBlockedRiskyCommand: '已攔截風險命令：{{ .command }}'
@@ -675,7 +736,7 @@ TerminalAIRequestFailed: 'AI 請求失敗：{{ .err }}'
 
 # AI 閘道
 ErrAIProxyServiceNotInstalled: '{{ .name }} 服務未安裝'
-ErrAIProxyModelAccountNotFound: '模型帳號 {{ .id }} 不存在'
+ErrAIProxyModelAccountNotFound: '模型服務 {{ .id }} 不存在'
 ErrAIProxyModelMapRequired: '請填寫必填項'
 ErrAIProxyModelMapInvalid: '模型映射必須是合法的 JSON 物件：{{ .err }}'
 ErrAIProxyModelMapEmpty: '模型映射不能為空'
@@ -686,6 +747,7 @@ AIProviderBailian: '阿里雲百煉'
 AIProviderBailianCodingPlan: '阿里雲百煉 Coding Plan'
 AIProviderArk: '火山方舟'
 AIProviderArkCodingPlan: '火山方舟 Coding Plan'
+AIProvider1PanelGateway: '1Panel AI 閘道'
 
 # 防火牆
 ErrDockerIptablesChainUnavailable: '未偵測到 Docker 的 DOCKER-USER 鏈，請重新啟動 Docker 後再試'
@@ -713,6 +775,9 @@ FirewallRestoreForwardingRulesStep: '恢復資料庫連接埠轉發規則'
 FirewallInspectDockerGuardStep: '檢查 Docker 防火牆後端與防護策略'
 FirewallInitializeDockerGuardStep: '初始化並綁定 {{ .name }} 連接埠防護鏈'
 FirewallPersistDockerGuardStep: '儲存 Docker 連接埠防護狀態'
+FileTaskBackup: "備份檔案"
+FileTaskBackupDestination: "備份路徑：{{ .path }}"
+FileTaskBackupWaiting: "等待檔案備份"
 FileTaskCopy: '複製檔案至 {{ .dst }}'
 FileTaskMove: '移動檔案至 {{ .dst }}'
 FileTaskCompress: '壓縮檔案至 {{ .dst }}'
@@ -731,11 +796,12 @@ ErrIPv6RACheckFailed: "無法檢查 IPv6 網路設定，已阻止啟用轉送。
 ErrSSHPublicKey: "請輸入有效的 SSH 公鑰"
 ErrSSHPrivateKey: "SSH 私鑰格式無效或密碼錯誤；加密私鑰需要填寫原密碼"
 ErrSSHKeyMismatch: "SSH 公鑰與私鑰不相符"
+ErrSSHAuth: "SSH 驗證失敗，請檢查使用者名稱和密碼或 SSH 金鑰，並確認目標主機允許所選的驗證方式。"
 
 # 虛擬機
 ErrVMNotFound: "虛擬機不存在"
 ErrVMAlreadyExists: "虛擬機已存在"
-ErrVMCountLimit: "專業版最多可建立 {{ .limit }} 台虛擬機，請刪除現有虛擬機或升級企業版後重試。"
+ErrVMCountLimit: "目前版本最多可建立 {{ .limit }} 台虛擬機。 請刪除現有虛擬機或升級版本後重試。"
 ErrVMImageAlreadyExists: "虛擬機映像檔已存在: {{ .detail }}"
 ErrVMStoragePathInUse: "儲存池路徑已被 [{{ .name }}] 使用"
 ErrVMHelperNotFound: "1panel-kvm 不存在"
@@ -773,3 +839,204 @@ VMSnapshotRecoverTask: "復原虛擬機 [{{ .vm }}] 快照 [{{ .snapshot }}]"
 VMSnapshotRecoverStep: "復原虛擬機快照 [{{ .snapshot }}]"
 VMSnapshotDeleteTask: "刪除虛擬機 [{{ .vm }}] 快照 [{{ .snapshot }}]"
 VMSnapshotDeleteStep: "刪除虛擬機快照 [{{ .snapshot }}]"
+
+ErrCAUpload: "請上傳包含有效自簽根憑證 ca.crt 及匹配私鑰 ca.key 的 ZIP 檔案（最大 10 MB），金鑰演算法須為支援的 RSA 或 EC。"
+
+ErrCAImport: "請提供有效的自簽根憑證及匹配私鑰（每個最大 1 MB），金鑰演算法須為支援的 RSA 或 EC。"
+
+# Built-in Feishu
+ErrFeishuConfig: "請先處理不相容的設定：{{ .detail }}"
+ErrFeishuConfigChanged: "切換期間設定已變更，請重新整理後重試。"
+ErrFeishuImageRequired: "請使用包含內建飛書外掛的映像。"
+ErrFeishuAlreadySwitched: "飛書已切換至內建外掛。"
+ErrFeishuSwitchRequired: "請先在飛書管道頁面切換至內建外掛。"
+ErrFeishuManaged: "請在飛書管道頁面管理，外掛隨映像更新。"
+ErrFeishuRestore: "還原飛書設定失敗：{{ .err }}"
+ErrFeishuActivation: "內建飛書外掛或閘道啟動失敗。"
+AgentFeishuSwitch: "切換飛書外掛"
+AgentFeishuBackup: "設定備份：{{ .name }}"
+AgentFeishuRestored: "已還原切換前的設定。"
+AgentFeishuProbeWarning: "飛書連線檢查未通過，請檢查網路和憑證；已保留切換結果。"
+AgentFeishuVerifyMessages: "本機啟用完成，請在飛書驗證配對、私聊、群聊、機器人路由和串流回覆。"
+
+ErrFeishuUpgradeConfirm: "請在升級頁面確認飛書切換選項後重試。"
+
+ErrFeishuUpgradeBackup: "飛書相容升級必須開啟完整應用程式備份。"
+
+ErrFeishuUpgradeMounts: "目前掛載無法完整備份或還原，請使用應用程式目錄內的標準資料掛載。"
+
+AgentFeishuRecoveryDisabled: "閘道已恢復，飛書保持停用；原設定備份已保留。"
+
+ContainerUpgradeWaiting: "等待容器升級任務執行名額"
+ContainerImageCheckUpdate: "檢查更新映像"
+ContainerImageCheckScope: "檢查目前節點全部 {{ .count }} 個容器，不受分頁和篩選影響"
+ContainerImageCheckItem: "檢查容器 {{ .name }}，映像 {{ .image }}"
+ContainerImageCheckFailed: "容器 {{ .name }} 檢查失敗：{{ .error }}；保留符合目前映像的上次結果"
+ContainerImageCheckSkipped: "略過 {{ .name }}：非 Docker Hub 標籤映像、本機映像或固定 digest"
+ContainerImageCheckAvailable: "容器 {{ .name }} 可升級：{{ .image }} → {{ .target }}"
+ContainerImageCheckCurrent: "容器 {{ .name }} 未發現更新"
+ContainerImageCheckUsingMirror: "本次檢查使用映像加速器 {{ .mirror }}。"
+ContainerImageCheckMirrorDiffers: "容器 {{ .name }} 使用的 {{ .image }} 與加速器中的同標籤映像不同，尚未確認上游版本"
+ContainerImageCheckMirrorMatches: "容器 {{ .name }} 使用的 {{ .image }} 與加速器中的同標籤映像一致，尚未確認上游版本"
+ContainerImageCheckCurrentTagOnly: "容器 {{ .name }} 僅檢查了 {{ .image }} 的目前標籤，其他版本尚未檢查"
+ContainerImageCheckChanged: "容器 {{ .name }} 已刪除或映像已變更，未儲存本次結果"
+ContainerImageCheckSummary: "檢查結束：成功 {{ .checked }}，可升級 {{ .updates }}，失敗 {{ .failed }}，略過 {{ .skipped }}"
+ContainerImageCheckFailures: "{{ .count }} 個容器檢查失敗，請查看任務日誌"
+
+ContainerImageCheckStopped: "本次檢查已停止。{{ .reason }} 尚有 {{ .remaining }} 個容器未檢查。"
+ErrImageCheckProxyInvalid: "面板代理設定無效，請檢查代理設定。"
+ErrImageCheckRateLimited: "已達 Docker Hub 請求上限（HTTP 429），請稍後再試。"
+ErrImageCheckSourcesUnavailable: "Docker Hub 與已設定的映像加速器皆無法使用。"
+ErrImageCheckRegistryUnavailable: "Docker Hub 服務暫時無法使用，請稍後再試。"
+ErrImageCheckRegistryUnreachable: "目前節點無法連線至 Docker Hub。請檢查網路，也可設定 Docker 映像加速器或面板代理後再試一次。"
+
+ErrPHPExtensionsConflict: "同名 PHP 擴充模版已存在且內容不同，未覆蓋"
+
+ErrModelTokenizerDirOverlap: "模型目錄和分詞器目錄不能相同或互相包含"
+ErrClusterDatabaseEnvironmentInvalid: "無法讀取叢集執行個體儲存的環境設定。"
+ErrClusterInstallDockerUnavailable: "無法連線至 Docker 服務。請檢查服務狀態。"
+ErrClusterInstallContainerInspect: "無法讀取資料庫容器 {{ .name }} 的狀態。"
+ErrClusterInstallDatabaseNotReady: "資料庫未通過就緒檢查。"
+ErrClusterInstallContainerStartup: "資料庫容器 {{ .name }} 啟動後未就緒。請查看容器日誌。"
+ErrClusterAppOnly: "請在「應用高可用」中安裝或升級此應用。"
+ErrPanelMCPAppOnly: "請在 MCP 管理中安裝或升級 1Panel MCP。"
+ErrClusterUpgradeRequest: "叢集升級請求無效。"
+ErrClusterUpgradeMember: "叢集成員必須處於執行狀態才能升級。"
+ErrClusterUpgradeMultipleContainers: "目前的叢集成員包含多個容器，暫不支援升級。"
+ErrClusterUpgradeRuntime: "無法確認執行中的資料庫版本、角色或複寫識別碼。"
+ErrClusterUpgradeReplicaNotReady: "{{ .name }} 的複寫尚未就緒，請待複寫正常後再試。"
+ErrClusterReplicaStatusRead: "無法取得資料庫複寫狀態，請檢查從庫或副本的執行狀態與連線設定。"
+ErrClusterUpgradeLayout: "升級設定與執行中的容器不一致。請檢查 Compose 檔案、連接埠、掛載與網路。"
+ErrClusterUpgradePersistence: "Redis 主執行個體的資料持久化狀態異常。請檢查持久化設定和磁碟狀態後再試。"
+ErrClusterUpgradeRecoveryRequired: "升級失敗時，叢集成員的資料可能已變更。請使用已驗證的備份還原為新叢集後再恢復服務。"
+ErrClusterUpgradeTarget: "叢集成員版本已變更，或目標版本已不符合升級條件。請重新整理升級計畫。"
+TaskClusterImageInUse: "目前的映像正在使用，略過刪除。"
+ErrClusterUpgradeImageCleanup: "升級成功，但無法刪除舊映像檔 {{ .name }}。"
+ErrClusterUpgradeImageProbe: "無法校驗目標映像 {{ .image }} 的 {{ .engine }} 版本。請檢查映像和應用程式範本。"
+ErrClusterUpgradeImageVersion: "目標 {{ .engine }} 映像 {{ .image }} 的實際版本為 {{ .actual }}，與升級目標 {{ .expected }} 不一致。請檢查應用程式範本。"
+ErrClusterUpgradeComposePullPolicy: "目前的 Docker Compose 無法只使用已驗證的本機映像啟動叢集成員。請更新 Docker Compose，或使用固定的映像標籤。"
+ErrClusterArchivePassphraseRequired: "請輸入備份密碼。"
+ErrClusterArchiveFormat: "不支援此叢集備份檔案格式。"
+ErrClusterArchiveTruncated: "叢集備份檔案不完整。"
+ErrClusterArchiveAuthentication: "備份密碼不正確，或叢集備份檔案已損毀。"
+ErrClusterArchiveEncryption: "無法使用 OpenSSL 加密或解密叢集備份，請檢查伺服器上的 OpenSSL。"
+ErrClusterArchiveTrailingData: "叢集備份檔案結尾包含多餘的資料。"
+ErrClusterArchiveManifest: "叢集備份中繼資料無效。"
+ErrClusterArchiveManifestTooLarge: "叢集備份中繼資料過大。"
+ErrClusterArchiveInvalid: "叢集備份檔案結構無效。"
+ErrClusterArchivePayload: "備份資料與叢集備份中繼資料不符。"
+ErrClusterArchiveChecksum: "叢集備份資料總和檢查碼不符。"
+ErrClusterArchiveImportHeader: "叢集備份匯入請求標頭無效。"
+ErrClusterBackupID: "叢集備份 ID 無效。"
+ErrClusterBackupEngineMismatch: "備份檔案的資料庫類型與所選資料庫類型不符。"
+ErrClusterBackupSelectFile: "請選擇 .tar.gz 格式的叢集備份檔案。"
+ErrClusterBackupFileInaccessible: "無法存取叢集備份檔案。"
+ErrClusterBackupRegularFile: "叢集備份檔案必須是一般檔案。"
+ErrClusterBackupFileChanged: "叢集備份檔案已變更，請重新選擇。"
+ErrClusterBackupNotPrimary: "所選執行個體不是高可用性叢集的主執行個體。"
+ErrClusterBackupContainerUnavailable: "資料庫容器無法使用。"
+ErrClusterBackupMySQLInnoDB: "MySQL 線上備份要求所有使用者資料表使用 InnoDB。"
+ErrClusterBackupPostgresRecovery: "PostgreSQL 執行個體處於復原模式。"
+ErrClusterBackupPostgresTablespaces: "PostgreSQL 叢集備份僅支援預設資料表空間。"
+ErrClusterBackupPostgresReplicationCredentials: "PostgreSQL 複寫認證無法使用。"
+ErrClusterBackupRedisNotPrimary: "Redis 執行個體不是主執行個體。"
+ErrClusterBackupRedisVersion: "無法取得 Redis 版本。"
+ErrClusterBackupUnsupportedEngine: "此資料庫引擎不支援叢集備份。"
+ErrClusterBackupStorageAccount: "共用備份帳號無法使用或不支援叢集備份。"
+ErrClusterBackupStorageLocation: "叢集備份的儲存位置無效或已變更。"
+ErrClusterBackupStorageUpload: "無法上傳叢集備份檔案。"
+ErrClusterBackupStorageDownload: "無法從儲存空間下載叢集備份檔案。"
+ErrClusterBackupStorageDelete: "無法從儲存空間刪除叢集備份檔案。"
+ErrClusterCommandFailed: "執行 {{ .name }} 失敗"
+ErrClusterPasswordRequestInvalid: "叢集密碼變更請求無效。"
+ErrClusterPasswordMemberUnavailable: "資料庫成員已變更，或其容器未執行。"
+ErrClusterPasswordConfiguration: "無法確認啟動設定與執行中的資料庫一致。"
+ErrClusterPasswordPortBindings: "容器目前的連接埠繫結與儲存的設定不一致。請同步連接埠設定後再試。"
+ErrClusterPasswordSourceMismatch: "資料庫成員的實際複製來源與預期不一致。"
+ErrClusterPasswordApply: "無法套用或確認資料庫憑證變更。"
+ErrClusterPasswordUnconfirmed: "無法確認資料庫密碼變更的結果，請檢查相關執行個體的運作狀態。"
+ErrClusterPasswordSave: "無法儲存已驗證的資料庫憑證。"
+ErrClusterPasswordAuthentication: "資料庫成員的密碼驗證失敗。"
+ErrClusterPasswordAuthenticationNotEnforced: "資料庫的本機連線未要求密碼驗證。"
+ErrClusterPasswordReplicationUnhealthy: "更新或修復憑證前，請確認複製狀態正常。"
+ErrClusterPasswordReplicaSourceUnavailable: "無法連線至副本對應的 Redis 主執行個體。請檢查複製來源的位址、連接埠和網路。"
+ErrClusterPasswordReplicaSourceAuthentication: "Redis 主執行個體拒絕了複製憑證。"
+ErrClusterPasswordMySQLAccounts: "MySQL Root 帳號不一致或無法使用。"
+ErrClusterPasswordMySQLNotWritable: "MySQL 主庫必須可寫入並啟用 Binlog。"
+ErrClusterPasswordRedisPersistence: "Redis 持久化設定無法使用，無法安全套用變更。"
+ErrClusterRestoreCatalogInstance: "還原至新叢集需要使用應用程式目錄範本建立執行個體。"
+ErrClusterRestorePrimaryTemplate: "還原時必須使用備份中記錄的主資料庫或主要執行個體範本。"
+ErrClusterRestoreUnsupportedEngine: "此資料庫引擎不支援叢集還原。"
+ErrClusterRestoreRedisSnapshot: "Redis 快照無效。"
+ErrClusterRestorePostgresMajorVersion: "PostgreSQL 資料的主要版本與備份不符。"
+ErrClusterRestoreSingleContainer: "還原要求執行個體只包含一個資料庫容器。"
+ErrClusterRestoreCatalogDataMount: "還原需要使用應用程式目錄範本中的資料掛載設定。"
+ErrClusterRestoreDataDirectoryNotEmpty: "還原目標的資料目錄並非空白。"
+ErrClusterRestorePostgresUnsafePath: "PostgreSQL 備份包含不安全的路徑。"
+ErrClusterRestorePostgresFileType: "PostgreSQL 備份包含不支援的連結或檔案類型。"
+ErrClusterRestoreRedisCatalogPersistence: "還原 Redis 需要使用應用程式目錄範本中的持久化設定。"
+ErrClusterRestoreRedisCatalogRDB: "還原 Redis 快照需要使用應用程式目錄範本中的 RDB 設定。"
+ErrClusterRestoreMySQLCredentials: "還原後的 MySQL 管理員認證驗證失敗，請使用備份時的認證。"
+ErrClusterRestoreCredentialsInvalid: "還原憑證設定無效。"
+ErrClusterRestoreIncomplete: "叢集還原未完成。請查看還原任務日誌。"
+ErrClusterRestoreReplicationCredentials: "無法套用或驗證複寫憑證。"
+ErrClusterRestoreEngineVersion: "資料庫引擎版本 {{ .current }} 與備份版本 {{ .expected }} 不符。"
+ErrClusterRestoreDatabaseNotReady: "還原後的資料庫尚未就緒"
+ErrClusterRestoreOriginalRequest: "還原至原叢集的請求無效。"
+ErrClusterRestoreMemberVersionChanged: "叢集成員的版本在還原前已變更。"
+ErrClusterRestoreMemberChanged: "叢集成員在還原前已變更。"
+ErrClusterRestoreMemberBusy: "此叢集成員已有其他還原工作。"
+ErrClusterRestoreMemberState: "叢集成員目前的還原狀態不允許執行此操作。"
+ErrClusterRestoreRollbackRequiresReview: "還原後的資料可能已有寫入，無法自動回復。還原前的資料已保留。"
+ErrClusterRestoreOriginalAction: "還原至原叢集的操作無效。"
+ErrClusterRestoreDataMountDirectory: "叢集的資料掛載路徑必須是目錄。"
+ErrClusterRestoreMemberRoleMismatch: "資料庫容器設定的複寫角色與面板紀錄不一致。"
+ErrClusterRestoreOriginalCatalogMounts: "還原至原叢集時，必須使用應用程式範本定義的資料庫掛載。"
+ErrClusterRestoreDataMountUnavailable: "資料庫的資料掛載遺失或無法寫入。"
+ErrClusterRestoreOriginalTemplateVersion: "備份與原叢集的應用程式範本或資料庫版本不符。"
+ErrClusterRestoreValidationContainer: "用於驗證還原結果的容器與目前的還原工作不符。"
+ErrClusterRestoreDataOwnership: "無法讀取資料庫資料的擁有者及所屬群組。"
+ErrClusterRestoreConfigFileType: "資料庫設定中包含連結或特殊檔案。"
+ErrClusterRestoreRedisActiveRDB: "還原 Redis 快照時，執行中的執行個體必須使用相容的 RDB 設定。"
+ErrClusterRestoreDataDirectoryMismatch: "執行中的資料庫未使用應用程式範本指定的資料目錄。"
+ErrClusterRestoreReplicaNotReady: "還原後的從節點未就緒"
+ErrClusterRestoreDataPathDirectory: "還原資料所在的路徑必須是目錄。"
+ErrClusterRestoreOriginalDataUnavailable: "原叢集的資料目錄不存在。"
+ErrClusterRestoreDataDirectoryChanged: "叢集資料目錄在還原期間已變更。"
+ErrClusterRestoreDataReplacementIncomplete: "叢集資料取代尚未完成。"
+ErrClusterRestoreRollbackDirectoryChanged: "叢集資料目錄在還原作業回復期間已變更。"
+TaskClusterRestoreCredentials: "設定還原憑證"
+ErrRedisAOFRestoreUnavailable: "目前無法還原此 Redis 版本的 AOF 備份。"
+
+# Scheduled task website selection
+ErrCronjobWebsiteSelection: "無效的網站選擇：{{ .value }}"
+ErrCronjobWebsiteGroup: "無法存取網站群組 {{ .id }}"
+ErrCronjobWebsiteExportEmpty: "{{ .name }}：所選網站均已不存在"
+ErrCronjobWebsiteVersion: "不支援的網站選擇版本：{{ .version }}"
+ErrCronjobWebsiteAllConflict: "所有網站不能與指定網站或網站群組同時選擇"
+ErrCronjobWebsiteGroupName: "網站群組名稱不能為空"
+ErrCronjobWebsiteGroupMissing: "網站群組「{{ .group }}」不存在，且無法比對快照中的任何網站"
+CronjobWebsiteGroupFallback: "{{ .name }}：網站群組「{{ .group }}」不存在，已按固定網站名單匯入，不再動態跟隨群組變化"
+CronjobWebsiteMissing: "{{ .name }}：找不到以下網站：{{ .website }}"
+ErrCronjobWebsiteImportEmpty: "無法比對任何所選網站群組或網站"
+
+ProxyCacheClear: "清空反代快取"
+ProxyCacheEmpty: "無需清理"
+ProxyCacheSummary: "已清空 {{ .cleared }} 個，無需清理 {{ .skipped }} 個，失敗 {{ .failed }} 個"
+ProxyCacheReloadFailed: "快取已清空，OpenResty 重新載入失敗"
+
+PartedNotFound: '未偵測到 parted 分割工具，請先安裝'
+
+ErrDiagnosticTarget: "檢測目標格式不正確"
+ErrDiagnosticBusy: "檢測工作已滿，請稍後重試"
+ErrDiagnosticNXDomain: "網域不存在"
+ErrDiagnosticNoRecord: "找不到指定類型的記錄"
+ErrDiagnosticFailed: "檢測失敗: {{ .detail }}"
+
+# Server language
+ErrLocaleOperation: '伺服器語言操作失敗。'
+ErrLocaleReview: '無法確認設定已還原，請檢查系統語言設定後再試。'
+ErrLocaleTransaction: '無法驗證安裝計畫或涉及其他套件，請檢查套件相依性。'
+ErrLocaleBusy: '其他語言操作正在進行，請稍後再試。'
+ErrLocaleConflict: '語言設定已變更或有衝突，請檢查系統設定並重新開啟設定頁面。'
+ErrLocaleInvalid: '語言無效或目前操作不支援此語言。'

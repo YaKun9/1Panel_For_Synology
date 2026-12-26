@@ -9,9 +9,19 @@ import (
 
 	"github.com/1Panel-dev/1Panel/agent/app/api/v2/helper"
 	"github.com/1Panel-dev/1Panel/agent/app/dto"
+	"github.com/1Panel-dev/1Panel/agent/app/service"
 	"github.com/gin-gonic/gin"
 	"github.com/pkg/errors"
 )
+
+func (b *BaseApi) LoadContainerGPUDevices(c *gin.Context) {
+	devices, err := service.LoadContainerGPUDevices()
+	if err != nil {
+		helper.InternalServer(c, err)
+		return
+	}
+	helper.SuccessWithData(c, devices)
+}
 
 // @Tags Container
 // @Summary Page containers
@@ -28,7 +38,7 @@ func (b *BaseApi) SearchContainer(c *gin.Context) {
 		return
 	}
 
-	total, list, err := containerService.Page(req)
+	total, list, err := containerService.Page(c.Request.Context(), req)
 	if err != nil {
 		helper.InternalServer(c, err)
 		return
@@ -98,6 +108,15 @@ func (b *BaseApi) UploadContainerFile(c *gin.Context) {
 	containerIDs := form.Value["containerID"]
 	paths := form.Value["path"]
 	uploadFiles := form.File["file"]
+	logValues := make(map[string]string)
+	if len(containerIDs) > 0 {
+		logValues["containerID"] = containerIDs[0]
+	}
+	if len(paths) > 0 {
+		logValues["path"] = paths[0]
+	}
+	helper.SetOperationLogValues(c, logValues)
+
 	if len(containerIDs) == 0 || len(paths) == 0 || len(uploadFiles) == 0 {
 		helper.BadRequest(c, errors.New("invalid container file upload params"))
 		return
@@ -203,7 +222,7 @@ func (b *BaseApi) DownloadContainerFile(c *gin.Context) {
 		helper.BadRequest(c, errors.New("invalid container file download params"))
 		return
 	}
-	reader, fileName, contentType, err := containerService.DownloadContainerFile(req)
+	reader, fileName, contentType, err := containerService.DownloadContainerFile(c.Request.Context(), req)
 	if err != nil {
 		helper.InternalServer(c, err)
 		return
@@ -249,9 +268,10 @@ func (b *BaseApi) ListContainerByImage(c *gin.Context) {
 // @Success 200 {object} dto.ContainerStatus
 // @Security ApiKeyAuth
 // @Security Timestamp
+// @Param containersOnly query boolean false "Only count containers"
 // @Router /containers/status [get]
 func (b *BaseApi) LoadContainerStatus(c *gin.Context) {
-	data, err := containerService.LoadStatus()
+	data, err := containerService.LoadStatus(c.Request.Context(), c.Query("containersOnly") == "true")
 	if err != nil {
 		helper.InternalServer(c, err)
 		return
@@ -262,13 +282,13 @@ func (b *BaseApi) LoadContainerStatus(c *gin.Context) {
 // @Tags Container Compose
 // @Summary Page composes
 // @Accept json
-// @Param request body dto.SearchWithPage true "request"
+// @Param request body dto.PageCompose true "request"
 // @Success 200 {object} dto.PageResult
 // @Security ApiKeyAuth
 // @Security Timestamp
 // @Router /containers/compose/search [post]
 func (b *BaseApi) SearchCompose(c *gin.Context) {
-	var req dto.SearchWithPage
+	var req dto.PageCompose
 	if err := helper.CheckBindAndValidate(&req, c); err != nil {
 		return
 	}
@@ -415,9 +435,14 @@ func (b *BaseApi) LoadResourceLimit(c *gin.Context) {
 // @Success 200 {array} dto.ContainerListStats
 // @Security ApiKeyAuth
 // @Security Timestamp
+// @Param ids query string false "Comma-separated container IDs; omitted selects all containers"
 // @Router /containers/list/stats [get]
 func (b *BaseApi) ContainerListStats(c *gin.Context) {
-	data, err := containerService.ContainerListStats()
+	var ids []string
+	if _, supplied := c.Request.URL.Query()["ids"]; supplied {
+		ids = strings.FieldsFunc(c.Query("ids"), func(r rune) bool { return r == ',' })
+	}
+	data, err := containerService.ContainerListStats(c.Request.Context(), ids)
 	if err != nil {
 		helper.InternalServer(c, err)
 		return
@@ -688,14 +713,14 @@ func (b *BaseApi) DownloadContainerLogs(c *gin.Context) {
 // @Tags Container Network
 // @Summary Page networks
 // @Accept json
-// @Param request body dto.SearchWithPage true "request"
+// @Param request body dto.PageContainerResource true "request"
 // @Produce json
 // @Success 200 {object} dto.PageResult
 // @Security ApiKeyAuth
 // @Security Timestamp
 // @Router /containers/network/search [post]
 func (b *BaseApi) SearchNetwork(c *gin.Context) {
-	var req dto.SearchWithPage
+	var req dto.PageContainerResource
 	if err := helper.CheckBindAndValidate(&req, c); err != nil {
 		return
 	}
@@ -775,14 +800,14 @@ func (b *BaseApi) CreateNetwork(c *gin.Context) {
 // @Tags Container Volume
 // @Summary Page volumes
 // @Accept json
-// @Param request body dto.SearchWithPage true "request"
+// @Param request body dto.PageContainerResource true "request"
 // @Produce json
 // @Success 200 {object} dto.PageResult
 // @Security ApiKeyAuth
 // @Security Timestamp
 // @Router /containers/volume/search [post]
 func (b *BaseApi) SearchVolume(c *gin.Context) {
-	var req dto.SearchWithPage
+	var req dto.PageContainerResource
 	if err := helper.CheckBindAndValidate(&req, c); err != nil {
 		return
 	}
@@ -937,8 +962,7 @@ func (b *BaseApi) ContainerStreamLogs(c *gin.Context) {
 		helper.Success(c)
 		return
 	}
-	c.Header("Content-Type", "text/event-stream")
-	c.Header("Cache-Control", "no-cache")
+	helper.SetSSEHeaders(c)
 	c.Header("Connection", "keep-alive")
 	c.Header("Transfer-Encoding", "chunked")
 

@@ -8,10 +8,13 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/1Panel-dev/1Panel/agent/app/dto"
+	"github.com/1Panel-dev/1Panel/agent/buserr"
 	"github.com/1Panel-dev/1Panel/agent/constant"
 	"github.com/1Panel-dev/1Panel/agent/global"
 	"github.com/1Panel-dev/1Panel/agent/utils/cmd"
@@ -19,6 +22,7 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/utils/controller"
 	"github.com/1Panel-dev/1Panel/agent/utils/docker"
 	"github.com/1Panel-dev/1Panel/platform"
+	"github.com/docker/docker/api/types/swarm"
 
 	dockerfirewall "github.com/1Panel-dev/1Panel/agent/utils/firewall/docker_guard"
 )
@@ -34,6 +38,7 @@ type IDockerService interface {
 	UpdateIpv6Option(req dto.Ipv6Option) error
 	UpdateConfByFile(info dto.DaemonJsonUpdateByFile) error
 	LoadDockerStatus() *dto.DockerStatus
+	LoadDockerStatusWithContext(ctx context.Context) (*dto.DockerStatus, error)
 	LoadDockerConf() (*dto.DaemonJsonConf, error)
 	OperateDocker(req dto.DockerOperation) error
 }
@@ -94,6 +99,8 @@ func (u *DockerService) UpdateFirewallBackend(backend string) error {
 		}
 	}
 
+	dockerConfigMu.Lock()
+	defer dockerConfigMu.Unlock()
 	original, readErr := os.ReadFile(constant.DaemonJsonPath)
 	existed := readErr == nil
 	if readErr != nil && !os.IsNotExist(readErr) {
@@ -131,7 +138,7 @@ func (u *DockerService) UpdateFirewallBackend(backend string) error {
 		}
 		return err
 	}
-	if err := validateDockerConfig(); err != nil {
+	if err := validateDockerConfig(constant.DaemonJsonPath); err != nil {
 		if restoreErr := restore(); restoreErr != nil {
 			return fmt.Errorf("%v; failed to restore Docker configuration: %w", err, restoreErr)
 		}
@@ -173,27 +180,71 @@ type logOption struct {
 }
 
 func (u *DockerService) LoadDockerStatus() *dto.DockerStatus {
-	ctx := context.Background()
+	data, _ := u.LoadDockerStatusWithContext(context.Background())
+	return data
+}
+
+func (u *DockerService) LoadDockerStatusWithContext(ctx context.Context) (*dto.DockerStatus, error) {
 	var data dto.DockerStatus
+	if err := ctx.Err(); err != nil {
+		return &data, err
+	}
 	if !cmd.Which(platform.DockerCommand("docker")) {
 		data.IsExist = false
-		return &data
+		return &data, nil
 	}
 	data.IsExist = true
 	data.IsActive = true
-	client, err := docker.NewDockerClient()
+	client, err := docker.NewDockerClientWithContext(ctx)
 	if err != nil {
 		global.LOG.Errorf("load docker client failed, err: %v", err)
 		data.IsActive = false
-		return &data
+		if ctx.Err() != nil {
+			return &data, ctx.Err()
+		}
+		return &data, nil
 	}
 	defer client.Close()
 	if _, err := client.Ping(ctx); err != nil {
 		global.LOG.Errorf("ping docker client failed, err: %v", err)
 		data.IsActive = false
+		if ctx.Err() != nil {
+			return &data, ctx.Err()
+		}
 	}
 
-	return &data
+	return &data, nil
+}
+
+func readDockerDaemonConfig() (map[string]interface{}, error) {
+	file, err := os.ReadFile(constant.DaemonJsonPath)
+	if err != nil {
+		return nil, err
+	}
+	daemonMap := make(map[string]interface{})
+	if err := json.Unmarshal(file, &daemonMap); err != nil {
+		return nil, err
+	}
+	return daemonMap, nil
+}
+
+func dockerSwarmStatus(state swarm.LocalNodeState) (active, unknown bool) {
+	return state == swarm.LocalNodeStateActive, state != swarm.LocalNodeStateActive && state != swarm.LocalNodeStateInactive
+}
+
+func checkLiveRestore() error {
+	cli, err := docker.NewDockerClient()
+	if err != nil {
+		return buserr.New("ErrDockerFailed")
+	}
+	defer cli.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	info, err := cli.Info(ctx)
+	if err != nil || info.Swarm.LocalNodeState != swarm.LocalNodeStateInactive {
+		return buserr.New("ErrDockerLiveRestoreSwarm")
+	}
+	return nil
 }
 
 func (u *DockerService) LoadDockerConf() (*dto.DaemonJsonConf, error) {
@@ -205,27 +256,47 @@ func (u *DockerService) LoadDockerConf() (*dto.DaemonJsonConf, error) {
 	if err != nil {
 		return &data, err
 	}
-	itemVersion, err := client.ServerVersion(ctx)
-	if err == nil {
-		data.Version = itemVersion.Version
+	defer client.Close()
+	local := client.DaemonHost() == docker.DefaultSocket
+	if local {
+		setLocalDockerDaemonInfo(&data)
 	}
-	data.IsSwarm = false
-	stdout2, _ := cmd.NewCommandMgr(cmd.WithTimeout(20*time.Second)).RunWithStdout("docker", "info")
-	if strings.Contains(stdout2, "Swarm: active") {
-		data.IsSwarm = true
+	infoCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	info, infoErr := client.Info(infoCtx)
+	cancel()
+	if infoErr == nil {
+		data.Version = info.ServerVersion
+		data.IsSwarm, data.SwarmUnknown = dockerSwarmStatus(info.Swarm.LocalNodeState)
+		if local {
+			data.DebugRunning = &info.Debug
+		}
+	} else {
+		data.SwarmUnknown = true
+		versionCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		if version, err := client.ServerVersion(versionCtx); err == nil {
+			data.Version = version.Version
+		}
 	}
-	if _, err := os.Stat(constant.DaemonJsonPath); err != nil {
-		return &data, nil
+	daemonMap, err := readDockerDaemonConfig()
+	if os.IsNotExist(err) {
+		data.Debug = new(bool)
 	}
-	file, err := os.ReadFile(constant.DaemonJsonPath)
 	if err != nil {
 		return &data, nil
 	}
-	var conf daemonJsonItem
-	daemonMap := make(map[string]interface{})
-	if err := json.Unmarshal(file, &daemonMap); err != nil {
-		return &data, nil
+	if daemonMap != nil {
+		data.LogLevel, _ = daemonMap["log-level"].(string)
+		if raw, exists := daemonMap["debug"]; !exists {
+			data.Debug = new(bool)
+		} else if enabled, ok := raw.(bool); ok {
+			data.Debug = &enabled
+		}
 	}
+	if runtimes, ok := daemonMap["runtimes"].(map[string]interface{}); ok {
+		_, data.NVIDIA = runtimes["nvidia"]
+	}
+	var conf daemonJsonItem
 	arr, err := json.Marshal(daemonMap)
 	if err != nil {
 		return &data, err
@@ -259,6 +330,19 @@ func (u *DockerService) LoadDockerConf() (*dto.DaemonJsonConf, error) {
 func (u *DockerService) UpdateConf(req dto.SettingUpdate, withRestart bool) error {
 	if err := platform.Require(platform.DockerDaemonWrite); err != nil {
 		return err
+	}
+	if req.Key == "Debug" {
+		return updateDockerDebug(req.Value)
+	}
+	if req.Key == "NVIDIA" {
+		return updateDockerNVIDIA(req.Value, withRestart)
+	}
+	dockerConfigMu.Lock()
+	defer dockerConfigMu.Unlock()
+	if req.Key == "LiveRestore" && req.Value != "disable" {
+		if err := checkLiveRestore(); err != nil {
+			return err
+		}
 	}
 	err := createIfNotExistDaemonJsonFile()
 	if err != nil {
@@ -356,7 +440,7 @@ func (u *DockerService) UpdateConf(req dto.SettingUpdate, withRestart bool) erro
 	if err := os.WriteFile(constant.DaemonJsonPath, newJson, 0640); err != nil {
 		return err
 	}
-	if err := validateDockerConfig(); err != nil {
+	if err := validateDockerConfig(constant.DaemonJsonPath); err != nil {
 		return err
 	}
 
@@ -386,6 +470,8 @@ func (u *DockerService) UpdateLogOption(req dto.LogOption) error {
 	if err := platform.Require(platform.DockerDaemonWrite); err != nil {
 		return err
 	}
+	dockerConfigMu.Lock()
+	defer dockerConfigMu.Unlock()
 	err := createIfNotExistDaemonJsonFile()
 	if err != nil {
 		return err
@@ -406,7 +492,7 @@ func (u *DockerService) UpdateLogOption(req dto.LogOption) error {
 		return err
 	}
 
-	if err := validateDockerConfig(); err != nil {
+	if err := validateDockerConfig(constant.DaemonJsonPath); err != nil {
 		return err
 	}
 
@@ -420,6 +506,8 @@ func (u *DockerService) UpdateIpv6Option(req dto.Ipv6Option) error {
 	if err := platform.Require(platform.DockerDaemonWrite); err != nil {
 		return err
 	}
+	dockerConfigMu.Lock()
+	defer dockerConfigMu.Unlock()
 	err := createIfNotExistDaemonJsonFile()
 	if err != nil {
 		return err
@@ -448,7 +536,7 @@ func (u *DockerService) UpdateIpv6Option(req dto.Ipv6Option) error {
 		return err
 	}
 
-	if err := validateDockerConfig(); err != nil {
+	if err := validateDockerConfig(constant.DaemonJsonPath); err != nil {
 		return err
 	}
 
@@ -462,6 +550,8 @@ func (u *DockerService) UpdateConfByFile(req dto.DaemonJsonUpdateByFile) error {
 	if err := platform.Require(platform.DockerDaemonWrite); err != nil {
 		return err
 	}
+	dockerConfigMu.Lock()
+	defer dockerConfigMu.Unlock()
 	err := createIfNotExistDaemonJsonFile()
 	if err != nil {
 		return err
@@ -475,7 +565,7 @@ func (u *DockerService) UpdateConfByFile(req dto.DaemonJsonUpdateByFile) error {
 	_, _ = write.WriteString(req.File)
 	write.Flush()
 
-	if err := validateDockerConfig(); err != nil {
+	if err := validateDockerConfig(constant.DaemonJsonPath); err != nil {
 		return err
 	}
 
@@ -499,7 +589,7 @@ func (u *DockerService) OperateDocker(req dto.DockerOperation) error {
 		}
 	}
 	if req.Operation == "restart" {
-		if err := validateDockerConfig(); err != nil {
+		if err := validateDockerRestartConfig(constant.DaemonJsonPath); err != nil {
 			return err
 		}
 	}
@@ -561,11 +651,23 @@ func changeLogOption(daemonMap map[string]interface{}, logMaxFile, logMaxSize st
 	}
 }
 
-func validateDockerConfig() error {
-	if !cmd.Which(platform.DockerCommand("dockerd")) {
+func validateDockerRestartConfig(file string) error {
+	// Docker can start with built-in defaults. Do not create a configuration just to restart.
+	if _, err := os.Lstat(file); err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	return validateDockerConfig(file)
+}
+
+func validateDockerConfig(file string) error {
+	dockerd := platform.DockerCommand("dockerd")
+	if !cmd.Which(dockerd) {
 		return nil
 	}
-	stdout, err := cmd.NewCommandMgr(cmd.WithTimeout(20*time.Second)).RunWithStdout(platform.DockerCommand("dockerd"), "--validate", "--config-file", constant.DaemonJsonPath)
+	stdout, err := cmd.NewCommandMgr(cmd.WithTimeout(20*time.Second)).RunWithStdout(dockerd, "--validate", "--config-file", file)
 	if strings.Contains(stdout, "unknown flag: --validate") {
 		return nil
 	}
@@ -573,4 +675,208 @@ func validateDockerConfig() error {
 		return fmt.Errorf("Docker configuration validation failed, %v", err)
 	}
 	return nil
+}
+
+func updateDockerNVIDIA(value string, withRestart bool) error {
+	if value != "enable" && value != "disable" {
+		return fmt.Errorf("unsupported NVIDIA setting %q", value)
+	}
+	client, err := docker.NewDockerClient()
+	if err != nil {
+		return err
+	}
+	defer client.Close()
+	if client.DaemonHost() != docker.DefaultSocket {
+		return fmt.Errorf("NVIDIA configuration is only supported for the local default Docker socket")
+	}
+	enabled := value == "enable"
+	dockerConfigMu.Lock()
+	defer dockerConfigMu.Unlock()
+	original, readErr := os.ReadFile(constant.DaemonJsonPath)
+	existed := readErr == nil
+	if readErr != nil && !os.IsNotExist(readErr) {
+		return readErr
+	}
+	daemonMap := make(map[string]interface{})
+	if existed {
+		if err := json.Unmarshal(original, &daemonMap); err != nil {
+			return fmt.Errorf("failed to parse Docker configuration: %w", err)
+		}
+		if daemonMap == nil {
+			return fmt.Errorf("Docker configuration must be a JSON object")
+		}
+	}
+	runtimePath, err := applyDockerNVIDIAConfig(daemonMap, enabled)
+	if err != nil {
+		return err
+	}
+	if enabled {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		check := checkNVIDIAToolkit(ctx, func(name string) string {
+			if name == "nvidia-container-runtime" {
+				return runtimePath
+			}
+			return findGPUContainerCommand(name)
+		}, func(ctx context.Context, executable string) (string, error) {
+			return cmd.NewCommandMgr(cmd.WithContext(ctx), cmd.WithTimeout(3*time.Second)).RunWithStdout(executable, "--version")
+		})
+		cancel()
+		if check.Status != "passed" {
+			return fmt.Errorf("NVIDIA Container Toolkit is not ready: %s", check.Reason)
+		}
+	}
+	updated, err := json.MarshalIndent(daemonMap, "", "\t")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(path.Dir(constant.DaemonJsonPath), 0755); err != nil {
+		return err
+	}
+	if err := writeDockerDaemonConfig(updated, false); err != nil {
+		return err
+	}
+	restore := func(cause error, restart bool) error {
+		var restoreErr error
+		if existed {
+			restoreErr = writeDockerDaemonConfig(original, false)
+		} else {
+			restoreErr = os.Remove(constant.DaemonJsonPath)
+		}
+		if restoreErr != nil {
+			return fmt.Errorf("%v; failed to restore Docker configuration: %w", cause, restoreErr)
+		}
+		if restart {
+			if err := controller.HandleRestart("docker"); err != nil {
+				return fmt.Errorf("%v; configuration restored but Docker restart failed: %w", cause, err)
+			}
+		}
+		return cause
+	}
+	if global.CACHE != nil {
+		defer global.CACHE.Del(gpuEnvironmentCacheKey)
+	}
+	if err := validateDockerConfig(constant.DaemonJsonPath); err != nil {
+		return restore(err, false)
+	}
+	if !withRestart {
+		return nil
+	}
+	if err := controller.HandleRestart("docker"); err != nil {
+		return restore(fmt.Errorf("failed to restart Docker: %w", err), true)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	info, err := client.Info(ctx)
+	if err != nil {
+		return restore(fmt.Errorf("failed to verify Docker NVIDIA runtime: %w", err), true)
+	}
+	if enabled {
+		check := checkNVIDIADockerConfig(info, readDockerDaemonConfig, findGPUContainerCommand)
+		if check.Status != "passed" {
+			return restore(fmt.Errorf("Docker NVIDIA runtime did not become available: %s", check.Reason), true)
+		}
+	} else if _, registered := info.Runtimes["nvidia"]; registered {
+		return restore(fmt.Errorf("Docker still registers the NVIDIA runtime; check other Docker configuration sources"), true)
+	}
+	return nil
+}
+
+func applyDockerNVIDIAConfig(config map[string]interface{}, enabled bool) (string, error) {
+	runtimes, ok := config["runtimes"].(map[string]interface{})
+	if config["runtimes"] != nil && !ok {
+		return "", fmt.Errorf("Docker runtimes configuration must be a JSON object")
+	}
+	if !enabled {
+		delete(runtimes, "nvidia")
+		if len(runtimes) == 0 {
+			delete(config, "runtimes")
+		}
+		if config["default-runtime"] == "nvidia" {
+			delete(config, "default-runtime")
+		}
+		return "", nil
+	}
+	if runtimes == nil {
+		runtimes = make(map[string]interface{})
+		config["runtimes"] = runtimes
+	}
+	nvidia, ok := runtimes["nvidia"].(map[string]interface{})
+	if runtimes["nvidia"] != nil && !ok {
+		return "", fmt.Errorf("Docker NVIDIA runtime configuration must be a JSON object")
+	}
+	if nvidia == nil {
+		nvidia = map[string]interface{}{"runtimeArgs": []string{}}
+		runtimes["nvidia"] = nvidia
+	}
+	configured, ok := nvidia["path"].(string)
+	if nvidia["path"] != nil && !ok {
+		return "", fmt.Errorf("Docker NVIDIA runtime path must be a string")
+	}
+	runtimePath := findNVIDIAContainerCommand("nvidia-container-runtime", config)
+	if runtimePath == "" || !cmd.Which(runtimePath) {
+		if configured != "" {
+			return "", fmt.Errorf("configured NVIDIA runtime %q is not executable", configured)
+		}
+		return "", fmt.Errorf("nvidia-container-runtime is not installed or executable")
+	}
+	if configured == "" {
+		nvidia["path"] = runtimePath
+	}
+	return runtimePath, nil
+}
+
+func writeDockerDaemonConfig(data []byte, validate bool) error {
+	target := constant.DaemonJsonPath
+	mode := os.FileMode(0640)
+	info, err := os.Lstat(target)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if err == nil {
+		target, err = filepath.EvalSymlinks(target)
+		if err != nil {
+			return err
+		}
+		info, err = os.Stat(target)
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("Docker configuration must be a regular file")
+		}
+		mode = info.Mode().Perm()
+	}
+	temp, err := os.CreateTemp(filepath.Dir(target), ".daemon-*.json")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		_ = temp.Close()
+		_ = os.Remove(temp.Name())
+	}()
+	if info != nil {
+		if stat, ok := info.Sys().(*syscall.Stat_t); ok {
+			if err := temp.Chown(int(stat.Uid), int(stat.Gid)); err != nil {
+				return err
+			}
+		}
+	}
+	if err := temp.Chmod(mode); err != nil {
+		return err
+	}
+	if _, err := temp.Write(data); err != nil {
+		return err
+	}
+	if err := temp.Sync(); err != nil {
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	if validate {
+		if err := validateDockerConfig(temp.Name()); err != nil {
+			return err
+		}
+	}
+	return os.Rename(temp.Name(), target)
 }

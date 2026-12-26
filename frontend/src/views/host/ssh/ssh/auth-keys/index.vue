@@ -3,13 +3,15 @@
         <DrawerPro v-model="open" :header="$t('ssh.authKeys')" size="large">
             <div v-loading="loading">
                 <CodemirrorPro
+                    v-if="platformReady"
+                    :readonly="!supports('sshSettings')"
                     :heightDiff="160"
                     v-model="conf"
                     :lineWrapping="true"
                     placeholder="# The authorized_keys file does not exist or is empty (~/ssh/authorized_keys)"
                 />
             </div>
-            <template #footer>
+            <template v-if="supports('sshSettings')" #footer>
                 <span class="dialog-footer">
                     <el-button :disabled="loading" type="primary" @click="onSaveFile">
                         {{ $t('commons.button.save') }}
@@ -25,6 +27,8 @@ import { loadSSHFile, updateSSHByFile } from '@/api/modules/host';
 import i18n from '@/lang';
 import { MsgSuccess } from '@/utils/message';
 import { ref } from 'vue';
+import { usePlatform } from '@/composables/usePlatform';
+const { supports, platformReady } = usePlatform();
 const conf = ref();
 const loading = ref();
 const open = ref();

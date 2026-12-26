@@ -130,7 +130,7 @@
                             {{ $t('commons.login.passkeyToPassword') }}
                         </el-link>
                     </el-form-item>
-                    <el-form-item v-if="!isIntl && !isEnterprise && !isFxplay">
+                    <el-form-item v-if="!loginSettingsLoading && requireCommunityLicense">
                         <el-checkbox v-model="loginForm.agreeLicense">
                             <template #default>
                                 <span class="agree-title">
@@ -256,6 +256,7 @@
                                 class="w-full login-button"
                                 type="primary"
                                 size="default"
+                                :disabled="loginSettingsLoading"
                             >
                                 {{ $t('commons.button.login') }}
                             </el-button>
@@ -312,7 +313,7 @@
                         <el-text v-if="isDemo" type="danger" class="demo">
                             {{ $t('commons.login.username') }}:demo {{ $t('commons.login.password') }}:1panel
                         </el-text>
-                        <el-form-item prop="agreeLicense" v-if="!isIntl && !isEnterprise && !isFxplay">
+                        <el-form-item prop="agreeLicense" v-if="!loginSettingsLoading && requireCommunityLicense">
                             <el-checkbox v-model="loginForm.agreeLicense">
                                 <template #default>
                                     <span class="agree-title">
@@ -386,12 +387,14 @@ import { routerToName } from '@/utils/router';
 import { Key } from '@element-plus/icons-vue';
 import { changeToLocal } from '@/utils/node';
 import { syncAuthInfo } from '@/utils/rbac';
+import { loadMenuList } from '@/utils/menu';
 import { adjustColorToRGBA } from '@/utils/color';
 import { useGlobalStore } from '@/composables/useGlobalStore';
 import { submitSAML2Navigation } from '@/utils/saml2';
 
 const emit = defineEmits<{
     (e: 'external-login-ready'): void;
+    (e: 'theme-ready'): void;
 }>();
 const i18n = useI18n();
 const {
@@ -402,7 +405,6 @@ const {
     isAdmin,
     isEnterprise,
     isEnterpriseLicenseLoaded,
-    isFxplay,
     isIntl,
     isLogin,
     isOffline,
@@ -430,6 +432,9 @@ const autoPasskeyEnabledKey = '1panel-passkey-auto-enabled';
 const showPasswordLogin = ref(false);
 const loginSource = ref<'local' | 'ldap'>('local');
 const isDemo = ref(false);
+const loginSettingsLoading = ref(true);
+const isMasterProductPro = ref(false);
+const requireCommunityLicense = computed(() => !isIntl.value && !isEnterprise.value && !isMasterProductPro.value);
 const open = ref(false);
 const loginBtnLinkColor = ref<string | null>(null);
 let loginViewActive = true;
@@ -476,7 +481,7 @@ function checkPassword(rule: any, value: any, callback: any) {
     callback();
 }
 function checkAgreeLicense(rule: any, value: any, callback: any) {
-    if (!value && !_isMobile()) {
+    if (requireCommunityLicense.value && !value && !_isMobile()) {
         return callback(new Error(i18n.t('commons.login.errorAgree')));
     }
     callback();
@@ -598,11 +603,12 @@ const navigateAfterLogin = async () => {
 const completeLogin = async (result: LoginModel.ResLogin) => {
     isLogin.value = true;
     agreeLicense.value = true;
-    menuStore.setMenuList([]);
+    menuStore.resetMenuList();
     tabsStore.removeAllTabs();
     isAdmin.value = result.role === 'ADMIN';
     await changeToLocal();
     await syncAuthInfo(currentNode.value);
+    await loadMenuList();
     MsgSuccess(i18n.t('commons.msg.loginSuccess'));
     localStorage.removeItem('dashboardCache');
     localStorage.removeItem('upgradeChecked');
@@ -626,12 +632,12 @@ const handleLoginResult = async (result: LoginModel.ResLogin) => {
 };
 
 const login = (formEl: FormInstance | undefined) => {
-    if (!formEl || isLoggingIn) return;
+    if (!formEl || isLoggingIn || loginSettingsLoading.value) return;
     errAuthInfo.value = false;
     errCaptcha.value = false;
     formEl.validate(async (valid) => {
         if (!valid) return;
-        if (isIntl.value || isFxplay.value || isEnterprise.value) {
+        if (!requireCommunityLicense.value) {
             loginForm.agreeLicense = true;
         }
         if (!loginForm.agreeLicense) {
@@ -727,7 +733,7 @@ const passkeyLogin = async () => {
         MsgError(i18n.t('commons.login.passkeyNotSupported'));
         return;
     }
-    if (!isIntl.value && !isEnterprise.value && !isFxplay.value && !loginForm.agreeLicense) {
+    if (requireCommunityLicense.value && !loginForm.agreeLicense) {
         if (_isMobile() || showPasskeyOnly.value) {
             pendingLoginMethod.value = 'passkey';
             open.value = true;
@@ -913,9 +919,9 @@ const getSetting = async () => {
         const language = res.data.language || loginForm.language;
         await handleCommand(language);
         isIntl.value = res.data.isIntl;
-        isFxplay.value = res.data.isFxplay;
         isOffline.value = res.data.isOffline;
         isEnterprise.value = res.data.isEnterprise;
+        isMasterProductPro.value = Boolean(res.data.isMasterProductPro);
         isEnterpriseLicenseLoaded.value = !res.data.isEnterprise;
         ignoreCaptcha.value = !res.data.needCaptcha;
         passkeySetting.value = res.data.passkeySetting;
@@ -930,13 +936,16 @@ const getSetting = async () => {
         applyPanelCacheSettings(res.data.panelCache);
         themeConfig.value = { ...themeConfig.value, theme: res.data.theme, panelName: res.data.panelName };
 
-        if (res.data.passkeySetting && !isIntl.value && !isFxplay.value) {
+        if (res.data.passkeySetting && !isIntl.value) {
             loginForm.agreeLicense = true;
         }
         if (passkeySetting.value && passkeySupported.value && isAutoPasskeyEnabled() && !hasPendingExternalTicket) {
             passkeyLogin();
         }
-    } catch (error) {}
+    } catch (error) {
+    } finally {
+        loginSettingsLoading.value = false;
+    }
 };
 
 const applyLoginButtonTheme = () => {
@@ -988,16 +997,20 @@ onMounted(async () => {
         emit('external-login-ready');
     }
     if (!loginViewActive || isLogin.value) return;
-    if (!isLogin.value && !mfaShow.value) {
-        await Promise.all([loadLDAPStatus(), loadOIDCStatus(), loadSAML2Status()]);
-    }
-    try {
-        await getXpackSettingForTheme();
-    } catch (error) {
-        // 即使获取失败也不影响登录，默认为之前的主题配置
-    }
+    const themeReady = getXpackSettingForTheme()
+        .catch(() => {
+            // 即使获取失败也不影响登录，默认为之前的主题配置
+        })
+        .then(() => {
+            if (!loginViewActive) return;
+            emit('theme-ready');
+            applyLoginButtonTheme();
+        });
+    await Promise.all([
+        themeReady,
+        ...(!isLogin.value && !mfaShow.value ? [loadLDAPStatus(), loadOIDCStatus(), loadSAML2Status()] : []),
+    ]);
     if (!loginViewActive) return;
-    applyLoginButtonTheme();
     if (!ignoreCaptcha.value) {
         loginVerify();
     }

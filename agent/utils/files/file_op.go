@@ -29,8 +29,6 @@ import (
 	"sync"
 	"syscall"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/1Panel-dev/1Panel/agent/buserr"
 
@@ -183,20 +181,26 @@ func (f FileOp) DeleteFile(dst string) error {
 	return f.Fs.Remove(dst)
 }
 
-func (f FileOp) CleanDir(dst string) error {
+// CleanDir reports whether any entry was removed, including on partial failure.
+func (f FileOp) CleanDir(dst string) (bool, error) {
 	if IsProtected(dst) {
-		return buserr.New("ErrPathNotDelete")
+		return false, buserr.New("ErrPathNotDelete")
 	}
-	items, err := afero.ReadDir(f.Fs, dst)
+	dir, err := f.Fs.Open(dst)
 	if err != nil {
-		return err
+		return false, err
 	}
-	for _, item := range items {
-		if err := f.Fs.RemoveAll(filepath.Join(dst, item.Name())); err != nil {
-			return err
+	defer dir.Close()
+	names, err := dir.Readdirnames(-1)
+	if err != nil {
+		return false, err
+	}
+	for i, name := range names {
+		if err := f.Fs.RemoveAll(filepath.Join(dst, name)); err != nil {
+			return i > 0, err
 		}
 	}
-	return nil
+	return len(names) > 0, nil
 }
 
 func (f FileOp) RmRf(dst string) error {
@@ -399,8 +403,7 @@ func downloadResponseFilename(header string) string {
 		return ""
 	}
 	name := strings.TrimSpace(params["filename"])
-	if name == "" || name == "." || name == ".." || len(name) > 255 || !utf8.ValidString(name) ||
-		strings.ContainsAny(name, "/\\:") || strings.IndexFunc(name, unicode.IsControl) >= 0 {
+	if !validDownloadFilename(name) {
 		return ""
 	}
 	return name
@@ -974,44 +977,52 @@ func preserveDownloadTargetAttrs(dst string, out *os.File, original os.FileInfo)
 	if !info.Mode().IsRegular() || !os.SameFile(original, info) {
 		return fmt.Errorf("download target changed while preserving attributes")
 	}
-	names, err := downloadXattrNames(fd)
+	return copyFileXattrs(fd, int(out.Fd()), "")
+}
+
+func copyFileXattrs(srcFD, dstFD int, skip string) error {
+	names, err := listFileXattrs(srcFD)
 	if err != nil {
 		return err
 	}
-	outNames, err := downloadXattrNames(int(out.Fd()))
+	outNames, err := listFileXattrs(dstFD)
 	if err != nil {
 		return err
 	}
 	wanted := make(map[string]bool, len(names))
 	for _, name := range names {
-		wanted[name] = true
+		if name != skip {
+			wanted[name] = true
+		}
 	}
-	// Inherited ACLs on the temporary file must not grant access absent from the original.
 	for _, name := range outNames {
 		if !wanted[name] {
-			if err := unix.Fremovexattr(int(out.Fd()), name); err != nil {
+			if err := unix.Fremovexattr(dstFD, name); err != nil {
 				return err
 			}
 		}
 	}
 	for _, name := range names {
-		size, err := unix.Fgetxattr(fd, name, nil)
+		if !wanted[name] {
+			continue
+		}
+		size, err := unix.Fgetxattr(srcFD, name, nil)
 		if err != nil {
 			return err
 		}
 		value := make([]byte, size)
-		n, err := unix.Fgetxattr(fd, name, value)
+		n, err := unix.Fgetxattr(srcFD, name, value)
 		if err != nil {
 			return err
 		}
-		if err := unix.Fsetxattr(int(out.Fd()), name, value[:n], 0); err != nil {
+		if err := unix.Fsetxattr(dstFD, name, value[:n], 0); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func downloadXattrNames(fd int) ([]string, error) {
+func listFileXattrs(fd int) ([]string, error) {
 	size, err := unix.Flistxattr(fd, nil)
 	if errors.Is(err, unix.ENOTSUP) || errors.Is(err, unix.EOPNOTSUPP) {
 		return nil, nil
@@ -1142,6 +1153,9 @@ func (f FileOp) DownloadFile(url, dst string) error {
 		return err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return fmt.Errorf("remote download returned HTTP %d", resp.StatusCode)
+	}
 
 	out, err := os.Create(dst)
 	if err != nil {
@@ -2129,6 +2143,17 @@ func (f FileOp) Decompress(ctx context.Context, srcFile string, dst string, cTyp
 }
 
 func (f FileOp) DecompressWithOptions(ctx context.Context, srcFile string, dst string, cType CompressType, secret string, options DecompressOptions) error {
+	var encrypted bool
+	if cType == TarGz {
+		var err error
+		encrypted, err = f.IsOpenSSLEncrypted(srcFile)
+		if err != nil {
+			return err
+		}
+		if encrypted && secret == "" {
+			return buserr.New("ErrArchivePasswordRequired")
+		}
+	}
 	if cType == Zip {
 		handled, err := f.decompressZipWithPathCompatibility(ctx, srcFile, dst, options)
 		if handled || err != nil {
@@ -2152,20 +2177,18 @@ func (f FileOp) DecompressWithOptions(ctx context.Context, srcFile string, dst s
 				return nil
 			}
 			shellErr = err
-			if cType == TarGz {
-				if strings.Contains(err.Error(), "bad decrypt") {
+			if encrypted {
+				// With a large archive tar may reject the stream before OpenSSL
+				// reaches the end of the file and reports "bad decrypt".
+				msg := err.Error()
+				if strings.Contains(msg, "bad decrypt") || strings.Contains(msg, "not in gzip format") ||
+					strings.Contains(msg, "Unrecognized archive format") || strings.Contains(msg, "invalid magic") {
 					return buserr.New("ErrBadDecrypt")
 				}
-				if retryErr := extractWithShellOptions(ctx, shellArchiver, srcFile, dst, "-", options); retryErr == nil {
-					return nil
-				} else if strings.Contains(retryErr.Error(), "bad decrypt") {
-					return buserr.New("ErrBadDecrypt")
-				} else {
-					shellErr = retryErr
-				}
+				return err
 			}
 		} else {
-			if cType == Rar || cType == X7z {
+			if encrypted || cType == Rar || cType == X7z {
 				return err
 			}
 		}
@@ -2418,6 +2441,23 @@ func CopyCustomAppFile(srcPath, dstPath string) error {
 		return fmt.Errorf("failed to rename temporary file to %s: %v", dstPath, err)
 	}
 	return nil
+}
+
+func (f FileOp) IsOpenSSLEncrypted(filePath string) (bool, error) {
+	const saltedHeader = "Salted__"
+	file, err := f.Fs.Open(filePath)
+	if err != nil {
+		return false, err
+	}
+	defer file.Close()
+	var header [len(saltedHeader)]byte
+	if _, err := io.ReadFull(file, header[:]); err != nil {
+		if err == io.EOF || err == io.ErrUnexpectedEOF {
+			return false, nil
+		}
+		return false, err
+	}
+	return string(header[:]) == saltedHeader, nil
 }
 
 func OpensslEncrypt(filePath, secret string) error {

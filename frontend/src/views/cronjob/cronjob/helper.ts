@@ -1,6 +1,9 @@
 import { Cronjob } from '@/api/interface/cronjob';
 import i18n from '@/lang';
 import { loadZero } from '@/utils/date';
+
+export const runningRecordStatuses = ['Waiting', 'Running', 'Executing'];
+
 export const specOptions = [
     { label: i18n.global.t('cronjob.perMonth'), value: 'perMonth' },
     { label: i18n.global.t('cronjob.perWeek'), value: 'perWeek' },
@@ -225,6 +228,7 @@ export const cronjobTypes = [
     { value: 'directory', label: i18n.global.t('cronjob.directory') },
     { value: 'log', label: i18n.global.t('cronjob.log') },
     { value: 'curl', label: i18n.global.t('cronjob.curl') },
+    { value: 'websiteStartStop', label: i18n.global.t('cronjob.websiteStartStop') },
     { value: 'cutWebsiteLog', label: i18n.global.t('cronjob.cutWebsiteLog') },
     { value: 'clean', label: i18n.global.t('setting.diskClean') },
     { value: 'snapshot', label: i18n.global.t('cronjob.snapshot') },

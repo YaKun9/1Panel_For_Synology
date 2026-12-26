@@ -36,6 +36,9 @@ type Task struct {
 	Task              *model.Task
 	ParentID          string
 	CancelWhenTimeout bool
+	resuming          bool
+	// OnSuccess runs after all subtasks succeed and before the task log closes.
+	OnSuccess func()
 }
 
 type SubTask struct {
@@ -67,6 +70,7 @@ const (
 	TaskInstallCluster = "TaskInstallCluster"
 	TaskCreateCluster  = "TaskCreateCluster"
 	TaskBackup         = "TaskBackup"
+	TaskRecover        = "TaskRecover"
 	TaskPush           = "TaskPush"
 	TaskExec           = "TaskExec"
 )
@@ -80,6 +84,7 @@ const (
 	TaskScopeCluster    = "Cluster"
 	TaskScopeAppInstall = "AppInstallTask"
 	TaskScopeAI         = "AI"
+	TaskScopePanelMCP   = "PanelMCP"
 )
 
 func GetTaskName(resourceName, operate, scope string) string {
@@ -121,6 +126,29 @@ func NewTask(name, operate, taskScope, taskID string, resourceID uint) (*Task, e
 	taskRepo := repo.NewITaskRepo()
 	task := &Task{TaskID: taskID, Name: name, logFile: logFile, Logger: logger, taskRepo: taskRepo, Task: taskModel}
 	return task, nil
+}
+
+// ResumeTask continues an executing task after its worker was interrupted.
+func ResumeTask(record model.Task) (*Task, error) {
+	if record.Status != constant.StatusExecuting || !record.EndAt.IsZero() {
+		return nil, fmt.Errorf("task %s is not executing", record.ID)
+	}
+	logFile, err := os.OpenFile(record.LogFile, os.O_APPEND|os.O_WRONLY, constant.FilePerm)
+	if err != nil {
+		return nil, err
+	}
+	info, err := logFile.Stat()
+	if err != nil {
+		_ = logFile.Close()
+		return nil, err
+	}
+	logger := logrus.New()
+	logger.SetFormatter(&SimpleFormatter{})
+	logger.SetOutput(logFile)
+	return &Task{
+		Name: record.Name, TaskID: record.ID, Logger: logger, logFile: logFile,
+		taskRepo: repo.NewITaskRepo(), Task: &record, resuming: info.Size() > 0,
+	}, nil
 }
 
 func (t *Task) AddSubTask(name string, action ActionFunc, rollback RollbackFunc) {
@@ -274,7 +302,9 @@ func (t *Task) Execute() error {
 		return err
 	}
 	var err error
-	t.Log(i18n.GetWithName("TaskStart", t.Name))
+	if !t.resuming {
+		t.Log(i18n.GetWithName("TaskStart", t.Name))
+	}
 	for _, subTask := range t.SubTasks {
 		subTask.CancelWhenTimeout = t.CancelWhenTimeout
 		t.Task.CurrentStep = subTask.StepAlias
@@ -303,6 +333,9 @@ func (t *Task) Execute() error {
 		}
 	}
 	if t.Task.Status == constant.StatusExecuting {
+		if t.OnSuccess != nil {
+			t.OnSuccess()
+		}
 		t.Task.Status = constant.StatusSuccess
 		t.Log(i18n.GetWithName("TaskSuccess", t.Name))
 	} else {
@@ -319,6 +352,12 @@ func (t *Task) Execute() error {
 
 func (t *Task) DeleteLogFile() {
 	_ = os.Remove(t.Task.LogFile)
+}
+
+func (t *Task) Close() {
+	if t.logFile != nil {
+		_ = t.logFile.Close()
+	}
 }
 
 func (t *Task) LogWithStatus(msg string, err error) {

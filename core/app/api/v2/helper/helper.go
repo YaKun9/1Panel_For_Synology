@@ -3,17 +3,20 @@ package helper
 import (
 	"errors"
 	"fmt"
-	"github.com/1Panel-dev/1Panel/core/cmd/server/res"
 	"net/http"
 	"strconv"
+
+	"github.com/1Panel-dev/1Panel/core/cmd/server/res"
 
 	"github.com/1Panel-dev/1Panel/core/app/dto"
 	"github.com/1Panel-dev/1Panel/core/global"
 	"github.com/1Panel-dev/1Panel/core/i18n"
+	"github.com/1Panel-dev/1Panel/platform"
 	"github.com/gin-gonic/gin"
 )
 
 func ErrorWithDetail(ctx *gin.Context, code int, msgKey string, err error) {
+	applyErrorMetadata(ctx, code, msgKey, err)
 	res := dto.Response{
 		Code:    code,
 		Message: "",
@@ -37,6 +40,13 @@ func ErrorWithDetail(ctx *gin.Context, code int, msgKey string, err error) {
 }
 
 func InternalServer(ctx *gin.Context, err error) {
+	if message, ok := platform.UnsupportedMessage(err, ctx.GetHeader("Accept-Language")); ok {
+		applyErrorMetadata(ctx, http.StatusBadRequest, platform.UnsupportedCode, err)
+		ctx.AbortWithStatusJSON(http.StatusOK, gin.H{
+			"code": http.StatusBadRequest, "errorCode": platform.UnsupportedCode, "message": message, "data": nil,
+		})
+		return
+	}
 	ErrorWithDetail(ctx, http.StatusInternalServerError, "ErrInternalServer", err)
 }
 
@@ -108,4 +118,26 @@ func GetParamID(c *gin.Context) (uint, error) {
 	}
 	intNum, _ := strconv.Atoi(idParam)
 	return uint(intNum), nil
+}
+
+const errorMetadataKey = "error_response_metadata_policies"
+
+type ErrorMetadataPolicy func(*gin.Context, int, string, error)
+
+func WithErrorMetadata(policies ...ErrorMetadataPolicy) gin.HandlerFunc {
+	configured := append([]ErrorMetadataPolicy(nil), policies...)
+	return func(c *gin.Context) {
+		c.Set(errorMetadataKey, configured)
+		c.Next()
+	}
+}
+
+func applyErrorMetadata(c *gin.Context, code int, messageKey string, err error) {
+	value, _ := c.Get(errorMetadataKey)
+	policies, _ := value.([]ErrorMetadataPolicy)
+	for _, policy := range policies {
+		if policy != nil {
+			policy(c, code, messageKey, err)
+		}
+	}
 }

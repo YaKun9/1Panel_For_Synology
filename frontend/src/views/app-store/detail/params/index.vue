@@ -1,6 +1,7 @@
 <template>
     <div v-for="(p, index) in paramObjs" :key="index">
-        <el-form-item :label="getLabel(p)" :prop="p.prop">
+        <slot :name="p.envKey" :form="form" />
+        <el-form-item v-if="!$slots[p.envKey]" :label="getLabel(p)" :prop="p.prop">
             <el-input
                 v-model.trim="form[p.envKey]"
                 v-if="p.type == 'text'"
@@ -21,6 +22,7 @@
                 v-if="p.type == 'password'"
                 :type="p.type"
                 show-password
+                :disabled="p.disabled"
                 clearable
                 @change="updateParam"
             ></el-input>
@@ -122,7 +124,9 @@
                     </el-link>
                 </span>
             </div>
-            <span class="input-help" v-if="p.description">{{ getDescription(p) }}</span>
+            <span v-if="p.description || fallbackDescriptions?.[p.envKey]" class="input-help">
+                {{ getDescription(p) || fallbackDescriptions?.[p.envKey] }}
+            </span>
         </el-form-item>
         <el-form-item v-if="isMysql(form, p.envKey)" :label="$t('database.format')" prop="format">
             <el-select filterable v-model="form.format" @change="loadCollations()">
@@ -138,7 +142,7 @@
     </div>
 </template>
 <script lang="ts" setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, type PropType } from 'vue';
 import { getRandomStr } from '@/utils/id';
 import { getAppService } from '@/api/modules/app';
 import { Rules } from '@/global/form-rules';
@@ -179,9 +183,10 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    fallbackDescriptions: Object as PropType<Record<string, string>>,
 });
 
-const form = reactive({
+const form = reactive<Record<string, any>>({
     format: '',
     collation: '',
 });

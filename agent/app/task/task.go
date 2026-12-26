@@ -22,6 +22,7 @@ import (
 )
 
 type ActionFunc func(*Task) error
+type ContextActionFunc func(context.Context, *Task) error
 type RollbackFunc func(*Task)
 
 type Task struct {
@@ -39,15 +40,16 @@ type Task struct {
 }
 
 type SubTask struct {
-	RootTask  *Task
-	Name      string
-	StepAlias string
-	Retry     int
-	Timeout   time.Duration
-	Action    ActionFunc
-	Rollback  RollbackFunc
-	Error     error
-	IgnoreErr bool
+	RootTask      *Task
+	Name          string
+	StepAlias     string
+	Retry         int
+	Timeout       time.Duration
+	Action        ActionFunc
+	ContextAction ContextActionFunc
+	Rollback      RollbackFunc
+	Error         error
+	IgnoreErr     bool
 }
 
 const (
@@ -222,6 +224,11 @@ func (t *Task) AddSubTaskWithOps(name string, action ActionFunc, rollback Rollba
 	t.SubTasks = append(t.SubTasks, subTask)
 }
 
+func (t *Task) AddSubTaskWithContext(name string, action ContextActionFunc, rollback RollbackFunc, retry int, timeout time.Duration) {
+	subTask := &SubTask{RootTask: t, Name: name, Retry: retry, Timeout: timeout, ContextAction: action, Rollback: rollback}
+	t.SubTasks = append(t.SubTasks, subTask)
+}
+
 func (t *Task) AddSubTaskWithAliasAndOps(key string, action ActionFunc, rollback RollbackFunc, retry int, timeout time.Duration) {
 	subTask := &SubTask{RootTask: t, Name: i18n.GetMsgByKey(key), StepAlias: key, Retry: retry, Timeout: timeout, Action: action, Rollback: rollback}
 	t.SubTasks = append(t.SubTasks, subTask)
@@ -233,36 +240,44 @@ func (t *Task) AddSubTaskWithIgnoreErr(name string, action ActionFunc) {
 }
 
 func (s *SubTask) Execute() error {
-	defer global.RemoveTaskCancel(s.RootTask.TaskID)
 	subTaskName := s.Name
 	if s.Name == "" {
 		subTaskName = i18n.GetMsgByKey("SubTask")
+	}
+	if s.ContextAction != nil {
+		return s.executeWithContext(subTaskName)
 	}
 	var err error
 	for i := 0; i < s.Retry+1; i++ {
 		if i > 0 {
 			s.RootTask.Log(i18n.GetWithName("TaskRetry", strconv.Itoa(i)))
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), s.Timeout)
-		if s.Timeout == 0 {
+		var ctx context.Context
+		var cancel context.CancelFunc
+		if s.Timeout > 0 {
+			ctx, cancel = context.WithTimeout(context.Background(), s.Timeout)
+		} else {
 			ctx, cancel = context.WithCancel(context.Background())
 		}
-		defer cancel()
 
-		done := make(chan error)
+		// A non-VM action may finish after its receiver has timed out.
+		done := make(chan error, 1)
 		go func() {
 			done <- s.Action(s.RootTask)
 		}()
 
 		select {
 		case <-ctx.Done():
+			cancel()
 			s.RootTask.Log(i18n.GetWithName("TaskTimeout", subTaskName))
 			err = errors.New("timeout!")
 			if s.RootTask.Task.Type == TaskScopeVm {
 				<-done
 			}
 		case err = <-done:
-			if s.RootTask.Task.Type == TaskScopeVm && ctx.Err() != nil {
+			vmTimedOut := s.RootTask.Task.Type == TaskScopeVm && ctx.Err() != nil
+			cancel()
+			if vmTimedOut {
 				s.RootTask.Log(i18n.GetWithName("TaskTimeout", subTaskName))
 				err = errors.New("timeout!")
 				break
@@ -288,14 +303,124 @@ func (s *SubTask) Execute() error {
 	return err
 }
 
+func (s *SubTask) executeWithContext(subTaskName string) error {
+	parentCtx := s.RootTask.TaskCtx
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+	var err error
+	for i := 0; i < s.Retry+1; i++ {
+		if parentCtx.Err() != nil {
+			return context.Canceled
+		}
+		if i > 0 {
+			s.RootTask.Log(i18n.GetWithName("TaskRetry", strconv.Itoa(i)))
+		}
+		var ctx context.Context
+		var cancel context.CancelFunc
+		if s.Timeout > 0 {
+			ctx, cancel = context.WithTimeout(parentCtx, s.Timeout)
+		} else {
+			ctx, cancel = context.WithCancel(parentCtx)
+		}
+
+		done := make(chan error, 1)
+		go func() {
+			done <- s.ContextAction(ctx, s.RootTask)
+		}()
+
+		completed := false
+		select {
+		case <-ctx.Done():
+			if s.RootTask.Task.Type == TaskScopeVm {
+				<-done
+			}
+		case err = <-done:
+			completed = true
+		}
+		// A deadline observed after receiving success must not replay a non-VM action.
+		attemptErr := ctx.Err()
+		cancel()
+		if parentCtx.Err() != nil {
+			return context.Canceled
+		}
+		if attemptErr == context.DeadlineExceeded && (!completed || err != nil || s.RootTask.Task.Type == TaskScopeVm) {
+			s.RootTask.Log(i18n.GetWithName("TaskTimeout", subTaskName))
+			err = errors.New("timeout!")
+		} else if err != nil {
+			s.RootTask.Log(i18n.GetWithNameAndErr("SubTaskFailed", subTaskName, err))
+			if err.Error() == i18n.GetMsgByKey("ErrShutDown") {
+				return err
+			}
+		} else {
+			s.RootTask.Log(i18n.GetWithName("SubTaskSuccess", subTaskName))
+			return nil
+		}
+
+		if i == s.Retry {
+			if s.Rollback != nil {
+				s.Rollback(s.RootTask)
+			}
+		}
+		select {
+		case <-parentCtx.Done():
+			return context.Canceled
+		case <-time.After(time.Second):
+		}
+	}
+	return err
+}
+
 func (t *Task) updateTask(task *model.Task) {
 	_ = t.taskRepo.Update(context.Background(), task)
 }
 
-func (t *Task) Execute() error {
-	if err := t.taskRepo.Save(context.Background(), t.Task); err != nil {
+// ExecuteQueued registers the task before returning and limits concurrent execution.
+// Subtasks must use Timeout = 0 and manage their own operation and recovery deadlines
+// so that a slot is held until the action and its cleanup have actually returned.
+func (t *Task) ExecuteQueued(slots chan struct{}, waitingStep string, onFinish func()) error {
+	t.Task.CurrentStep = waitingStep
+	if err := t.registerExecution(); err != nil {
 		return err
 	}
+	t.Log(i18n.GetMsgByKey(waitingStep))
+	go func() {
+		slots <- struct{}{}
+		defer func() { <-slots }()
+		defer onFinish()
+		if err := t.executeRegistered(); err != nil {
+			global.LOG.Error(err.Error())
+		}
+	}()
+	return nil
+}
+
+func (t *Task) Execute() error {
+	if err := t.registerExecution(); err != nil {
+		return err
+	}
+	return t.executeRegistered()
+}
+
+// ExecuteAsync publishes the task before acknowledging submission and reports its result after execution.
+func (t *Task) ExecuteAsync(onFinish func(error)) error {
+	if err := t.registerExecution(); err != nil {
+		return err
+	}
+	go func() { onFinish(t.executeRegistered()) }()
+	return nil
+}
+
+func (t *Task) registerExecution() error {
+	if err := t.taskRepo.Save(context.Background(), t.Task); err != nil {
+		t.Close()
+		return err
+	}
+	return nil
+}
+
+func (t *Task) executeRegistered() error {
+	defer t.Close()
 	var err error
 	t.Log(i18n.GetWithName("TaskStart", t.Name))
 	for i := 0; i < len(t.SubTasks); i++ {
@@ -307,7 +432,7 @@ func (t *Task) Execute() error {
 				t.Rollbacks = append(t.Rollbacks, subTask.Rollback)
 			}
 		} else {
-			if subTask.IgnoreErr {
+			if subTask.IgnoreErr && (subTask.ContextAction == nil || t.TaskCtx == nil || t.TaskCtx.Err() == nil) {
 				err = nil
 				continue
 			}
@@ -330,8 +455,12 @@ func (t *Task) Execute() error {
 	t.Log("[TASK-END]")
 	t.Task.EndAt = time.Now()
 	t.updateTask(t.Task)
-	_ = t.logFile.Close()
 	return err
+}
+
+func (t *Task) Close() {
+	_ = t.logFile.Close()
+	global.RemoveTaskCancel(t.TaskID)
 }
 
 func (t *Task) DeleteLogFile() {

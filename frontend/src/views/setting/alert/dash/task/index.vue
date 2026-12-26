@@ -6,7 +6,14 @@
         @close="handleClose"
         size="large"
     >
-        <el-form ref="formRef" label-position="top" :model="dialogData.rowData" :rules="rules">
+        <el-form
+            ref="formRef"
+            v-loading="clusterEditor?.mode === 'edit' && clusterEditor.loading"
+            :disabled="Boolean(clusterEditor && loading)"
+            label-position="top"
+            :model="dialogData.rowData"
+            :rules="rules"
+        >
             <el-row type="flex" justify="center">
                 <el-col :span="22">
                     <el-form-item :label="$t('xpack.alert.taskType')" prop="type">
@@ -25,6 +32,9 @@
                                 />
                             </template>
                         </el-select>
+                        <span class="input-help" v-if="dialogData.rowData!.type === 'appUpdate'">
+                            {{ $t('xpack.alert.appUpdateHelper') }}
+                        </span>
                         <span class="input-help" v-if="dialogData.rowData!.type === 'panelPwdEndTime' && !isEE">
                             {{ $t('xpack.alert.panelPwdEndTimeRulesHelper') }}
                             <el-link
@@ -53,6 +63,11 @@
                             <el-option value="app" :label="$t('cronjob.app')" />
                             <el-option value="website" :label="$t('cronjob.website')" />
                             <el-option value="database" :label="$t('cronjob.database')" />
+                            <el-option
+                                v-if="canUseClusterAlerts"
+                                :value="clusterBackupTaskType"
+                                :label="$t('cronjob.clusterBackup')"
+                            />
                             <el-option value="directory" :label="$t('cronjob.directory')" />
                             <el-option value="log" :label="$t('cronjob.log')" />
                             <el-option value="curl" :label="$t('cronjob.curl')" />
@@ -168,21 +183,44 @@
 
                     <el-form-item
                         v-if="
-                            dialogData.rowData!.type === 'cronJob' && cronjobTypes.includes(dialogData.rowData!.subType)
+                            clusterEditor ||
+                            (dialogData.rowData!.type === 'cronJob' &&
+                                cronjobTypes.includes(dialogData.rowData!.subType))
                         "
                         :label="$t('xpack.alert.taskName')"
                         prop="project"
                     >
-                        <el-select class="selectClass" default-first-option v-model="dialogData.rowData!.project">
+                        <el-select
+                            class="selectClass"
+                            :default-first-option="clusterEditor?.mode !== 'edit'"
+                            v-model="dialogData.rowData!.project"
+                            :loading="clusterEditor?.loading"
+                            :disabled="
+                                Boolean(clusterEditor && !clusterPlanOptions.length) ||
+                                (clusterEditor?.mode === 'edit' && clusterEditor.plan.canReassign !== true)
+                            "
+                        >
                             <el-option
-                                v-for="(item, index) in cronJobOptions"
-                                :key="index"
+                                v-for="item in clusterEditor ? clusterPlanOptions : cronJobOptions"
+                                :key="item.id"
                                 :value="String(item.id)"
                                 :label="item.name"
                             >
                                 <span>{{ item.name }}</span>
                             </el-option>
                         </el-select>
+                        <span v-if="clusterEditor?.mode === 'edit' && !clusterEditor.plan.canManage" class="input-help">
+                            {{ $t('xpack.cluster.planAlertReselectTask', [clusterEditor.plan.planName]) }}
+                        </span>
+                        <span v-if="clusterEditor?.options && !clusterPlanOptions.length" class="input-help">
+                            {{
+                                $t(
+                                    Array.isArray(clusterEditor.options.plans)
+                                        ? 'xpack.cluster.planAlertNoTargets'
+                                        : 'xpack.cluster.planAlertUpgradeRequired',
+                                )
+                            }}
+                        </span>
                     </el-form-item>
                     <span class="input-help" v-if="dialogData.rowData!.type === 'clams' && clamsOptions.length === 0">
                         {{ $t('xpack.alert.clamsRulesHelper') }}
@@ -346,9 +384,14 @@
                             collapse-tags
                             collapse-tags-tooltip
                             :max-collapse-tags="3"
+                            :disabled="Boolean(clusterEditor && !allConfigValues.length)"
                             @change="handleSendMethodChange"
                         >
-                            <el-option :value="ALL_SEND_METHOD" :label="$t('commons.table.all')">
+                            <el-option
+                                :value="ALL_SEND_METHOD"
+                                :label="$t('commons.table.all')"
+                                :disabled="Boolean(clusterEditor && !allConfigValues.length)"
+                            >
                                 <div class="alert-config-option alert-config-option--all">
                                     <span class="alert-config-option__name">
                                         {{ $t('commons.table.all') }}
@@ -372,7 +415,19 @@
                                 </div>
                             </el-option>
                         </el-select>
-                        <span class="input-help">
+                        <span
+                            v-if="clusterEditor && !clusterEditor.loading && !clusterEditor.options?.available"
+                            class="input-help"
+                        >
+                            {{ $t('xpack.cluster.planAlertUnavailable') }}
+                        </span>
+                        <span
+                            v-else-if="clusterEditor?.options?.available && !allConfigValues.length"
+                            class="input-help"
+                        >
+                            {{ $t('xpack.cluster.planAlertNoChannels') }}
+                        </span>
+                        <span v-else class="input-help">
                             {{
                                 intervalTypes.includes(dialogData.rowData!.type)
                                     ? $t('xpack.alert.resourceAlertRulesHelper')
@@ -394,7 +449,16 @@
                     v-permission
                     type="primary"
                     @click="onSubmit(formRef)"
-                    :disabled="dialogData.rowData?.type === 'panelPwdEndTime' && loading"
+                    :disabled="
+                        (dialogData.rowData?.type === 'panelPwdEndTime' && loading) ||
+                        Boolean(
+                            clusterEditor &&
+                            (!clusterEditor.options?.available ||
+                                loading ||
+                                !allConfigValues.length ||
+                                !dialogData.rowData?.project),
+                        )
+                    "
                 >
                     {{ $t('commons.button.confirm') }}
                 </el-button>
@@ -404,21 +468,35 @@
 </template>
 
 <script lang="ts" setup>
-import { reactive, ref, onMounted, computed } from 'vue';
+import { reactive, ref, onMounted, computed, watch } from 'vue';
 import { ElForm } from 'element-plus';
 import { Alert } from '@/api/interface/alert';
 import { listSSL, listWebsites } from '@/api/modules/website';
 import { CreateAlert, ListDisks, UpdateAlert, ListClams, ListCronJob, ListAlertConfigs } from '@/api/modules/alert';
-import { MsgSuccess } from '@/utils/message';
+import type { ClusterBackupPlanAlertOptions } from '@/extensions/cronjob';
+import {
+    clusterBackupTaskType,
+    loadClusterBackupCronjobExtension,
+    useClusterBackupCronjob,
+} from '@/extensions/cronjob';
+import { MsgError, MsgSuccess } from '@/utils/message';
 import { Rules } from '@/global/form-rules';
 import i18n from '@/lang';
 import { routerToName } from '@/utils/router';
 import { checkCidr, checkCidrV6, checkIpV4V6 } from '@/utils/validate';
 import { useGlobalStore } from '@/composables/useGlobalStore';
 import { getAlertConfigDisplayName } from '@/views/setting/alert/setting/drawer/secret-field';
-import { cronjobAlertTypes, cronjobAlertModes, getCronjobAlertMode, setCronjobAlertMode } from '@/utils/cronjob-alert';
+import {
+    cronjobAlertTypes,
+    cronjobAlertModes,
+    getCronjobAlertMode,
+    normalizeCronjobAlertMode,
+    setCronjobAlertMode,
+} from '@/utils/cronjob-alert';
 
 const { isMaster, isProductPro, isEE, isIntl } = useGlobalStore();
+const { available: clusterBackupAvailable } = useClusterBackupCronjob();
+const canUseClusterAlerts = computed(() => isMaster.value && clusterBackupAvailable.value);
 
 const alertConfigs = ref<Alert.AlertConfigInfo[]>([]);
 const loadAlertConfigs = async () => {
@@ -432,8 +510,30 @@ onMounted(() => {
 });
 
 const ALL_SEND_METHOD = '__all__';
+type ClusterEditor = ({ mode: 'create' } | { mode: 'edit'; plan: Alert.ClusterBackupAlert }) & {
+    loading: boolean;
+    options?: ClusterBackupPlanAlertOptions;
+};
+const clusterEditor = ref<ClusterEditor>();
+const clusterPlanOptions = computed(() => {
+    const editor = clusterEditor.value;
+    const plans = editor?.options?.plans ?? [];
+    if (editor?.mode !== 'edit') return plans;
+    // The options endpoint excludes plans with existing alerts. Keep a valid source selectable for in-place edits.
+    const { planID, planName, canManage, canReassign, updatedAt } = editor.plan;
+    const targets = canReassign === true && updatedAt ? plans.filter(({ id }) => id !== planID) : [];
+    return canManage ? [{ id: planID, name: planName }, ...targets] : targets;
+});
 
 const configOptions = computed(() => {
+    if (clusterEditor.value) {
+        return (clusterEditor.value.options?.channels ?? []).map(({ id, type, displayName, title }) => {
+            const typeLabel = getConfigTypeLabel(type);
+            const name = displayName || title;
+            const label = type === 'sms' && name === 'xpack.alert.smsConfig' ? i18n.global.t(name) : name;
+            return { value: String(id), label: label || typeLabel, typeLabel, type, disabled: false };
+        });
+    }
     return alertConfigs.value
         .filter((c) => c.type !== 'common')
         .map((c) => ({
@@ -545,20 +645,25 @@ const intervalTypes = ['cpu', 'memory', 'load', 'disk', 'sshLogin', 'panelLogin'
 const diskTypes = ['disk'];
 const cronjobTypes = cronjobAlertTypes;
 
-const acceptParams = (params: DialogProps): void => {
-    dialogData.value = params;
-    dialogData.value.rowData.sendMethod = [];
+const setSendMethods = (row: Alert.AlertInfo) => {
+    row.sendMethod = [];
     lastSendMethod.value = [];
-    if (dialogData.value.rowData.method != '') {
-        const sendMethods = normalizeMethodValues(dialogData.value.rowData.method.split(',').filter(Boolean));
+    if (row.method) {
+        const sendMethods = normalizeMethodValues(row.method.split(',').filter(Boolean));
         if (isAllEnabledMethodsSelected(sendMethods)) {
-            dialogData.value.rowData.sendMethod = [ALL_SEND_METHOD];
+            row.sendMethod = [ALL_SEND_METHOD];
             lastSendMethod.value = [...allConfigValues.value];
         } else {
-            dialogData.value.rowData.sendMethod = sendMethods;
+            row.sendMethod = sendMethods;
             lastSendMethod.value = [...sendMethods];
         }
     }
+};
+
+const acceptParams = (params: DialogProps): void => {
+    clusterEditor.value = undefined;
+    dialogData.value = params;
+    setSendMethods(dialogData.value.rowData);
     if (cronjobTypes.includes(dialogData.value.rowData.type)) {
         dialogData.value.rowData.subType = dialogData.value.rowData.type;
         dialogData.value.rowData.type = 'cronJob';
@@ -566,6 +671,58 @@ const acceptParams = (params: DialogProps): void => {
     dialogData.value.rowData.alertTriggerMode = getCronjobAlertMode(dialogData.value.rowData.advancedParams);
     initOptions(dialogData.value.rowData.type, dialogData.value.rowData.subType);
     visible.value = true;
+};
+
+const acceptClusterPlan = async (plan: Alert.ClusterBackupAlert) => {
+    if (
+        loading.value ||
+        !canUseClusterAlerts.value ||
+        (!plan.canManage && plan.canReassign !== true) ||
+        !Number.isSafeInteger(plan.planID) ||
+        plan.planID < 1
+    )
+        return;
+    clusterEditor.value = {
+        mode: 'edit',
+        plan,
+        loading: true,
+    };
+    dialogData.value = {
+        title: 'edit',
+        rowData: {
+            id: plan.planID,
+            type: 'cronJob',
+            subType: clusterBackupTaskType,
+            title: plan.planName,
+            project: plan.canManage ? String(plan.planID) : '',
+            cycle: 0,
+            count: 0,
+            interval: 0,
+            status: plan.enabled ? 'Enable' : 'Disable',
+            sendCount: plan.alertCount || 3,
+            method: plan.alertMethod,
+            sendMethod: [],
+            advancedParams: '',
+            alertTriggerMode: normalizeCronjobAlertMode(plan.alertTriggerMode),
+            updateUser: plan.updateUser,
+        },
+    };
+    visible.value = true;
+    await loadClusterAlertOptions(clusterEditor.value);
+};
+
+const loadClusterAlertOptions = async (editor: ClusterEditor) => {
+    try {
+        const extension = await loadClusterBackupCronjobExtension();
+        const includePlans = editor.mode === 'create' || editor.plan.canReassign === true;
+        const options = await extension?.loadClusterBackupPlanAlertOptions(includePlans || undefined);
+        if (clusterEditor.value !== editor || !visible.value) return;
+        editor.options = options;
+        setSendMethods(dialogData.value.rowData);
+    } catch {
+    } finally {
+        editor.loading = false;
+    }
 };
 
 const rules = reactive({
@@ -602,6 +759,7 @@ const allTaskOptions = [
     { value: 'cronJob', label: 'xpack.alert.cronjob', show: true },
     { value: 'clams', label: 'xpack.alert.clams', show: true },
     { value: 'panelUpdate', label: 'xpack.alert.panelUpdate', show: isMaster.value && !isEE.value },
+    { value: 'appUpdate', label: 'xpack.alert.appUpdate', show: true },
 ];
 
 function checkRange(value: any, min: number, max: number, callback: any) {
@@ -647,10 +805,12 @@ function checkCount(rule: any, value: any, callback: any) {
 function checkSendCount(rule: any, value: any, callback: any) {
     if (value === '') return callback();
 
+    if (clusterEditor.value) return checkRange(value, 1, 30, callback);
+
     const type = dialogData.value.rowData.type;
     const cycle = dialogData.value.rowData.cycle;
 
-    if (type === 'disk' || avgTypes.includes(type) || ipTypes.includes(type)) {
+    if (type === 'appUpdate' || type === 'disk' || avgTypes.includes(type) || ipTypes.includes(type)) {
         return checkRange(value, 1, 50, callback);
     } else if (noParamTypes.includes(type)) {
         return checkRange(value, 1, 30, callback);
@@ -709,15 +869,44 @@ const initOptions = (type: string, subType: string) => {
 
 const handleClose = () => {
     visible.value = false;
+    clusterEditor.value = undefined;
     cronJobOptions.value = [];
 };
 
+watch(canUseClusterAlerts, (available) => {
+    if (!available && clusterEditor.value) handleClose();
+});
+
+const isClusterAlertTask = (row?: Alert.AlertInfo) => row?.type === 'cronJob' && row.subType === clusterBackupTaskType;
+
 const changeType = () => {
+    const rowData = dialogData.value.rowData;
+    if (!rowData) return;
+    if (isClusterAlertTask(rowData)) {
+        if (dialogData.value.title !== 'create' || !canUseClusterAlerts.value || clusterEditor.value) return;
+        rowData.project = '';
+        rowData.cycle = 0;
+        rowData.count = 0;
+        rowData.sendCount = 3;
+        rowData.alertTriggerMode = normalizeCronjobAlertMode(rowData.alertTriggerMode);
+        rowData.method = '';
+        setSendMethods(rowData);
+        formRef.value?.clearValidate(['project', 'sendCount', 'sendMethod']);
+        clusterEditor.value = { mode: 'create', loading: true };
+        void loadClusterAlertOptions(clusterEditor.value);
+        return;
+    }
+    if (clusterEditor.value?.mode === 'create') {
+        clusterEditor.value = undefined;
+        if (rowData.subType === clusterBackupTaskType) rowData.subType = 'shell';
+        setSendMethods(rowData);
+    }
     const typeToCycleMap = {
         ssl: 15,
         siteEndTime: 15,
         panelPwdEndTime: 15,
         panelUpdate: 0,
+        appUpdate: 0,
         disk: 2,
         cpu: 5,
         load: 5,
@@ -745,6 +934,7 @@ const changeType = () => {
         siteEndTime: 0,
         panelPwdEndTime: 0,
         panelUpdate: 0,
+        appUpdate: 0,
         disk: 80,
         cpu: 80,
         load: 80,
@@ -771,6 +961,7 @@ const changeType = () => {
         siteEndTime: 'all',
         panelPwdEndTime: 'all',
         panelUpdate: 'all',
+        appUpdate: 'all',
         disk: 'all',
         cpu: 'all',
         load: 'all',
@@ -793,29 +984,32 @@ const changeType = () => {
         licenseException: 'all',
     };
 
-    const rowData = dialogData.value.rowData;
-    if (rowData) {
-        let type = rowData.type;
-        let subType = rowData.type;
-        if (dialogData.value.rowData.type === 'cronJob') {
-            subType = typeof rowData.subType === 'undefined' ? 'shell' : rowData.subType;
-            type = subType;
-            rowData.subType = subType;
-        }
-        if (cronjobTypes.includes(type)) {
-            rowData.project = '';
-            rowData.cycle = 0;
-            rowData.count = 0;
-            rowData.alertTriggerMode = rowData.alertTriggerMode || 'failed';
-        }
-        rowData.project = typeof typeToProjectMap[type] !== 'undefined' ? typeToProjectMap[type] : rowData.project;
-        rowData.cycle = typeof typeToCycleMap[type] !== 'undefined' ? typeToCycleMap[type] : rowData.cycle;
-        rowData.count = typeof typeToCountMap[type] !== 'undefined' ? typeToCountMap[type] : rowData.count;
-
-        rowData.sendCount = 3;
-        formRef.value.validate();
-        initOptions(rowData.type, subType);
+    let type = rowData.type;
+    let subType = rowData.type;
+    if (rowData.type === 'cronJob') {
+        subType = typeof rowData.subType === 'undefined' ? 'shell' : rowData.subType;
+        type = subType;
+        rowData.subType = subType;
     }
+    if (cronjobTypes.includes(type)) {
+        rowData.project = '';
+        rowData.cycle = 0;
+        rowData.count = 0;
+        rowData.alertTriggerMode = rowData.alertTriggerMode || 'failed';
+    }
+    rowData.project = typeof typeToProjectMap[type] !== 'undefined' ? typeToProjectMap[type] : rowData.project;
+    rowData.cycle = typeof typeToCycleMap[type] !== 'undefined' ? typeToCycleMap[type] : rowData.cycle;
+    rowData.count = typeof typeToCountMap[type] !== 'undefined' ? typeToCountMap[type] : rowData.count;
+
+    if (type === 'appUpdate') {
+        rowData.sendCount = 1;
+        rowData.advancedParams = '';
+        formRef.value?.clearValidate();
+        return;
+    }
+    rowData.sendCount = 3;
+    formRef.value.validate();
+    initOptions(rowData.type, subType);
 };
 
 const changeCycle = () => {
@@ -841,19 +1035,24 @@ const loadDisks = async () => {
 };
 
 const loadClams = async () => {
+    const row = dialogData.value.rowData;
     const res = await ListClams();
+    if (!visible.value || row !== dialogData.value.rowData || row?.type !== 'clams') return;
     clamsOptions.value = res.data || [];
-    dialogData.value.rowData.project = dialogData.value.rowData.project || String(clamsOptions.value[0].id);
+    row.project = row.project || String(clamsOptions.value[0]?.id || '');
 };
 
 const loadCronJob = async (jobType: string) => {
+    const row = dialogData.value.rowData;
     const res = await ListCronJob({
         type: jobType,
         name: '',
         status: '',
     });
+    if (!visible.value || row !== dialogData.value.rowData || row?.type !== 'cronJob' || row.subType !== jobType)
+        return;
     cronJobOptions.value = res.data || [];
-    dialogData.value.rowData.project = dialogData.value.rowData.project || String(cronJobOptions.value[0]?.id || '');
+    row.project = row.project || String(cronJobOptions.value[0]?.id || '');
 };
 
 const formatTitle = (row: Alert.AlertInfo) => {
@@ -874,6 +1073,7 @@ const formatTitle = (row: Alert.AlertInfo) => {
         },
         panelPwdEndTime: () => t('xpack.alert.panelPwdEndTimeTitle'),
         panelUpdate: () => t('xpack.alert.panelUpdateTitle'),
+        appUpdate: () => t('xpack.alert.appUpdate'),
         cpu: () => t('xpack.alert.cpuTitle'),
         memory: () => t('xpack.alert.memoryTitle'),
         load: () => t('xpack.alert.loadTitle'),
@@ -915,19 +1115,50 @@ const emit = defineEmits<{ (e: 'search'): void }>();
 const onSubmit = async (formEl: FormInstance | undefined) => {
     if (loading.value) return;
     if (!formEl) return;
+    const editor = clusterEditor.value;
+    const row = dialogData.value.rowData;
+    if (!row || Boolean(editor) !== isClusterAlertTask(row)) return;
+    if (editor && (!canUseClusterAlerts.value || !editor.options?.available || !allConfigValues.value.length)) return;
     loading.value = true;
     await formEl.validate(async (valid) => {
-        if (!valid || !dialogData.value.rowData) {
+        if (!valid || row !== dialogData.value.rowData || editor !== clusterEditor.value || !visible.value) {
             loading.value = false;
             return;
         }
-        const sendMethods = dialogData.value.rowData.sendMethod.includes(ALL_SEND_METHOD)
-            ? allConfigValues.value
-            : dialogData.value.rowData.sendMethod;
+        const sendMethods = row.sendMethod.includes(ALL_SEND_METHOD) ? allConfigValues.value : row.sendMethod;
+        if (editor) {
+            try {
+                const selectedID = clusterPlanOptions.value.find(({ id }) => String(id) === row.project)?.id;
+                if (!selectedID) return;
+                const planID = editor.mode === 'edit' ? editor.plan.planID : selectedID;
+                const invalid = sendMethods.find((method) => !allConfigValues.value.includes(method));
+                if (invalid) {
+                    MsgError(t('xpack.alert.methodInvalid', [invalid]));
+                    return;
+                }
+                const extension = await loadClusterBackupCronjobExtension();
+                if (!extension || editor !== clusterEditor.value || !visible.value || !canUseClusterAlerts.value)
+                    return;
+                await extension.updateClusterBackupAlert(planID, {
+                    ...(editor.mode === 'create' ? { create: true } : { updatedAt: editor.plan.updatedAt }),
+                    ...(selectedID !== planID ? { targetPlanID: selectedID } : {}),
+                    alertCount: row.sendCount,
+                    alertMethod: sendMethods.join(','),
+                    alertTriggerMode: row.alertTriggerMode || 'failed',
+                });
+                MsgSuccess(t(editor.mode === 'create' ? 'commons.msg.createSuccess' : 'commons.msg.updateSuccess'));
+                emit('search');
+                if (clusterEditor.value === editor) visible.value = false;
+            } catch {
+            } finally {
+                loading.value = false;
+            }
+            return;
+        }
         const payload = {
-            ...dialogData.value.rowData,
+            ...row,
             method: sendMethods.join(','),
-            title: formatTitle(dialogData.value.rowData),
+            title: formatTitle(row),
         };
         if (payload.type === 'cronJob') {
             payload.type = payload.subType;
@@ -962,6 +1193,7 @@ const quickJump = (name: string) => {
 
 defineExpose({
     acceptParams,
+    acceptClusterPlan,
 });
 </script>
 <style scoped lang="scss">

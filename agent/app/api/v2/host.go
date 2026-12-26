@@ -44,7 +44,12 @@ func (b *BaseApi) TestByInfo(c *gin.Context) {
 		return
 	}
 
-	helper.SuccessWithData(c, hostService.TestByInfo(req))
+	connected, err := hostService.TestByInfo(req)
+	if err != nil {
+		helper.InternalServer(c, err)
+		return
+	}
+	helper.SuccessWithData(c, connected)
 }
 
 // @Tags Host
@@ -89,13 +94,13 @@ func (b *BaseApi) HostTree(c *gin.Context) {
 // @Tags Host
 // @Summary Search host
 // @Accept json
-// @Param request body dto.SearchPageWithGroup true "request"
+// @Param request body dto.HostSearch true "request"
 // @Success 200
 // @Security ApiKeyAuth
 // @Security Timestamp
 // @Router /hosts/search [post]
 func (b *BaseApi) SearchHost(c *gin.Context) {
-	var req dto.SearchPageWithGroup
+	var req dto.HostSearch
 	if err := helper.CheckBindAndValidate(&req, c); err != nil {
 		return
 	}
@@ -172,6 +177,13 @@ func (b *BaseApi) UpdateHost(c *gin.Context) {
 		req.Password = ""
 	}
 
+	if req.AuthMode == "passwordless" {
+		if err := hostService.PreparePasswordless(&req); err != nil {
+			helper.InternalServer(c, err)
+			return
+		}
+	}
+
 	upMap := map[string]interface{}{
 		"name":              req.Name,
 		"group_id":          req.GroupID,
@@ -214,7 +226,28 @@ func (b *BaseApi) UpdateHostGroup(c *gin.Context) {
 		return
 	}
 
-	if _, err := hostService.Update(req.ID, map[string]interface{}{"group_id": req.GroupID}); err != nil {
+	if err := hostService.BatchUpdateGroup(dto.BatchHostGroup{IDs: []uint{req.ID}, GroupID: req.GroupID}); err != nil {
+		helper.InternalServer(c, err)
+		return
+	}
+	helper.Success(c)
+}
+
+// @Tags Host
+// @Summary Batch update host group
+// @Accept json
+// @Param request body dto.BatchHostGroup true "request"
+// @Success 200
+// @Security ApiKeyAuth
+// @Security Timestamp
+// @Router /hosts/batch/group [post]
+// @x-panel-log {"bodyKeys":["ids","groupID"],"paramKeys":[],"BeforeFunctions":[{"input_column":"id","input_value":"ids","isList":true,"db":"hosts","output_column":"name","output_value":"names"}],"formatZH":"更新主机 [names] 分组","formatEN":"update host [names] group"}
+func (b *BaseApi) BatchUpdateHostGroup(c *gin.Context) {
+	var req dto.BatchHostGroup
+	if err := helper.CheckBindAndValidate(&req, c); err != nil {
+		return
+	}
+	if err := hostService.BatchUpdateGroup(req); err != nil {
 		helper.InternalServer(c, err)
 		return
 	}
@@ -240,4 +273,19 @@ func (b *BaseApi) GetHostByID(c *gin.Context) {
 		return
 	}
 	helper.SuccessWithData(c, info)
+}
+
+// @Tags Host
+// @Summary List host usernames
+// @Success 200 {array} string
+// @Security ApiKeyAuth
+// @Security Timestamp
+// @Router /hosts/users [post]
+func (b *BaseApi) ListHostUsers(c *gin.Context) {
+	users, err := hostService.ListUsers()
+	if err != nil {
+		helper.InternalServer(c, err)
+		return
+	}
+	helper.SuccessWithData(c, users)
 }

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/app/model"
 	"github.com/1Panel-dev/1Panel/agent/global"
 	"github.com/1Panel-dev/1Panel/agent/utils/ai_tools/accelerator"
+	"github.com/1Panel-dev/1Panel/agent/utils/ai_tools/gpu"
 	"github.com/1Panel-dev/1Panel/agent/utils/common"
 	"github.com/1Panel-dev/1Panel/agent/utils/psutil"
 	"github.com/robfig/cron/v3"
@@ -53,10 +55,7 @@ type IMonitorService interface {
 	CleanData(monitorType string) error
 
 	LoadIOOptions() []string
-	LoadNetworkOptions() []string
-	LoadVLLMMonitorData(ctx context.Context, req dto.MonitorVLLMSearch) (dto.MonitorVLLMData, error)
-	LoadVLLMCurrent(ctx context.Context, req dto.MonitorVLLMCurrent) (dto.MonitorVLLMCurrentData, error)
-	CleanVLLMMonitor(req dto.MonitorVLLMClean) error
+	LoadNetworkOptions(currentOnly bool) ([]string, error)
 	LoadGPUOptions() dto.MonitorGPUOptions
 	LoadGPUMonitorData(req dto.MonitorGPUSearch) (dto.MonitorGPUData, error)
 
@@ -159,19 +158,26 @@ func (m *MonitorService) LoadIOOptions() []string {
 	return sortedMonitorOptions(optionSet)
 }
 
-func (m *MonitorService) LoadNetworkOptions() []string {
+func (m *MonitorService) LoadNetworkOptions(currentOnly bool) ([]string, error) {
 	optionSet := make(map[string]struct{})
-	if netStat, err := net.IOCounters(true); err == nil {
+	netStat, err := net.IOCounters(true)
+	if err != nil && currentOnly {
+		return nil, err
+	}
+	if err == nil {
 		for _, item := range netStat {
 			optionSet[item.Name] = struct{}{}
 		}
+	}
+	if currentOnly {
+		return sortedMonitorOptions(optionSet), nil
 	}
 	if names, err := monitorRepo.GetNetworkNames(); err == nil {
 		for _, name := range names {
 			optionSet[name] = struct{}{}
 		}
 	}
-	return sortedMonitorOptions(optionSet)
+	return sortedMonitorOptions(optionSet), nil
 }
 
 func (m *MonitorService) LoadGPUOptions() dto.MonitorGPUOptions {
@@ -205,7 +211,14 @@ func (m *MonitorService) LoadGPUOptions() dto.MonitorGPUOptions {
 			continue
 		}
 		seen[key] = true
-		data.ChartHide = append(data.ChartHide, dto.GPUChartHide{DeviceID: device.DeviceID, ProductName: device.ProductName, Type: device.DeviceType, Legacy: device.DeviceID == ""})
+		_, productName, _ := strings.Cut(device.ProductName, " - ")
+		data.ChartHide = append(data.ChartHide, dto.GPUChartHide{
+			DeviceID:     device.DeviceID,
+			ProductName:  device.ProductName,
+			Type:         device.DeviceType,
+			Legacy:       device.DeviceID == "",
+			SharedMemory: strings.HasPrefix(device.DeviceID, "nvidia:") && gpu.UsesSystemMemory(productName),
+		})
 		data.Options = append(data.Options, device.ProductName)
 	}
 	return data
@@ -336,16 +349,16 @@ func (m *MonitorService) UpdateSetting(key, value string) error {
 	monitorSettingMutex.Lock()
 	defer monitorSettingMutex.Unlock()
 	switch key {
-	case "MonitorStatus", "GPUMonitorStatus", "VLLMMonitorStatus":
+	case "MonitorStatus", "GPUMonitorStatus":
 		if value != constant.StatusEnable && value != constant.StatusDisable {
 			return fmt.Errorf("invalid monitoring status")
 		}
-	case "MonitorInterval", "GPUMonitorInterval", "VLLMMonitorInterval":
+	case "MonitorInterval", "GPUMonitorInterval":
 		interval, err := strconv.Atoi(value)
 		if err != nil || interval < 10 || interval > 43200 {
 			return fmt.Errorf("monitoring interval must be between 10 and 43200 seconds")
 		}
-	case "MonitorStoreDays", "GPUMonitorStoreDays", "VLLMMonitorStoreDays":
+	case "MonitorStoreDays", "GPUMonitorStoreDays":
 		days, err := strconv.Atoi(value)
 		if err != nil || days < 1 {
 			return fmt.Errorf("monitoring retention must be a positive integer")
@@ -402,30 +415,7 @@ func (m *MonitorService) UpdateSetting(key, value string) error {
 				return err
 			}
 		}
-	case "VLLMMonitorStatus":
-		if value == constant.StatusEnable && global.VLLMMonitorCronID == 0 {
-			interval, err := settingRepo.GetValueByKey("VLLMMonitorInterval")
-			if err != nil {
-				return err
-			}
-			if err := StartVLLMMonitor(interval); err != nil {
-				return err
-			}
-		}
-		if value == constant.StatusDisable && global.VLLMMonitorCronID != 0 {
-			global.Cron.Remove(global.VLLMMonitorCronID)
-			global.VLLMMonitorCronID = 0
-		}
-	case "VLLMMonitorInterval":
-		status, err := settingRepo.GetValueByKey("VLLMMonitorStatus")
-		if err != nil {
-			return err
-		}
-		if status == constant.StatusEnable {
-			if err := StartVLLMMonitor(value); err != nil {
-				return err
-			}
-		}
+
 	}
 	return settingRepo.Update(key, value)
 }
@@ -800,9 +790,10 @@ func loadGPUOptions(snapshot *accelerator.Snapshot) dto.MonitorGPUOptions {
 	})
 	for _, item := range snapshot.Devices {
 		chartHide := dto.GPUChartHide{
-			DeviceID:    item.ID,
-			ProductName: item.Label,
-			Type:        string(item.Kind),
+			SharedMemory: item.GPU != nil && item.GPU.SharedMemory,
+			DeviceID:     item.ID,
+			ProductName:  item.Label,
+			Type:         string(item.Kind),
 		}
 		data.ChartHide = append(data.ChartHide, chartHide)
 		data.Options = append(data.Options, chartHide.ProductName)

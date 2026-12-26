@@ -1,6 +1,17 @@
 import { CommonModel, ReqPage } from '.';
 
 export namespace Host {
+    export interface PasswordlessConfig {
+        addr: string;
+        port: number;
+        user: string;
+        authMode: string;
+        password?: string;
+        privateKey?: string;
+        passPhrase?: string;
+        useProxy?: boolean;
+    }
+
     export interface HostTree {
         id: number;
         label: string;
@@ -25,6 +36,8 @@ export namespace Host {
         description: string;
     }
     export interface HostOperate {
+        configurePasswordless?: boolean;
+        bootstrapAuth?: string;
         isLocal: boolean;
         id: number;
         name: string;
@@ -41,6 +54,8 @@ export namespace Host {
         description: string;
     }
     export interface HostConnTest {
+        configurePasswordless?: boolean;
+        bootstrapAuth?: string;
         isLocal: boolean;
         addr: string;
         port: number;
@@ -60,6 +75,9 @@ export namespace Host {
         info?: string;
     }
     export interface SearchWithPage extends ReqPage {
+        userFilter?: string;
+        orderBy?: string;
+        order?: string;
         groupID: number;
         info?: string;
     }
@@ -68,9 +86,6 @@ export namespace Host {
         gpuMonitorStatus: string;
         gpuMonitorStoreDays: string;
         gpuMonitorInterval: string;
-        vllmMonitorStatus: string;
-        vllmMonitorStoreDays: string;
-        vllmMonitorInterval: string;
         defaultNetwork: string;
         defaultIO: string;
         monitorStatus: string;
@@ -211,7 +226,8 @@ export namespace Host {
     export interface DiskMount {
         device: string;
         mountPoint: string;
-        filesystem?: string;
+        autoMount: boolean;
+        noFail: boolean;
     }
 
     export interface DiskUmount {

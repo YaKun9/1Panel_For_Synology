@@ -380,7 +380,7 @@ func (b *BaseApi) DeleteHermesChatSession(c *gin.Context) {
 }
 
 // @Tags AI
-// @Summary Get model account providers
+// @Summary Get model service providers
 // @Success 200 {array} dto.ProviderInfo
 // @Security ApiKeyAuth
 // @Security Timestamp
@@ -395,7 +395,7 @@ func (b *BaseApi) GetAgentProviders(c *gin.Context) {
 }
 
 // @Tags AI
-// @Summary Create model account
+// @Summary Create model service
 // @Accept json
 // @Param request body dto.AgentAccountCreateReq true "request"
 // @Success 200
@@ -415,7 +415,7 @@ func (b *BaseApi) CreateAgentAccount(c *gin.Context) {
 }
 
 // @Tags AI
-// @Summary Update model account
+// @Summary Update model service
 // @Accept json
 // @Param request body dto.AgentAccountUpdateReq true "request"
 // @Success 200
@@ -435,7 +435,7 @@ func (b *BaseApi) UpdateAgentAccount(c *gin.Context) {
 }
 
 // @Tags AI
-// @Summary Page model accounts
+// @Summary Page model services
 // @Accept json
 // @Param request body dto.AgentAccountSearch true "request"
 // @Success 200 {object} dto.PageResult
@@ -459,7 +459,7 @@ func (b *BaseApi) PageAgentAccounts(c *gin.Context) {
 }
 
 // @Tags AI
-// @Summary Count model accounts by provider
+// @Summary Count model services by provider
 // @Accept json
 // @Param request body dto.AgentAccountProviderCountReq true "request"
 // @Success 200 {object} map[string]int64
@@ -480,7 +480,7 @@ func (b *BaseApi) CountAgentAccountsByProviders(c *gin.Context) {
 }
 
 // @Tags AI
-// @Summary List model account models
+// @Summary List model service models
 // @Accept json
 // @Param request body dto.AgentAccountModelReq true "request"
 // @Success 200 {array} dto.AgentAccountModel
@@ -498,6 +498,26 @@ func (b *BaseApi) GetAgentAccountModels(c *gin.Context) {
 		return
 	}
 	helper.SuccessWithData(c, list)
+}
+
+// @Tags AI
+// @Summary Update verification model
+// @Accept json
+// @Param request body dto.AgentAccountVerifyModelUpdateReq true "request"
+// @Success 200
+// @Security ApiKeyAuth
+// @Security Timestamp
+// @Router /ai/accounts/models/verify-model [post]
+func (b *BaseApi) UpdateAgentAccountVerifyModel(c *gin.Context) {
+	var req dto.AgentAccountVerifyModelUpdateReq
+	if err := helper.CheckBindAndValidate(&req, c); err != nil {
+		return
+	}
+	if err := agentService.UpdateAccountVerifyModel(req); err != nil {
+		helper.BadRequest(c, err)
+		return
+	}
+	helper.Success(c)
 }
 
 // @Tags AI
@@ -522,7 +542,7 @@ func (b *BaseApi) DiscoverAgentAccountModels(c *gin.Context) {
 }
 
 // @Tags AI
-// @Summary Create model account model
+// @Summary Create model service model
 // @Accept json
 // @Param request body dto.AgentAccountModelCreateReq true "request"
 // @Success 200
@@ -542,7 +562,7 @@ func (b *BaseApi) CreateAgentAccountModel(c *gin.Context) {
 }
 
 // @Tags AI
-// @Summary Update model account model
+// @Summary Update model service models
 // @Accept json
 // @Param request body dto.AgentAccountModelUpdateReq true "request"
 // @Success 200
@@ -562,7 +582,7 @@ func (b *BaseApi) UpdateAgentAccountModel(c *gin.Context) {
 }
 
 // @Tags AI
-// @Summary Delete model account model
+// @Summary Delete model service model
 // @Accept json
 // @Param request body dto.AgentAccountModelDeleteReq true "request"
 // @Success 200
@@ -582,7 +602,7 @@ func (b *BaseApi) DeleteAgentAccountModel(c *gin.Context) {
 }
 
 // @Tags AI
-// @Summary Verify model account
+// @Summary Verify model service
 // @Accept json
 // @Param request body dto.AgentAccountVerifyReq true "request"
 // @Success 200
@@ -602,7 +622,7 @@ func (b *BaseApi) VerifyAgentAccount(c *gin.Context) {
 }
 
 // @Tags AI
-// @Summary Delete model account
+// @Summary Delete model service
 // @Accept json
 // @Param request body dto.AgentAccountDeleteReq true "request"
 // @Success 200
@@ -820,6 +840,26 @@ func (b *BaseApi) UpdateAgentFeishuConfig(c *gin.Context) {
 		return
 	}
 	if err := agentService.UpdateFeishuConfig(req); err != nil {
+		helper.BadRequest(c, err)
+		return
+	}
+	helper.Success(c)
+}
+
+// @Tags AI
+// @Summary Switch to the bundled OpenClaw Feishu plugin
+// @Accept json
+// @Param request body dto.AgentFeishuSwitchReq true "request"
+// @Success 200
+// @Security ApiKeyAuth
+// @Security Timestamp
+// @Router /ai/agents/channel/feishu/switch [post]
+func (b *BaseApi) SwitchAgentFeishuPlugin(c *gin.Context) {
+	var req dto.AgentFeishuSwitchReq
+	if err := helper.CheckBindAndValidate(&req, c); err != nil {
+		return
+	}
+	if err := agentService.SwitchFeishuPlugin(req); err != nil {
 		helper.BadRequest(c, err)
 		return
 	}

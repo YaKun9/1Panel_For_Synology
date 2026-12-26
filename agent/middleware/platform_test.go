@@ -13,27 +13,35 @@ func TestDSMFirewallRoutesBlockedButContainersAndPanelRemainAccessible(t *testin
 	t.Setenv("ONEPANEL_PLATFORM", "synology")
 	gin.SetMode(gin.TestMode)
 	for _, tc := range []struct {
-		path    string
-		blocked bool
+		method, path string
+		blocked      bool
 	}{
-		{"/api/v2/hosts/firewall/settings/operate", true},
-		{"/api/v2/hosts/firewall/docker/operate", true},
-		{"/api/v2/hosts/firewall/forward/operate", true},
-		{"/api/v2/hosts/firewall/rules", true},
-		{"/api/v2/hosts/firewall/port", false},
-		{"/api/v2/containers/operate", false},
-		{"/api/v2/containers/compose", false},
-		{"/api/v2/settings/update", false},
-		{"/api/v2/hosts/platform", false},
-		{"/api/v2/hosts/terminal/local", false},
+		{http.MethodPost, "/api/v2/hosts/firewall/settings/operate", true},
+		{http.MethodPost, "/api/v2/hosts/firewall/docker/operate", true},
+		{http.MethodPost, "/api/v2/hosts/firewall/forward/operate", true},
+		{http.MethodPost, "/api/v2/hosts/firewall/rules", true},
+		{http.MethodPost, "/api/v2/hosts/firewall/port", false},
+		{http.MethodGet, "/api/v2/toolbox/fail2ban/base", true},
+		{http.MethodGet, "/api/v2/toolbox/fail2ban/load/conf", true},
+		{http.MethodPost, "/api/v2/toolbox/fail2ban/operate", true},
+		{http.MethodPost, "/api/v2/toolbox/fail2ban/operate/sshd", true},
+		{http.MethodPost, "/api/v2/toolbox/fail2ban/search", true},
+		{http.MethodPost, "/api/v2/toolbox/fail2ban/update", true},
+		{http.MethodPost, "/api/v2/toolbox/fail2ban/update/byconf", true},
+		{http.MethodPost, "/api/v2/toolbox/network/check", false},
+		{http.MethodPost, "/api/v2/containers/operate", false},
+		{http.MethodPost, "/api/v2/containers/compose", false},
+		{http.MethodPost, "/api/v2/settings/update", false},
+		{http.MethodGet, "/api/v2/hosts/platform", false},
+		{http.MethodGet, "/api/v2/hosts/terminal/local", false},
 	} {
 		t.Run(tc.path, func(t *testing.T) {
 			r := gin.New()
 			r.Use(PlatformRestrictions())
 			called := false
-			r.POST(tc.path, func(c *gin.Context) { called = true; c.Status(http.StatusNoContent) })
+			r.Handle(tc.method, tc.path, func(c *gin.Context) { called = true; c.Status(http.StatusNoContent) })
 			w := httptest.NewRecorder()
-			req := httptest.NewRequest(http.MethodPost, tc.path, nil)
+			req := httptest.NewRequest(tc.method, tc.path, nil)
 			req.Header.Set("Accept-Language", "zh")
 			r.ServeHTTP(w, req)
 			if called == tc.blocked {

@@ -1,10 +1,23 @@
 <template>
-    <LayoutContent
-        back-name="CronjobItem"
-        :title="isCreate ? $t('commons.button.create') : $t('commons.button.edit') + ' - ' + form.name"
-    >
+    <LayoutContent :back-to="cronjobListRoute" :title="pageTitle">
         <template #main>
-            <el-form ref="formRef" label-position="top" :model="form" :rules="rules">
+            <div v-if="isClusterBackupEdit && !clusterBackupPlan" v-loading="clusterPlanLoading" class="min-h-48">
+                <el-empty v-if="!clusterPlanLoading" :description="$t(clusterPlanError)">
+                    <el-button v-if="clusterPlanError === 'commons.res.serverError'" @click="clusterPlanRetry++">
+                        {{ $t('commons.button.retry') }}
+                    </el-button>
+                </el-empty>
+            </div>
+            <el-form
+                v-else
+                ref="formRef"
+                label-position="top"
+                :model="executionForm"
+                :rules="isClusterBackup ? clusterRules : rules"
+                :validate-on-rule-change="false"
+                :disabled="isClusterBackup && (clusterBackupSaving || (!isCreate && clusterFormDisabled))"
+                @submit.prevent="isClusterBackup && submitTask()"
+            >
                 <el-row type="flex" justify="center" :gutter="20">
                     <el-col :span="20">
                         <el-card>
@@ -12,20 +25,29 @@
                                 <el-select
                                     v-if="isCreate"
                                     class="mini-form-item"
-                                    @change="changeType"
-                                    v-model="form.type"
+                                    v-model="selectedTaskType"
+                                    :disabled="isClusterBackup && clusterBackupSaving"
                                 >
-                                    <el-option
-                                        v-for="item in cronjobTypes"
-                                        :key="item.value"
-                                        :value="item.value"
-                                        :label="item.label"
-                                    />
+                                    <template v-for="item in cronjobTypes" :key="item.value">
+                                        <el-option
+                                            :value="item.value"
+                                            :label="item.label"
+                                            :disabled="
+                                                !canManageRegularTask ||
+                                                (item.value === 'ntp' && !supports('hostSettings'))
+                                            "
+                                        />
+                                        <el-option
+                                            v-if="item.value === 'database' && canManageClusterBackup"
+                                            :value="clusterBackupTaskType"
+                                            :label="$t('cronjob.clusterBackup')"
+                                        />
+                                    </template>
                                 </el-select>
                                 <div v-else class="w-full">
-                                    <el-tag>{{ $t('cronjob.' + form.type) }}</el-tag>
+                                    <el-tag>{{ $t('cronjob.' + selectedTaskType) }}</el-tag>
                                 </div>
-                                <span class="input-help logText" v-if="form.type === 'log'">
+                                <span class="input-help logText" v-if="selectedTaskType === 'log'">
                                     {{ $t('cronjob.logHelper1') }}
                                     <el-link
                                         class="link"
@@ -36,13 +58,13 @@
                                         {{ $t('firewall.quickJump') }}
                                     </el-link>
                                 </span>
-                                <span class="input-help logText" v-if="form.type === 'log'">
+                                <span class="input-help logText" v-if="selectedTaskType === 'log'">
                                     {{ $t('cronjob.logHelper2') }}
                                     <el-link class="link" icon="Position" @click="goRouter('/logs/ssh')" type="primary">
                                         {{ $t('firewall.quickJump') }}
                                     </el-link>
                                 </span>
-                                <span class="input-help logText" v-if="form.type === 'log'">
+                                <span class="input-help logText" v-if="selectedTaskType === 'log'">
                                     {{ $t('cronjob.logHelper3') }}
                                     <el-link
                                         class="link"
@@ -53,7 +75,7 @@
                                         {{ $t('firewall.quickJump') }}
                                     </el-link>
                                 </span>
-                                <span class="input-help logText" v-if="form.type === 'ntp'">
+                                <span class="input-help logText" v-if="selectedTaskType === 'ntp'">
                                     {{ $t('cronjob.ntp_helper') }}
                                     <el-link
                                         class="link"
@@ -64,7 +86,7 @@
                                         {{ $t('firewall.quickJump') }}
                                     </el-link>
                                 </span>
-                                <span class="input-help logText" v-if="form.type === 'syncIpGroup'">
+                                <span class="input-help logText" v-if="selectedTaskType === 'syncIpGroup'">
                                     {{ $t('cronjob.syncIpGroupHelper') }}
                                     <el-link class="link" icon="Position" @click="goWafIpGroup" type="primary">
                                         {{ $t('firewall.quickJump') }}
@@ -73,13 +95,25 @@
                             </el-form-item>
                             <el-row :gutter="20">
                                 <LayoutCol>
-                                    <el-form-item :label="$t('cronjob.taskName')" prop="name">
-                                        <el-input :disabled="!isCreate" clearable v-model.trim="form.name" />
+                                    <el-form-item
+                                        :key="isClusterBackup ? 'cluster-name' : 'name'"
+                                        :label="$t('cronjob.taskName')"
+                                        prop="name"
+                                    >
+                                        <el-input
+                                            v-model.trim="executionForm.name"
+                                            :disabled="!isClusterBackup && !isCreate"
+                                            :clearable="!isClusterBackup"
+                                            :maxlength="isClusterBackup ? 128 : undefined"
+                                        />
                                     </el-form-item>
                                 </LayoutCol>
                                 <LayoutCol>
-                                    <el-form-item :label="$t('commons.table.group')" prop="groupID">
-                                        <el-select filterable v-model="form.groupID" clearable>
+                                    <el-form-item
+                                        :label="$t('commons.table.group')"
+                                        :prop="isClusterBackup ? undefined : 'groupID'"
+                                    >
+                                        <el-select filterable v-model="taskGroupID" clearable>
                                             <el-option
                                                 v-for="item in groupOptions"
                                                 :key="item.id"
@@ -92,189 +126,61 @@
                             </el-row>
                         </el-card>
 
+                        <ClusterBackupPlanForm
+                            v-if="isClusterBackup"
+                            :key="clusterBackupPlan?.id ?? 'create'"
+                            ref="clusterBackupFormRef"
+                            :plan="clusterBackupPlan"
+                            :name="clusterExecutionForm.name"
+                            :group-id="clusterBackupGroupID ?? 0"
+                            v-model:saving="clusterBackupSaving"
+                            class="mt-5"
+                        />
+
                         <CleanLogConfig
-                            v-if="form.type == 'cleanLog'"
+                            v-if="selectedTaskType === 'cleanLog'"
                             class="mt-5"
                             v-model="form.scopes"
                         ></CleanLogConfig>
 
-                        <el-card class="mt-5">
-                            <el-form-item :label="$t('cronjob.cronSpec')" prop="specCustom">
-                                <el-checkbox :label="$t('container.custom')" v-model="form.specCustom" />
-                            </el-form-item>
-                            <div v-if="!form.specCustom">
-                                <el-form-item prop="spec">
-                                    <div v-for="(specObj, index) of form.specObjs" :key="index" style="width: 100%">
+                        <el-card class="mt-5" v-if="selectedTaskType === 'websiteStartStop'">
+                            <el-row :gutter="20">
+                                <LayoutCol v-for="field in ['startTime', 'stopTime'] as const" :key="field">
+                                    <el-form-item :label="$t('cronjob.' + field)" :prop="field" required>
                                         <el-select
-                                            class="specTypeClass"
-                                            v-model="specObj.specType"
-                                            @change="changeSpecType(index)"
+                                            v-model="form[field]"
+                                            @change="onWebsiteTimeChange(field)"
+                                            class="w-full"
+                                            :placeholder="$t('cronjob.' + field)"
                                         >
                                             <el-option
-                                                v-for="item in specOptions"
-                                                :key="item.label"
-                                                :value="item.value"
-                                                :label="item.label"
+                                                v-for="time in websiteTimeOptions"
+                                                :key="time"
+                                                :label="time"
+                                                :value="time"
                                             />
                                         </el-select>
-                                        <el-select
-                                            v-if="specObj.specType === 'perWeek'"
-                                            class="specClass"
-                                            v-model="specObj.week"
-                                        >
-                                            <el-option
-                                                v-for="item in weekOptions"
-                                                :key="item.label"
-                                                :value="item.value"
-                                                :label="item.label"
-                                            />
-                                        </el-select>
-                                        <el-input v-if="hasDay(specObj)" class="specClass" v-model.number="specObj.day">
-                                            <template #append>
-                                                <div class="append">{{ $t('cronjob.day') }}</div>
-                                            </template>
-                                        </el-input>
-                                        <el-input
-                                            v-if="hasHour(specObj)"
-                                            class="specClass"
-                                            v-model.number="specObj.hour"
-                                        >
-                                            <template #append>
-                                                <div class="append">{{ $t('commons.units.hour') }}</div>
-                                            </template>
-                                        </el-input>
-                                        <el-input
-                                            v-if="specObj.specType !== 'perNSecond'"
-                                            class="specClass"
-                                            v-model.number="specObj.minute"
-                                        >
-                                            <template #append>
-                                                <div class="append">{{ $t('commons.units.minute') }}</div>
-                                            </template>
-                                        </el-input>
-                                        <el-input
-                                            v-if="specObj.specType === 'perNSecond'"
-                                            class="specClass"
-                                            v-model.number="specObj.second"
-                                        >
-                                            <template #append>
-                                                <div class="append">{{ $t('commons.units.second') }}</div>
-                                            </template>
-                                        </el-input>
-                                        <el-popover
-                                            placement="top-start"
-                                            :title="$t('cronjob.nextTime')"
-                                            width="200"
-                                            trigger="click"
-                                        >
-                                            <div v-for="(time, index_t) of nextTimes" :key="index_t">
-                                                <el-tag class="mt-2">{{ time }}</el-tag>
-                                            </div>
-                                            <template #reference>
-                                                <el-button class="ml-5" @click="loadNext(specObj)" link type="primary">
-                                                    {{ $t('commons.button.preview') }}
-                                                </el-button>
-                                            </template>
-                                        </el-popover>
-                                        <el-button
-                                            class="ml-2.5"
-                                            link
-                                            type="primary"
-                                            @click="handleSpecDelete(index)"
-                                            v-if="form.specObjs.length > 1"
-                                        >
-                                            {{ $t('commons.button.delete') }}
-                                        </el-button>
-                                        <el-divider v-if="form.specObjs.length > 1" class="divider" />
-                                    </div>
-                                </el-form-item>
-                                <el-button class="mb-3" @click="handleSpecAdd()">
-                                    {{ $t('commons.button.add') }}
-                                </el-button>
-                            </div>
-
-                            <div v-if="form.specCustom">
-                                <el-form-item prop="spec">
-                                    <div v-for="(spec, index) of form.specs" :key="index" class="w-full">
-                                        <el-input class="specCustom" v-model="form.specs[index]" />
-                                        <el-popover
-                                            placement="top-start"
-                                            :title="$t('cronjob.nextTime')"
-                                            width="200"
-                                            trigger="click"
-                                        >
-                                            <div v-for="(time, index_t) of nextTimes" :key="index_t">
-                                                <el-tag class="mt-2">{{ time }}</el-tag>
-                                            </div>
-                                            <template #reference>
-                                                <el-button class="ml-2.5" @click="loadNext(spec)" link type="primary">
-                                                    {{ $t('commons.button.preview') }}
-                                                </el-button>
-                                            </template>
-                                        </el-popover>
-                                        <el-button
-                                            class="ml-2.5"
-                                            link
-                                            type="primary"
-                                            @click="handleSpecCustomDelete(index)"
-                                            v-if="form.specs.length > 1"
-                                        >
-                                            {{ $t('commons.button.delete') }}
-                                        </el-button>
-                                        <el-divider v-if="form.specs.length > 1" class="divider" />
-                                    </div>
-                                    <span class="input-help logText" v-if="!isFxplay">
-                                        {{ $t('cronjob.cronSpecDoc') }}
-                                        <el-link class="link" icon="Position" @click="toDoc" type="primary">
-                                            {{ $t('firewall.quickJump') }}
-                                        </el-link>
-                                    </span>
-                                </el-form-item>
-                                <el-button class="mb-3" @click="handleSpecCustomAdd()">
-                                    {{ $t('commons.button.add') }}
-                                </el-button>
-                            </div>
+                                    </el-form-item>
+                                </LayoutCol>
+                            </el-row>
+                            <span class="input-help">{{ $t('cronjob.websiteTimeHint') }}</span>
                         </el-card>
+                        <CronSchedule
+                            v-else-if="!isClusterBackup"
+                            v-model:custom="form.specCustom"
+                            v-model:presets="form.specObjs"
+                            v-model:specs="form.specs"
+                            class="mt-5"
+                        />
 
-                        <el-card class="mt-5">
+                        <el-card v-if="!isClusterBackup" class="mt-5">
                             <el-row :gutter="20">
                                 <LayoutCol v-if="isWebsite()">
                                     <el-form-item
                                         :label="form.type === 'website' ? $t('cronjob.website') : $t('menu.website')"
                                         prop="websiteList"
                                     >
-                                        <el-select
-                                            v-model="form.websiteList"
-                                            multiple
-                                            @change="
-                                                form.websiteList = form.websiteList.includes('all')
-                                                    ? ['all']
-                                                    : form.websiteList
-                                            "
-                                        >
-                                            <el-option :label="$t('commons.table.all')" value="all" />
-                                            <el-option
-                                                v-for="(item, index) in websiteOptions"
-                                                :key="index"
-                                                :value="item.id + ''"
-                                                :label="item.primaryDomain"
-                                            >
-                                                <div class="option-content">
-                                                    <el-tooltip
-                                                        :content="item.primaryDomain"
-                                                        placement="top"
-                                                        :open-delay="500"
-                                                        effect="dark"
-                                                    >
-                                                        <span class="domain-text">{{ item.primaryDomain }}</span>
-                                                    </el-tooltip>
-
-                                                    <el-tag class="tagClass">
-                                                        {{ item.alias }}
-                                                    </el-tag>
-                                                </div>
-                                            </el-option>
-                                        </el-select>
+                                        <WebsiteSelection v-model="form.websiteList" />
                                         <span class="input-help" v-if="form.type === 'cutWebsiteLog'">
                                             {{ $t('cronjob.cutWebsiteLogHelper') }}
                                         </span>
@@ -293,7 +199,7 @@
                                             "
                                         >
                                             <el-option :label="$t('commons.table.all')" value="all" />
-                                            <div v-for="item in appOptions" :key="item.id">
+                                            <div v-for="item in backupAppOptions" :key="item.id">
                                                 <el-option :value="item.id + ''" :label="item.name">
                                                     <span>{{ item.name }}</span>
                                                     <el-tag class="tagClass">
@@ -306,11 +212,12 @@
                                 </LayoutCol>
                                 <LayoutCol v-if="form.type === 'database'">
                                     <el-form-item :label="$t('cronjob.database')">
-                                        <el-select v-model="form.dbType" @change="loadDatabases">
+                                        <el-select v-model="form.dbType" @change="changeDatabaseType">
                                             <el-option label="MySQL" value="mysql" />
                                             <el-option label="MySQL-Cluster" value="mysql-cluster" />
                                             <el-option label="Mariadb" value="mariadb" />
                                             <el-option label="PostgreSQL" value="postgresql" />
+                                            <el-option label="pgvector" value="pgvector" />
                                             <el-option label="PostgreSQL-Cluster" value="postgresql-cluster" />
                                             <el-option label="MongoDB" value="mongodb" />
                                         </el-select>
@@ -376,20 +283,27 @@
                                         </el-radio-group>
                                     </el-form-item>
                                 </LayoutCol>
-                                <LayoutCol v-if="form.type === 'curl'">
+                                <LayoutCol :span="20" v-if="form.type === 'curl'">
                                     <el-form-item :label="$t('cronjob.url')" prop="urlItems">
-                                        <div v-for="(_, index) of form.urlItems" :key="index" class="w-full">
-                                            <el-input class="mt-2" v-model="form.urlItems[index]">
-                                                <template #append>
-                                                    <el-button
-                                                        link
-                                                        icon="Delete"
-                                                        @click="form.urlItems.splice(index, 1)"
-                                                    />
-                                                </template>
-                                            </el-input>
+                                        <div v-for="(item, index) of form.urlItems" :key="index" class="curl-url-group">
+                                            <el-input v-model="item.url" :aria-label="$t('cronjob.url')" />
+                                            <el-input
+                                                v-model="item.header"
+                                                type="textarea"
+                                                :autosize="{ minRows: 1, maxRows: 4 }"
+                                                aria-label="User-Agent"
+                                            />
+                                            <el-button
+                                                link
+                                                icon="Delete"
+                                                :aria-label="$t('commons.button.delete')"
+                                                :disabled="form.urlItems.length <= 1"
+                                                @click="form.urlItems.length > 1 && form.urlItems.splice(index, 1)"
+                                            />
+                                            <span class="input-help curl-url-help">{{ $t('cronjob.url') }}</span>
+                                            <span class="input-help curl-header-help">User-Agent</span>
                                         </div>
-                                        <el-button class="mt-2" @click="form.urlItems.push('')">
+                                        <el-button class="mt-2" @click="form.urlItems.push({ url: '', header: '' })">
                                             {{ $t('commons.button.add') }}
                                         </el-button>
                                     </el-form-item>
@@ -599,77 +513,45 @@
                                 </LayoutCol>
                             </el-row>
 
-                            <el-row :gutter="20">
-                                <LayoutCol v-if="isBackup()">
-                                    <el-form-item :label="$t('setting.backupAccount')" prop="sourceAccountItems">
-                                        <el-select multiple v-model="form.sourceAccountItems" @change="changeAccount">
-                                            <div v-for="item in backupOptions" :key="item.id">
-                                                <el-option
-                                                    v-if="item.type !== $t('setting.LOCAL')"
-                                                    :value="item.id"
-                                                    :label="item.name"
-                                                >
-                                                    {{ item.name }}
-                                                    <el-tag class="tagClass" type="primary">{{ item.type }}</el-tag>
-                                                </el-option>
-                                                <el-option v-else :value="item.id" :label="item.type" />
-                                            </div>
-                                        </el-select>
-                                        <span class="input-help logText">
-                                            {{ $t('cronjob.targetHelper') }}
-                                            <el-link
-                                                class="link"
-                                                icon="Position"
-                                                @click="goRouter('/settings/backupaccount')"
-                                                type="primary"
-                                            >
-                                                {{ $t('firewall.quickJump') }}
-                                            </el-link>
-                                        </span>
-                                    </el-form-item>
-                                </LayoutCol>
-                                <LayoutCol v-if="isBackup()">
-                                    <el-form-item :label="$t('cronjob.default_download_path')" prop="downloadAccountID">
-                                        <el-select v-model="form.downloadAccountID">
-                                            <div v-for="item in accountOptions" :key="item.id">
-                                                <el-option
-                                                    v-if="item.type !== $t('setting.LOCAL')"
-                                                    :value="item.id"
-                                                    :label="item.name"
-                                                >
-                                                    {{ item.name }}
-                                                    <el-tag class="tagClass" type="primary">{{ item.type }}</el-tag>
-                                                </el-option>
-                                                <el-option v-else :value="item.id" :label="item.type" />
-                                            </div>
-                                        </el-select>
-                                    </el-form-item>
-                                </LayoutCol>
-                            </el-row>
-
-                            <el-row :gutter="20">
-                                <LayoutCol v-if="isBackup() && !isDatabase()">
-                                    <el-form-item :label="$t('setting.compressPassword')" prop="secret">
-                                        <el-input type="password" show-password v-model="form.secret" />
-                                    </el-form-item>
-                                </LayoutCol>
+                            <el-row v-if="supportsCompression()" :gutter="20">
                                 <LayoutCol>
-                                    <el-form-item :label="$t('cronjob.retainCopies')" prop="retainCopies">
-                                        <el-input-number
-                                            class="selectClass"
-                                            :min="1"
-                                            :precision="0"
-                                            step-strictly
-                                            :step="1"
-                                            v-model.number="form.retainCopies"
-                                        />
-                                        <span v-if="isBackup()" class="input-help">
-                                            {{ $t('cronjob.retainCopiesHelper1') }}
-                                        </span>
-                                        <span v-else class="input-help">{{ $t('cronjob.retainCopiesHelper') }}</span>
+                                    <el-form-item :label="$t('file.compressType')" prop="compressType" required>
+                                        <el-select
+                                            v-model="form.compressType"
+                                            class="w-full"
+                                            @change="form.secret = ''"
+                                        >
+                                            <el-option
+                                                v-for="format in CompressType"
+                                                :key="format"
+                                                :label="format"
+                                                :value="format"
+                                            />
+                                        </el-select>
                                     </el-form-item>
                                 </LayoutCol>
                             </el-row>
+                            <BackupStorageFields
+                                v-model:accounts="form.sourceAccountItems"
+                                v-model:default-account="form.downloadAccountID"
+                                v-model:password="form.secret"
+                                v-model:retain-copies="form.retainCopies"
+                                :options="backupOptions"
+                                :fields="{
+                                    accounts: 'sourceAccountItems',
+                                    defaultAccount: 'downloadAccountID',
+                                    password: 'secret',
+                                    retainCopies: 'retainCopies',
+                                }"
+                                :show-accounts="isBackup()"
+                                :show-password="
+                                    supportsCompression()
+                                        ? form.compressType === 'tar.gz'
+                                        : isBackup() && form.type !== 'database'
+                                "
+                                :show-retention="form.type !== 'websiteStartStop'"
+                                @accounts-change="changeAccount"
+                            />
                             <el-row :gutter="20">
                                 <LayoutCol :span="20" v-if="hasExclusionRules()">
                                     <el-form-item :label="$t('cronjob.exclusionRules')" prop="exclusionRules">
@@ -689,10 +571,23 @@
                             <el-row :gutter="20">
                                 <LayoutCol :span="20">
                                     <el-form-item prop="hasAlert">
-                                        <el-checkbox v-model="form.hasAlert" :label="$t('xpack.alert.isAlert')" />
+                                        <el-checkbox
+                                            v-model="executionForm.hasAlert"
+                                            :label="$t('xpack.alert.isAlert')"
+                                        />
                                         <span class="input-help">{{ $t('xpack.alert.alertNotificationHelper') }}</span>
+                                        <span
+                                            v-if="
+                                                isClusterBackup &&
+                                                executionForm.hasAlert &&
+                                                !clusterAlertOptions?.available
+                                            "
+                                            class="input-help"
+                                        >
+                                            {{ $t('xpack.cluster.planAlertUnavailable') }}
+                                        </span>
 
-                                        <span class="input-help logText" v-if="form.hasAlert && !isProductPro">
+                                        <span class="input-help logText" v-if="executionForm.hasAlert && !isProductPro">
                                             {{ $t('xpack.alert.licenseHelper') }}
                                             <el-link class="link" @click="toUpload" type="primary">
                                                 {{ $t('license.levelUpPro') }}
@@ -701,10 +596,10 @@
                                     </el-form-item>
                                 </LayoutCol>
                             </el-row>
-                            <el-row :gutter="20" v-if="form.hasAlert">
+                            <el-row :gutter="20" v-if="executionForm.hasAlert">
                                 <LayoutCol>
                                     <el-form-item :label="$t('xpack.alert.alertTriggerMode')" prop="alertTriggerMode">
-                                        <el-select class="selectClass" v-model="form.alertTriggerMode">
+                                        <el-select class="selectClass" v-model="executionForm.alertTriggerMode">
                                             <el-option
                                                 v-for="item in cronjobAlertModes"
                                                 :key="item.value"
@@ -719,13 +614,13 @@
                                 <LayoutCol>
                                     <el-form-item
                                         :label="$t('xpack.alert.alertMethod')"
-                                        v-if="form.hasAlert"
+                                        v-if="executionForm.hasAlert"
                                         prop="alertMethodItems"
                                     >
                                         <el-select
                                             class="selectClass"
                                             popper-class="alert-config-method-dropdown"
-                                            v-model="form.alertMethodItems"
+                                            v-model="executionForm.alertMethodItems"
                                             multiple
                                             cleanable
                                             collapse-tags
@@ -768,7 +663,7 @@
                                 <LayoutCol>
                                     <el-form-item
                                         prop="alertCount"
-                                        v-if="form.hasAlert"
+                                        v-if="executionForm.hasAlert"
                                         :label="$t('xpack.alert.alertCount')"
                                     >
                                         <el-input-number
@@ -777,7 +672,7 @@
                                             :precision="0"
                                             step-strictly
                                             :step="1"
-                                            v-model.number="form.alertCount"
+                                            v-model.number="executionForm.alertCount"
                                         />
                                         <span class="input-help">{{ $t('xpack.alert.alertCountHelper') }}</span>
                                     </el-form-item>
@@ -787,7 +682,7 @@
 
                         <el-card class="mt-5">
                             <el-row :gutter="20">
-                                <LayoutCol :span="20" v-if="hasIgnore()">
+                                <LayoutCol :span="20" v-if="!isClusterBackup && hasIgnore()">
                                     <el-form-item>
                                         <el-checkbox v-model="form.ignoreErr" :label="$t('cronjob.ignoreErr')" />
                                         <span class="input-help">{{ $t('cronjob.ignoreErrHelper') }}</span>
@@ -795,9 +690,13 @@
                                 </LayoutCol>
                                 <LayoutCol>
                                     <el-form-item :label="$t('cronjob.timeout')" prop="timeoutItem">
-                                        <el-input type="number" class="selectClass" v-model.number="form.timeoutItem">
+                                        <el-input
+                                            type="number"
+                                            class="selectClass"
+                                            v-model.number="executionForm.timeoutItem"
+                                        >
                                             <template #append>
-                                                <el-select v-model="form.timeoutUnit" style="width: 80px">
+                                                <el-select v-model="executionForm.timeoutUnit" style="width: 80px">
                                                     <el-option :label="$t('commons.units.second')" value="s" />
                                                     <el-option :label="$t('commons.units.minute')" value="m" />
                                                     <el-option :label="$t('commons.units.hour')" value="h" />
@@ -811,10 +710,11 @@
                                         <el-input-number
                                             class="selectClass"
                                             :min="0"
+                                            :max="isClusterBackup ? clusterRetryLimit : undefined"
                                             :precision="0"
                                             step-strictly
                                             :step="1"
-                                            v-model.number="form.retryTimes"
+                                            v-model.number="executionForm.retryTimes"
                                         />
                                         <span class="input-help">{{ $t('cronjob.retryTimesHelper') }}</span>
                                     </el-form-item>
@@ -823,10 +723,15 @@
                         </el-card>
 
                         <el-form-item class="mt-5">
-                            <el-button :disabled="loading" @click="goBack">
+                            <el-button :disabled="isClusterBackup ? clusterBackupSaving : loading" @click="goBack">
                                 {{ $t('commons.button.back') }}
                             </el-button>
-                            <el-button :disabled="loading" type="primary" @click="onSubmit(formRef)">
+                            <el-button
+                                :disabled="!canSubmitTask"
+                                :loading="isClusterBackup && clusterBackupSaving"
+                                type="primary"
+                                @click="submitTask"
+                            >
                                 {{ $t('commons.button.confirm') }}
                             </el-button>
                         </el-form-item>
@@ -848,56 +753,128 @@ import CodemirrorPro from '@/components/codemirror-pro/index.vue';
 import InputTag from '@/components/input-tag/index.vue';
 import LayoutCol from '@/components/layout-col/form.vue';
 import CleanLogConfig from '@/views/cronjob/cronjob/config/clean-log.vue';
-import { reactive, ref, computed, onMounted } from 'vue';
-import { Rules } from '@/global/form-rules';
+import CronSchedule from '@/views/cronjob/cronjob/config/cron-schedule.vue';
+import { computed, defineAsyncComponent, reactive, ref, watch } from 'vue';
+import { checkNumberRange, Rules } from '@/global/form-rules';
 import { listBackupOptions } from '@/api/modules/backup';
 import i18n from '@/lang';
 import { ElForm } from 'element-plus';
 import { Cronjob } from '@/api/interface/cronjob';
-import { addCronjob, editCronjob, loadCronjobInfo, loadNextHandle, loadScriptOptions } from '@/api/modules/cronjob';
+import { addCronjob, editCronjob, loadCronjobInfo, loadScriptOptions } from '@/api/modules/cronjob';
 import { listDbItems } from '@/api/modules/database';
-import { getWebsiteOptions } from '@/api/modules/website';
+import WebsiteSelection from './website-selection.vue';
 import { MsgError, MsgSuccess } from '@/utils/message';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { listContainer } from '@/api/modules/container';
 import { Database } from '@/api/interface/database';
+import type { App } from '@/api/interface/app';
 import { listAppInstalled } from '@/api/modules/app';
 import { Alert } from '@/api/interface/alert';
 import { ListAlertConfigs } from '@/api/modules/alert';
 import {
     loadDefaultSpec,
     loadDefaultSpecCustom,
-    specOptions,
     transObjToSpec,
     transSpecToObj,
-    weekOptions,
     cronjobTypes,
     loadMysqlArgs,
 } from '../helper';
 import { loadUsers } from '@/api/modules/toolbox';
 import { loadContainerUsers } from '@/api/modules/container';
 import { useGlobalStore } from '@/composables/useGlobalStore';
+import { usePlatform } from '@/composables/usePlatform';
 import LicenseImport from '@/components/license-import/index.vue';
+import { CompressType } from '@/enums/files';
+import BackupStorageFields from './backup-storage-fields.vue';
 import { splitTimeFromSecond, transferTimeToSecond } from '@/utils/validate';
 import { getGroupList } from '@/api/modules/group';
-import { routerToName, routerToPath } from '@/utils/router';
+import type { Group } from '@/api/interface/group';
+import { routerToPath } from '@/utils/router';
 import { loadBaseDir } from '@/api/modules/setting';
 import { getAlertConfigDisplayName } from '@/views/setting/alert/setting/drawer/secret-field';
 import { cronjobAlertModes, normalizeCronjobAlertMode } from '@/utils/cronjob-alert';
+import { hasManagePermissionAccess } from '@/utils/permission';
+import {
+    clusterBackupTaskType,
+    loadClusterBackupCronjobExtension,
+    useClusterBackupCronjob,
+    type ClusterBackupPlan,
+    type ClusterBackupPlanAlertOptions,
+    type ClusterBackupPlanExecutionSettings,
+} from '@/extensions/cronjob';
 const router = useRouter();
+const route = useRoute();
 
-const { docsUrl, isFxplay, isProductPro } = useGlobalStore();
+const { isProductPro } = useGlobalStore();
+const { supports } = usePlatform();
 const licenseRef = ref();
 const scriptFileRef = ref();
 const dirRef = ref();
 const fileRef = ref();
 const loading = ref();
-const nextTimes = ref([]);
 
 const baseDir = ref();
 
-const isCreate = ref();
+const isClusterBackupEdit = computed(() => route.query.type !== undefined);
+const isCreate = computed(() => !route.query.id && !isClusterBackupEdit.value);
 const defaultGroupID = ref();
+const { canManage: canManageClusterBackup } = useClusterBackupCronjob();
+const canManageRegularTask = computed(() => hasManagePermissionAccess('cronjob_view', { nodeAdmin: true }));
+const clusterBackupSelected = ref(false);
+const clusterBackupGroupID = ref<number>();
+const clusterBackupSaving = ref(false);
+const clusterBackupPlan = ref<ClusterBackupPlan>();
+const clusterBackupFormRef = ref<{
+    alertOptions?: ClusterBackupPlanAlertOptions | null;
+    canEdit: boolean;
+    canSave: boolean;
+    submit: (settings: ClusterBackupPlanExecutionSettings) => Promise<boolean>;
+}>();
+const clusterFormDisabled = computed(() => clusterBackupSaving.value || !clusterBackupFormRef.value?.canEdit);
+const clusterAlertOptions = computed(() => clusterBackupFormRef.value?.alertOptions);
+const clusterPlanLoading = ref(false);
+const clusterPlanRetry = ref(0);
+const clusterPlanError = ref('commons.res.notFound');
+const ClusterBackupPlanForm = defineAsyncComponent(async () => {
+    const extension = await loadClusterBackupCronjobExtension();
+    if (!extension) throw new Error('Cluster backup extension is unavailable');
+    return extension.ClusterBackupPlanForm;
+});
+
+watch(
+    [() => route.name, () => route.query.type, () => route.query.id, canManageClusterBackup, clusterPlanRetry],
+    async ([routeName, type, rawID, canManage], _previous, onCleanup) => {
+        clusterBackupPlan.value = undefined;
+        clusterPlanLoading.value = false;
+        clusterPlanError.value = 'commons.res.notFound';
+        if (routeName !== 'CronjobOperate' || type !== clusterBackupTaskType || typeof rawID !== 'string') return;
+        const id = Number(rawID);
+        if (!/^\d+$/.test(rawID) || !Number.isSafeInteger(id) || id < 1) return;
+        if (!canManage) {
+            clusterPlanError.value = 'commons.res.forbidden';
+            return;
+        }
+
+        let current = true;
+        onCleanup(() => (current = false));
+        clusterPlanLoading.value = true;
+        try {
+            const extension = await loadClusterBackupCronjobExtension();
+            const plan = await extension?.getClusterBackupPlan(id);
+            if (!current) return;
+            if (plan?.canManage === false) {
+                clusterPlanError.value = 'commons.res.forbidden';
+            } else {
+                clusterBackupPlan.value = plan;
+            }
+        } catch {
+            if (current) clusterPlanError.value = 'commons.res.serverError';
+        } finally {
+            if (current) clusterPlanLoading.value = false;
+        }
+    },
+    { immediate: true },
+);
 
 const alertConfigs = ref<Alert.AlertConfigInfo[]>([]);
 const loadAlertConfigs = async () => {
@@ -906,11 +883,14 @@ const loadAlertConfigs = async () => {
         alertConfigs.value = res.data?.filter((item: Alert.AlertConfigInfo) => item.type !== 'common') || [];
     } catch {}
 };
-onMounted(() => {
-    loadAlertConfigs();
-});
-
 const alertConfigOptions = computed(() => {
+    if (isClusterBackup.value) {
+        return (clusterAlertOptions.value?.channels ?? []).map(({ id, type, displayName, title }) => {
+            const name = displayName || title;
+            const label = type === 'sms' && name === 'xpack.alert.smsConfig' ? i18n.global.t(name) : name;
+            return { value: String(id), label: label || getConfigTypeLabel(type), type };
+        });
+    }
     return alertConfigs.value
         .filter((c) => c.status === 'Enable' && c.type !== 'common')
         .map((c) => ({
@@ -991,11 +971,13 @@ const getAlertConfigOptionLabel = (c: Alert.AlertConfigInfo): string => {
     }
 };
 
-const form = reactive<Cronjob.CronjobInfo>({
+const defaultForm = (): Cronjob.CronjobInfo & { startTime: string; stopTime: string } => ({
     id: 0,
     name: '',
     type: 'shell',
     groupID: null,
+    startTime: '',
+    stopTime: '',
     specCustom: false,
     spec: '',
     specs: ['0 0 * * *'],
@@ -1019,7 +1001,7 @@ const form = reactive<Cronjob.CronjobInfo>({
     dbType: 'mysql',
     dbName: '',
     url: '',
-    urlItems: [''],
+    urlItems: [{ url: '', header: '' }],
     isDir: true,
     files: [],
     sourceDir: '',
@@ -1045,6 +1027,7 @@ const form = reactive<Cronjob.CronjobInfo>({
     timeoutUnit: 's',
     status: '',
     secret: '',
+    compressType: 'tar.gz',
     hasAlert: false,
     alertCount: 3,
     alertTriggerMode: 'failed',
@@ -1056,20 +1039,105 @@ const form = reactive<Cronjob.CronjobInfo>({
     args: '',
     argItems: [],
 });
+const form = reactive(defaultForm());
 
-const search = async () => {
+const isClusterBackup = computed(
+    () =>
+        isClusterBackupEdit.value ||
+        (isCreate.value &&
+            canManageClusterBackup.value &&
+            (clusterBackupSelected.value || !canManageRegularTask.value)),
+);
+const clusterTimeoutLimit = 86400;
+const clusterRetryLimit = 10;
+const clusterExecutionForm = reactive({
+    type: clusterBackupTaskType,
+    name: '',
+    hasAlert: false,
+    alertCount: 3,
+    alertTriggerMode: normalizeCronjobAlertMode(undefined),
+    alertMethodItems: [] as string[],
+    timeoutItem: 3600,
+    timeoutUnit: 's',
+    retryTimes: 3,
+});
+const executionForm = computed(() => (isClusterBackup.value ? clusterExecutionForm : form));
+const clusterTimeout = computed(() =>
+    Number(transferTimeToSecond(`${clusterExecutionForm.timeoutItem}${clusterExecutionForm.timeoutUnit}`)),
+);
+const isClusterPlanAlertEnabled = (plan?: ClusterBackupPlan) => (plan?.alertCount ?? 0) > 0 && !plan?.alertDisabled;
+
+watch([isClusterBackup, clusterBackupPlan], ([clusterMode, plan]) => {
+    clusterExecutionForm.name = clusterMode ? (plan?.name ?? '') : '';
+    clusterBackupGroupID.value = plan?.groupID || undefined;
+    if (!clusterMode) return;
+    const { timeItem, timeUnit } = plan
+        ? splitTimeFromSecond(plan.timeout || clusterTimeoutLimit)
+        : { timeItem: 3600, timeUnit: 's' };
+    Object.assign(clusterExecutionForm, {
+        hasAlert: isClusterPlanAlertEnabled(plan),
+        alertCount: plan?.alertCount || 3,
+        alertTriggerMode: normalizeCronjobAlertMode(plan?.alertTriggerMode),
+        alertMethodItems: plan?.alertMethod?.split(',').filter(Boolean) ?? [],
+        timeoutItem: timeItem,
+        timeoutUnit: timeUnit,
+        retryTimes: plan ? (plan.retryTimes ?? 0) : 3,
+    });
+});
+
+const taskGroupID = computed({
+    get: () => (isClusterBackup.value ? (clusterBackupGroupID.value ?? defaultGroupID.value) : form.groupID),
+    set: (groupID: number | undefined) => {
+        if (isClusterBackup.value) clusterBackupGroupID.value = groupID || undefined;
+        else form.groupID = groupID;
+    },
+});
+const canSubmitTask = computed(() =>
+    isClusterBackup.value
+        ? canManageClusterBackup.value && Boolean(clusterBackupFormRef.value?.canSave)
+        : !loading.value && canManageRegularTask.value && (form.type !== 'ntp' || supports('hostSettings')),
+);
+const pageTitle = computed(() => {
+    if (isCreate.value) return i18n.global.t('commons.button.create');
+    const name = isClusterBackupEdit.value ? clusterBackupPlan.value?.name : form.name;
+    return [i18n.global.t('commons.button.edit'), name].filter(Boolean).join(' - ');
+});
+const selectedTaskType = computed({
+    get: () => (isClusterBackup.value ? clusterBackupTaskType : form.type),
+    set(type: string) {
+        if (type === clusterBackupTaskType) {
+            clusterBackupSelected.value = canManageClusterBackup.value;
+            return;
+        }
+        if (!canManageRegularTask.value) return;
+        clusterBackupSelected.value = false;
+        if (type === form.type) return;
+        form.type = type;
+        changeType();
+    },
+});
+
+const search = async (isCurrent: () => boolean) => {
     if (!isCreate.value) {
         loading.value = true;
         await loadCronjobInfo(form.id)
             .then((res) => {
+                if (!isCurrent()) return;
                 loading.value = false;
                 form.name = res.data.name;
                 form.groupID = res.data.groupID || defaultGroupID.value;
                 form.type = res.data.type;
                 form.specCustom = res.data.specCustom;
                 form.spec = res.data.spec;
+                if (form.type === 'websiteStartStop') {
+                    const times = res.data.spec.split('&&').map((spec) => {
+                        const [minute, hour] = spec.split(' ');
+                        return `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`;
+                    });
+                    [form.startTime, form.stopTime] = times;
+                }
                 form.specs = res.data.specs || [];
-                if (!form.specCustom && form.spec) {
+                if (form.type !== 'websiteStartStop' && !form.specCustom && form.spec) {
                     let objs = [];
                     for (const item of res.data.spec.split('&&')) {
                         objs.push(transSpecToObj(item));
@@ -1082,7 +1150,12 @@ const search = async () => {
 
                 form.script = res.data.script;
                 form.scriptMode = res.data.scriptMode;
-                form.urlItems = res.data.url.split(',') || [];
+                form.urlItems =
+                    res.data.urlItems?.map((item) => ({ ...item })) ??
+                    (res.data.url || '')
+                        .split(',')
+                        .filter(Boolean)
+                        .map((url) => ({ url, header: '' }));
 
                 form.containerName = res.data.containerName;
                 form.user = res.data.user;
@@ -1145,6 +1218,7 @@ const search = async () => {
                 form.timeoutUnit = item.timeUnit;
 
                 form.secret = res.data.secret;
+                form.compressType = res.data.compressType || 'tar.gz';
                 form.hasAlert = res.data.alertCount > 0;
                 form.alertCount = res.data.alertCount || 3;
                 form.alertTriggerMode = normalizeCronjobAlertMode(res.data.alertTriggerMode);
@@ -1158,13 +1232,13 @@ const search = async () => {
                 form.argItems = res.data.args ? res.data.args.split(',') : [];
             })
             .catch(() => {
-                loading.value = false;
+                if (isCurrent()) loading.value = false;
             });
     }
+    if (!isCurrent()) return;
     loadBackups();
-    loadAppInstalls();
+    loadAppInstalls(isCurrent);
     loadUserOptions(true);
-    loadWebsites();
     loadContainers();
     loadScripts();
     if (form.dbType) {
@@ -1184,13 +1258,13 @@ const goWafIpGroup = async () => {
 };
 
 const containerOptions = ref([]);
-const websiteOptions = ref([]);
-const backupOptions = ref([]);
-const accountOptions = ref([]);
-const appOptions = ref([]);
+const backupOptions = ref<{ value: number; label: string; typeLabel?: string }[]>([]);
+const clusterAppKeys = new Set(['mysql-cluster', 'postgresql-cluster', 'redis-cluster']);
+const appOptions = ref<App.AppInstalledOption[]>([]);
+const backupAppOptions = computed(() => appOptions.value.filter(({ key }) => !clusterAppKeys.has(key)));
 const userOptions = ref([]);
 const scriptOptions = ref([]);
-const groupOptions = ref([]);
+const groupOptions = ref<Group.GroupInfo[]>([]);
 
 const dbInfo = reactive({
     isExist: false,
@@ -1211,7 +1285,7 @@ const verifyUrlItems = () => {
         return false;
     }
     for (const item of form.urlItems) {
-        if (!item) {
+        if (!item.url.trim()) {
             return false;
         }
     }
@@ -1219,6 +1293,10 @@ const verifyUrlItems = () => {
 };
 
 const verifySpec = (rule: any, value: any, callback: any) => {
+    if (form.type === 'websiteStartStop') {
+        callback();
+        return;
+    }
     if (form.specCustom) {
         if (form.specs.length === 0) {
             callback(new Error(i18n.global.t('commons.rule.requiredInput')));
@@ -1342,7 +1420,25 @@ const checkSendCount = (rule: any, value: any, callback: any) => {
     callback();
 };
 
+const websiteTimeOptions = Array.from(
+    { length: 288 },
+    (_, index) => `${String(Math.floor(index / 12)).padStart(2, '0')}:${String((index % 12) * 5).padStart(2, '0')}`,
+);
 const rules = reactive({
+    startTime: [Rules.requiredSelect],
+    stopTime: [
+        Rules.requiredSelect,
+        {
+            validator: (_rule: any, value: string, callback: (error?: Error) => void) => {
+                if (form.type === 'websiteStartStop' && form.startTime && value && value <= form.startTime) {
+                    callback(new Error(i18n.global.t('cronjob.websiteTimeInvalid')));
+                    return;
+                }
+                callback();
+            },
+            trigger: 'change',
+        },
+    ],
     name: [Rules.requiredInput, Rules.noSpace, Rules.linuxName],
     type: [Rules.requiredSelect],
     spec: [
@@ -1369,11 +1465,37 @@ const rules = reactive({
     scopes: [Rules.requiredSelect],
 });
 
+const clusterRules = {
+    ...rules,
+    name: [{ ...Rules.requiredInput, trigger: ['blur', 'change'] }],
+    retryTimes: [Rules.integerNumberWith0, checkNumberRange(0, clusterRetryLimit)],
+    timeoutItem: [
+        Rules.integerNumber,
+        {
+            trigger: 'blur',
+            validator: (_rule: unknown, _value: unknown, callback: (error?: Error) => void) => {
+                if (clusterTimeout.value < 1 || clusterTimeout.value > clusterTimeoutLimit) {
+                    const unitSeconds = Number(transferTimeToSecond(`1${clusterExecutionForm.timeoutUnit}`));
+                    callback(
+                        new Error(i18n.global.t('commons.rule.numberRange', [1, clusterTimeoutLimit / unitSeconds])),
+                    );
+                    return;
+                }
+                callback();
+            },
+        },
+    ],
+};
+
 type FormInstance = InstanceType<typeof ElForm>;
 const formRef = ref<FormInstance>();
 
-const toDoc = () => {
-    window.open(docsUrl.value + '/user_manual/cronjobs/', '_blank', 'noopener,noreferrer');
+watch(selectedTaskType, () => formRef.value?.clearValidate(), { flush: 'post' });
+
+const onWebsiteTimeChange = (field: 'startTime' | 'stopTime') => {
+    if (field === 'startTime' && form.stopTime) {
+        void formRef.value?.validateField('stopTime').catch(() => undefined);
+    }
 };
 
 const loadDir = async (path: string) => {
@@ -1396,23 +1518,18 @@ const loadInstallDir = async () => {
     baseDir.value = pathRes.data;
 };
 
-const loadGroups = async () => {
+const loadGroups = async (isCurrent: () => boolean) => {
     const res = await getGroupList('cronjob');
+    if (!isCurrent()) return;
     groupOptions.value = res.data || [];
-    for (const item of groupOptions.value) {
-        if (item.isDefault) {
-            defaultGroupID.value = item.id;
-            break;
-        }
-    }
+    defaultGroupID.value = groupOptions.value.find((group) => group.isDefault)?.id;
     if (isCreate.value) {
         form.groupID = defaultGroupID.value;
     }
 };
 
-const goBack = () => {
-    routerToName('CronjobItem');
-};
+const cronjobListRoute = { path: '/cronjobs/cronjob' };
+const goBack = () => router.push(cronjobListRoute);
 
 const loadFile = async (path: string) => {
     for (const item of form.files) {
@@ -1423,39 +1540,14 @@ const loadFile = async (path: string) => {
     form.files.push({ val: path });
 };
 
-const hasDay = (item: any) => {
-    return item.specType === 'perMonth' || item.specType === 'perNDay';
-};
-const hasHour = (item: any) => {
-    return item.specType !== 'perHour' && item.specType !== 'perNMinute' && item.specType !== 'perNSecond';
-};
 const isWebsite = () => {
-    return form.type === 'website' || form.type === 'cutWebsiteLog';
+    return form.type === 'website' || form.type === 'cutWebsiteLog' || form.type === 'websiteStartStop';
 };
 const isDir = () => {
     return form.type === 'directory';
 };
-const isDatabase = () => {
-    return form.type === 'database';
-};
 const supportMysqlBackupArgs = () => {
     return ['mysql', 'mysql-cluster', 'mariadb'].includes(form.dbType);
-};
-
-const loadNext = async (spec: any) => {
-    nextTimes.value = [];
-    let specItem = '';
-    if (!form.specCustom) {
-        specItem = transObjToSpec(spec.specType, spec.week, spec.day, spec.hour, spec.minute, spec.second);
-    } else {
-        specItem = spec;
-    }
-    if (!specItem) {
-        MsgError(i18n.global.t('cronjob.cronSpecRule2'));
-        return;
-    }
-    const data = await loadNextHandle(specItem);
-    nextTimes.value = data.data || [];
 };
 
 const loadScripts = async () => {
@@ -1463,9 +1555,18 @@ const loadScripts = async () => {
     scriptOptions.value = res.data || [];
 };
 
+const changeDatabaseType = (dbType: string) => {
+    form.dbNameList = [];
+    form.dbName = '';
+    dbInfo.dbs = [];
+    return loadDatabases(dbType);
+};
+
 const loadDatabases = async (dbType: string) => {
     const data = await listDbItems(dbType);
-    dbInfo.dbs = data.data || [];
+    if (form.dbType === dbType) {
+        dbInfo.dbs = data.data || [];
+    }
 };
 
 const changeType = () => {
@@ -1474,59 +1575,6 @@ const changeType = () => {
     if (form.type === 'cleanLog') {
         form.name = i18n.global.t('cronjob.cleanLog');
     }
-};
-
-const changeSpecType = (index: number) => {
-    let item = form.specObjs[index];
-    switch (item.specType) {
-        case 'perMonth':
-        case 'perNDay':
-            item.day = 3;
-            item.hour = 1;
-            item.minute = 30;
-            break;
-        case 'perWeek':
-            item.week = 1;
-            item.hour = 1;
-            item.minute = 30;
-            break;
-        case 'perDay':
-        case 'perNHour':
-            item.hour = 2;
-            item.minute = 30;
-            break;
-        case 'perHour':
-        case 'perNMinute':
-            item.minute = 30;
-            break;
-        case 'perNSecond':
-            item.second = 30;
-            break;
-    }
-};
-
-const handleSpecAdd = () => {
-    let item = {
-        specType: 'perWeek',
-        week: 1,
-        day: 0,
-        hour: 1,
-        minute: 30,
-        second: 0,
-    };
-    form.specObjs.push(item);
-};
-
-const handleSpecCustomAdd = () => {
-    form.specs.push('');
-};
-
-const handleSpecDelete = (index: number) => {
-    form.specObjs.splice(index, 1);
-};
-
-const handleSpecCustomDelete = (index: number) => {
-    form.specs.splice(index, 1);
 };
 
 const handleFileDelete = (index: number) => {
@@ -1542,10 +1590,16 @@ const loadBackups = async () => {
         if (item.id === 0) {
             continue;
         }
-        if (item.type == 'LOCAL') {
+        if (item.type === 'LOCAL') {
             local = item.id;
+            backupOptions.value.push({ value: item.id, label: i18n.global.t('setting.LOCAL') });
+        } else {
+            backupOptions.value.push({
+                value: item.id,
+                label: item.name,
+                typeLabel: i18n.global.t('setting.' + item.type),
+            });
         }
-        backupOptions.value.push({ id: item.id, type: i18n.global.t('setting.' + item.type), name: item.name });
     }
     if (!form.sourceAccountItems) {
         form.sourceAccountItems = local === 0 ? [local] : [];
@@ -1553,26 +1607,12 @@ const loadBackups = async () => {
     changeAccount();
 };
 
-const changeAccount = async () => {
-    accountOptions.value = [];
-    let isInAccounts = false;
-    for (const item of backupOptions.value) {
-        let exist = false;
-        for (const ac of form.sourceAccountItems) {
-            if (item.id == ac) {
-                exist = true;
-                break;
-            }
-        }
-        if (exist) {
-            if (item.id === form.downloadAccountID) {
-                isInAccounts = true;
-            }
-            accountOptions.value.push(item);
-        }
-    }
-    if (!isInAccounts) {
-        form.downloadAccountID = form.sourceAccountItems.length === 0 ? undefined : form.sourceAccountItems[0];
+const changeAccount = () => {
+    const selectedDefault = backupOptions.value.some(
+        ({ value }) => value === form.downloadAccountID && form.sourceAccountItems.includes(value),
+    );
+    if (!selectedDefault) {
+        form.downloadAccountID = form.sourceAccountItems[0];
     }
 };
 
@@ -1592,20 +1632,26 @@ const loadUserOptions = async (isInit: boolean) => {
     }
 };
 
-const loadAppInstalls = async () => {
+const loadAppInstalls = async (isCurrent: () => boolean) => {
     const res = await listAppInstalled();
+    if (!isCurrent()) return;
     appOptions.value = res.data || [];
-};
-
-const loadWebsites = async () => {
-    const res = await getWebsiteOptions({});
-    websiteOptions.value = res.data || [];
+    if (form.type === 'app') {
+        const clusterIds = new Set(
+            appOptions.value.filter(({ key }) => clusterAppKeys.has(key)).map(({ id }) => `${id}`),
+        );
+        form.appIdList = form.appIdList.filter((id) => !clusterIds.has(id));
+    }
 };
 
 const loadContainers = async () => {
     const res = await listContainer();
     containerOptions.value = res.data || [];
 };
+
+function supportsCompression() {
+    return ['directory', 'log', 'cutWebsiteLog'].includes(form.type);
+}
 
 function isBackup() {
     return (
@@ -1636,12 +1682,32 @@ function hasScript() {
 }
 
 const onSubmit = async (formEl: FormInstance | undefined) => {
+    if (!formEl || loading.value || !canManageRegularTask.value || isClusterBackup.value) return;
+    const taskRoute = route.fullPath;
     let specs = [];
     if (form.type === 'curl' && (form.urlItems.length === 0 || !verifyUrlItems())) {
         MsgError(i18n.global.t('cronjob.urlHelper'));
         return;
     }
-    if (!form.specCustom) {
+    if (form.type === 'curl' && form.urlItems.some((item) => /[\r\n\0]/.test(item.header))) {
+        MsgError(i18n.global.t('cronjob.userAgentInvalid'));
+        return;
+    }
+    if (form.type === 'websiteStartStop') {
+        if (
+            !websiteTimeOptions.includes(form.startTime) ||
+            !websiteTimeOptions.includes(form.stopTime) ||
+            form.startTime >= form.stopTime
+        ) {
+            MsgError(i18n.global.t('cronjob.websiteTimeInvalid'));
+            return;
+        }
+        form.specCustom = false;
+        specs = [form.startTime, form.stopTime].map((time) => {
+            const [hour, minute] = time.split(':').map(Number);
+            return `${minute} ${hour} * * *`;
+        });
+    } else if (!form.specCustom) {
         for (const item of form.specObjs) {
             const itemSpec = transObjToSpec(item.specType, item.week, item.day, item.hour, item.minute, item.second);
             if (itemSpec === '') {
@@ -1660,13 +1726,12 @@ const onSubmit = async (formEl: FormInstance | undefined) => {
         }
         form.sourceDir = files.join(',');
     }
-    form.url = form.urlItems.join(',');
+    form.url = form.urlItems.map((item) => item.url.trim()).join(',');
     form.sourceAccountIDs = form.sourceAccountItems.join(',');
     form.spec = specs.join('&&');
     form.args = form.argItems.join(',');
-    if (!formEl) return;
     formEl.validate(async (valid) => {
-        if (!valid) return;
+        if (!valid || route.fullPath !== taskRoute || !canManageRegularTask.value || isClusterBackup.value) return;
         if (!form.inContainer) {
             form.containerName = '';
         }
@@ -1697,61 +1762,122 @@ const onSubmit = async (formEl: FormInstance | undefined) => {
         }
 
         MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));
-        goBack();
+        await goBack();
     });
+};
+
+const submitTask = async () => {
+    if (!canSubmitTask.value) return;
+    if (!isClusterBackup.value) {
+        await onSubmit(formRef.value);
+        return;
+    }
+    const editor = clusterBackupFormRef.value;
+    const editRoute = route.fullPath;
+    const valid = await formRef.value?.validate().catch(() => false);
+    if (
+        !valid ||
+        !editor ||
+        route.fullPath !== editRoute ||
+        clusterBackupFormRef.value !== editor ||
+        !canSubmitTask.value
+    ) {
+        return;
+    }
+    const { hasAlert, alertCount, alertMethodItems, alertTriggerMode, retryTimes } = clusterExecutionForm;
+    const currentPlan = clusterBackupPlan.value;
+    const alertMethod = alertMethodItems.join(',');
+    const alertChanged =
+        hasAlert !== isClusterPlanAlertEnabled(currentPlan) ||
+        (hasAlert &&
+            (alertCount !== currentPlan?.alertCount ||
+                alertMethod !== currentPlan?.alertMethod ||
+                alertTriggerMode !== currentPlan?.alertTriggerMode));
+    if (hasAlert && alertChanged) {
+        if (!clusterAlertOptions.value?.available) {
+            MsgError(i18n.global.t('xpack.cluster.planAlertUnavailable'));
+            return;
+        }
+        const unavailableMethod = alertMethodItems.find(
+            (method) => !alertConfigOptions.value.some(({ value }) => value === method),
+        );
+        if (unavailableMethod) {
+            MsgError(i18n.global.t('xpack.alert.methodInvalid', [unavailableMethod]));
+            return;
+        }
+    }
+    const settings: ClusterBackupPlanExecutionSettings = {
+        timeout: clusterTimeout.value,
+        retryTimes,
+    };
+    if (alertChanged) {
+        settings.alertDisabled = !hasAlert;
+        if (hasAlert) Object.assign(settings, { alertCount, alertMethod, alertTriggerMode });
+    }
+    const saved = await editor.submit(settings);
+    if (saved && clusterBackupFormRef.value === editor) {
+        MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));
+        await goBack();
+    }
 };
 
 const toUpload = () => {
     licenseRef.value.acceptParams();
 };
 
-onMounted(() => {
-    if (router.currentRoute.value.query.id) {
-        isCreate.value = false;
-        form.id = Number(router.currentRoute.value.query.id);
-    } else {
-        isCreate.value = true;
-    }
-    loadGroups();
-    search();
-    loadInstallDir();
-});
+watch(
+    [() => route.name, () => route.query.type, () => route.query.id],
+    ([routeName, type], _previous, onCleanup) => {
+        if (routeName !== 'CronjobOperate') return;
+        let current = true;
+        onCleanup(() => (current = false));
+        void loadGroups(() => current).catch(() => {});
+        if (type !== undefined) return;
+        clusterBackupSelected.value = false;
+        Object.assign(form, defaultForm());
+        loading.value = false;
+        if (isClusterBackup.value) return;
+        if (!isCreate.value) form.id = Number(route.query.id);
+
+        loadAlertConfigs();
+        search(() => current);
+        loadInstallDir();
+    },
+    { immediate: true },
+);
 </script>
 <style scoped lang="scss">
-.specClass {
-    width: 17% !important;
-    margin-left: 20px;
-    .append {
-        margin-left: -10px;
-        width: 30px;
-    }
+.curl-url-group {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 12px;
+    width: 100%;
+    margin-top: 8px;
 }
-@media only screen and (max-width: 1000px) {
-    .specClass {
-        width: 100% !important;
-        margin-top: 20px;
-        margin-left: 0;
-        .append {
-            width: 43px;
+.curl-url-help {
+    grid-column: 1;
+}
+.curl-header-help {
+    grid-column: 2;
+}
+@media only screen and (max-width: 600px) {
+    .curl-url-group {
+        grid-template-columns: minmax(0, 1fr) auto;
+        > :first-child {
+            grid-column: 1 / -1;
+            grid-row: 1;
+        }
+        .curl-url-help {
+            grid-column: 1 / -1;
+            grid-row: 2;
+        }
+        .curl-header-help {
+            grid-column: 1;
         }
     }
 }
-.specTypeClass {
-    width: 22% !important;
-}
-@media only screen and (max-width: 1000px) {
-    .specTypeClass {
-        width: 100% !important;
-    }
-}
-.specCustom {
-    width: 80%;
-}
-@media only screen and (max-width: 1000px) {
-    .specCustom {
-        width: 100% !important;
-    }
-}
+
 .selectClass {
     width: 100%;
     padding-left: 0px;
@@ -1802,13 +1928,6 @@ onMounted(() => {
 }
 .el-card {
     border: 1px solid var(--el-border-color-light) !important;
-}
-.divider {
-    display: block;
-    height: 1px;
-    width: 100%;
-    margin: 3px 0;
-    border-top: 1px var(--el-border-color) var(--el-border-style);
 }
 
 .option-wrapper {

@@ -95,7 +95,7 @@ func RunDockerExec(timeout time.Duration, containerName string, args ...string) 
 }
 
 func (c *CommandHelper) Run(name string, arg ...string) error {
-	_, err := c.run(name, arg...)
+	_, err := c.run(nil, nil, name, arg...)
 	return err
 }
 
@@ -105,7 +105,13 @@ func (c *CommandHelper) RunWithOptionalSudo(name string, arg ...string) error {
 }
 
 func (c *CommandHelper) RunWithStdout(name string, arg ...string) (string, error) {
-	return c.run(name, arg...)
+	return c.run(nil, nil, name, arg...)
+}
+
+// RunWithWriters streams both outputs to the caller without buffering command output in the error.
+func (c *CommandHelper) RunWithWriters(stdout, stderr io.Writer, name string, arg ...string) error {
+	_, err := c.run(stdout, stderr, name, arg...)
+	return err
 }
 
 func (c *CommandHelper) RunWithOptionalSudoAndStdout(name string, arg ...string) (string, error) {
@@ -163,10 +169,7 @@ func (c *CommandHelper) RunPipe(commands ...PipeCommand) (string, error) {
 			_ = outputFile.Close()
 		}
 	}()
-	if err := connectPipeCommands(cmds, lastStdout, lastStderr, pipeStderr); err != nil {
-		return "", err
-	}
-	if err := startPipeCommands(cmds); err != nil {
+	if err := startPipeCommands(cmds, lastStdout, lastStderr, pipeStderr); err != nil {
 		return handleErrString(stdout.String(), stderr.String(), c.IgnoreExist1, err)
 	}
 
@@ -194,10 +197,7 @@ func (c *CommandHelper) RunPipeToFile(outputFile string, commands ...PipeCommand
 	defer func() { _ = file.Close() }()
 
 	stderr := &lockedBuffer{limit: maxStreamOutputCapture}
-	if err := connectPipeCommands(cmds, file, stderr, stderr); err != nil {
-		return "", err
-	}
-	if err := startPipeCommands(cmds); err != nil {
+	if err := startPipeCommands(cmds, file, stderr, stderr); err != nil {
 		return handleErrString("", stderr.String(), c.IgnoreExist1, err)
 	}
 
@@ -260,22 +260,24 @@ func (c *CommandHelper) buildPipeCommands(ctx context.Context, commands []PipeCo
 	return cmds
 }
 
-func connectPipeCommands(cmds []*exec.Cmd, stdout, stderr, pipeStderr io.Writer) error {
+func startPipeCommands(cmds []*exec.Cmd, stdout, stderr, pipeStderr io.Writer) error {
 	for i := 0; i < len(cmds)-1; i++ {
-		pipe, err := cmds[i].StdoutPipe()
+		reader, writer, err := os.Pipe()
 		if err != nil {
 			return err
 		}
-		cmds[i+1].Stdin = pipe
+		// Close both parent copies before Wait. A retained reader can block
+		// the producer indefinitely when the consumer exits early.
+		defer reader.Close()
+		defer writer.Close()
+		cmds[i].Stdout = writer
+		cmds[i+1].Stdin = reader
 		cmds[i].Stderr = pipeStderr
 	}
 	last := cmds[len(cmds)-1]
 	last.Stdout = stdout
 	last.Stderr = stderr
-	return nil
-}
 
-func startPipeCommands(cmds []*exec.Cmd) error {
 	for i := len(cmds) - 1; i >= 0; i-- {
 		if err := cmds[i].Start(); err != nil {
 			killStarted(cmds[i+1:])
@@ -308,7 +310,7 @@ func waitPipeCommands(ctx context.Context, cmds []*exec.Cmd) error {
 	}
 }
 
-func (c *CommandHelper) run(name string, arg ...string) (string, error) {
+func (c *CommandHelper) run(stdoutWriter, stderrWriter io.Writer, name string, arg ...string) (string, error) {
 	var cmd *exec.Cmd
 	var newContext context.Context
 	var cancel context.CancelFunc
@@ -349,7 +351,9 @@ func (c *CommandHelper) run(name string, arg ...string) (string, error) {
 	customWriter := &CustomWriter{taskItem: c.taskItem}
 	var stdout, stderr bytes.Buffer
 	var loggerCloser io.Closer
-	if c.taskItem != nil {
+	if stdoutWriter != nil || stderrWriter != nil {
+		cmd.Stdout, cmd.Stderr = stdoutWriter, stderrWriter
+	} else if c.taskItem != nil {
 		cmd.Stdout = io.MultiWriter(&stdout, customWriter)
 		cmd.Stderr = io.MultiWriter(&stderr, customWriter)
 	} else if c.logger != nil {

@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"strings"
 
 	"github.com/1Panel-dev/1Panel/agent/app/dto"
 	"github.com/1Panel-dev/1Panel/agent/app/repo"
 	"github.com/1Panel-dev/1Panel/agent/buserr"
 	"github.com/1Panel-dev/1Panel/agent/constant"
 	"github.com/1Panel-dev/1Panel/agent/global"
+	"github.com/1Panel-dev/1Panel/agent/utils/cmd"
 	"github.com/1Panel-dev/1Panel/agent/utils/encrypt"
 	"github.com/1Panel-dev/1Panel/agent/utils/mysql"
 	"github.com/1Panel-dev/1Panel/agent/utils/mysql/client"
@@ -42,7 +44,7 @@ func NewIDatabaseService() IDatabaseService {
 func (u *DatabaseService) SearchWithPage(search dto.DatabaseSearch) (int64, interface{}, error) {
 	total, dbs, err := databaseRepo.Page(search.Page, search.PageSize,
 		databaseRepo.WithTypeList(search.Type),
-		repo.WithByLikeName(search.Info),
+		repo.WithByLikeNameOrDescription(search.Info),
 		repo.WithOrderRuleBy(search.OrderBy, search.Order),
 		databaseRepo.WithoutByFrom("local"),
 	)
@@ -81,58 +83,67 @@ func (u *DatabaseService) List(dbType string) ([]dto.DatabaseOption, error) {
 			return nil, buserr.WithDetail("ErrStructTransform", err.Error(), nil)
 		}
 		item.Database = db.Name
+		if db.From == "local" && constant.IsClusterApp(db.Type) {
+			item.ClusterInstallID = db.AppInstallID
+		}
 		datas = append(datas, item)
 	}
 	return datas, err
 }
 
-func (u *DatabaseService) LoadItems(dbType string) ([]dto.DatabaseItem, error) {
-	dbs, err := databaseRepo.GetList(databaseRepo.WithTypeList(dbType))
-	var datas []dto.DatabaseItem
-	for _, db := range dbs {
-		if db.Type == constant.AppPostgresql || db.Type == constant.AppPostgresqlCluster {
-			items, _ := postgresqlRepo.List(postgresqlRepo.WithByPostgresqlName(db.Name))
-			for _, item := range items {
-				var dItem dto.DatabaseItem
-				if err := copier.Copy(&dItem, &item); err != nil {
-					continue
-				}
-				dItem.Database = db.Name
-				datas = append(datas, dItem)
-			}
-		} else if db.Type == constant.AppMongodb {
-			items, _ := mongodbRepo.List(mongodbRepo.WithByMongodbName(db.Name))
-			for _, item := range items {
-				var dItem dto.DatabaseItem
-				if err := copier.Copy(&dItem, &item); err != nil {
-					continue
-				}
-				dItem.Database = db.Name
-				datas = append(datas, dItem)
-			}
-		} else {
-			items, _ := mysqlRepo.List(mysqlRepo.WithByMysqlName(db.Name))
-			for _, item := range items {
-				var dItem dto.DatabaseItem
-				if err := copier.Copy(&dItem, &item); err != nil {
-					continue
-				}
-				dItem.Database = db.Name
-				datas = append(datas, dItem)
-			}
-		}
+// listDatabaseItems resolves one backup type without loading database passwords.
+func listDatabaseItems(dbType string, ids []uint) ([]dto.DatabaseItem, error) {
+	var table, instanceColumn string
+	switch dbType {
+	case constant.AppPostgresql, constant.AppPgvector, constant.AppPostgresqlCluster:
+		table, instanceColumn = "database_postgresqls", "postgresql_name"
+	case constant.AppMysql, constant.AppMariaDB, constant.AppMysqlCluster:
+		table, instanceColumn = "database_mysqls", "mysql_name"
+	case constant.AppMongodb:
+		table, instanceColumn = "database_mongodbs", "mongodb_name"
+	default:
+		return nil, buserr.New("ErrInvalidParams")
 	}
-	return datas, err
+	query := global.DB.Table(table+" AS db").
+		Select("db.id, db.name, instance.name AS database, db.`from`").
+		Joins("JOIN databases AS instance ON instance.name = db."+instanceColumn).
+		Where("instance.type = ? AND COALESCE(db.is_delete, false) = false", dbType)
+	if ids != nil {
+		query = query.Where("db.id IN ?", ids)
+	}
+	var items []dto.DatabaseItem
+	err := query.Order("db.id").Scan(&items).Error
+	return items, err
+}
+
+func (u *DatabaseService) LoadItems(dbType string) ([]dto.DatabaseItem, error) {
+	var result []dto.DatabaseItem
+	seen := make(map[string]bool)
+	for _, kind := range strings.Split(dbType, ",") {
+		if kind == "" || seen[kind] {
+			continue
+		}
+		seen[kind] = true
+		items, err := listDatabaseItems(kind, nil)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, items...)
+	}
+	return result, nil
 }
 
 func (u *DatabaseService) CheckDatabase(req dto.DatabaseCreate) bool {
+	if (req.Type == constant.AppMysql || req.Type == constant.AppMariaDB || req.Type == constant.AppPostgresql || req.Type == constant.AppMongodb) && (cmd.CheckIllegal(req.Username, req.Password) || strings.Contains(req.Password, " ")) {
+		return false
+	}
 	if req.Timeout == 0 {
 		req.Timeout = 30
 	}
 	var err error
 	switch req.Type {
 	case constant.AppPostgresql:
-		_, err = postgresql.NewPostgresqlClient(pgclient.DBInfo{
+		pgClient, connectErr := postgresql.NewPostgresqlClient(pgclient.DBInfo{
 			From:      "remote",
 			Address:   req.Address,
 			Port:      req.Port,
@@ -141,6 +152,10 @@ func (u *DatabaseService) CheckDatabase(req dto.DatabaseCreate) bool {
 			Password:  req.Password,
 			Timeout:   req.Timeout,
 		})
+		if connectErr == nil {
+			pgClient.Close()
+		}
+		err = connectErr
 	case constant.AppRedis:
 		_, err = redisclient.NewRedisClient(redisclient.DBInfo{
 			Address:  req.Address,
@@ -156,7 +171,7 @@ func (u *DatabaseService) CheckDatabase(req dto.DatabaseCreate) bool {
 		}
 		err = connectErr
 	case "mysql", "mariadb":
-		_, err = mysql.NewMysqlClient(client.DBInfo{
+		mysqlClient, connectErr := mysql.NewMysqlClient(client.DBInfo{
 			From:     "remote",
 			Address:  req.Address,
 			Port:     req.Port,
@@ -170,6 +185,10 @@ func (u *DatabaseService) CheckDatabase(req dto.DatabaseCreate) bool {
 			SkipVerify: req.SkipVerify,
 			Timeout:    req.Timeout,
 		})
+		if connectErr == nil {
+			mysqlClient.Close()
+		}
+		err = connectErr
 	}
 	if err != nil {
 		global.LOG.Errorf("check database connection failed, err: %v", err)
@@ -180,6 +199,9 @@ func (u *DatabaseService) CheckDatabase(req dto.DatabaseCreate) bool {
 }
 
 func (u *DatabaseService) Create(req dto.DatabaseCreate) error {
+	if (req.Type == constant.AppMysql || req.Type == constant.AppMariaDB || req.Type == constant.AppPostgresql || req.Type == constant.AppMongodb) && (cmd.CheckIllegal(req.Username, req.Password) || strings.Contains(req.Password, " ")) {
+		return buserr.New("ErrCmdIllegal")
+	}
 	if req.Timeout == 0 {
 		req.Timeout = 30
 	}
@@ -192,7 +214,7 @@ func (u *DatabaseService) Create(req dto.DatabaseCreate) error {
 	}
 	switch req.Type {
 	case constant.AppPostgresql:
-		if _, err := postgresql.NewPostgresqlClient(pgclient.DBInfo{
+		pgClient, err := postgresql.NewPostgresqlClient(pgclient.DBInfo{
 			From:      "remote",
 			Address:   req.Address,
 			Port:      req.Port,
@@ -200,9 +222,11 @@ func (u *DatabaseService) Create(req dto.DatabaseCreate) error {
 			Username:  req.Username,
 			Password:  req.Password,
 			Timeout:   req.Timeout,
-		}); err != nil {
+		})
+		if err != nil {
 			return err
 		}
+		pgClient.Close()
 	case constant.AppRedis:
 		if _, err := redisclient.NewRedisClient(redisclient.DBInfo{
 			Address:  req.Address,
@@ -220,7 +244,7 @@ func (u *DatabaseService) Create(req dto.DatabaseCreate) error {
 		defer cancel()
 		defer client.Disconnect(ctx)
 	case "mysql", "mariadb":
-		if _, err := mysql.NewMysqlClient(client.DBInfo{
+		mysqlClient, err := mysql.NewMysqlClient(client.DBInfo{
 			From:     "remote",
 			Address:  req.Address,
 			Port:     req.Port,
@@ -233,9 +257,11 @@ func (u *DatabaseService) Create(req dto.DatabaseCreate) error {
 			ClientCert: req.ClientCert,
 			SkipVerify: req.SkipVerify,
 			Timeout:    req.Timeout,
-		}); err != nil {
+		})
+		if err != nil {
 			return err
 		}
+		mysqlClient.Close()
 	default:
 		return errors.New("database type not supported")
 	}
@@ -294,6 +320,9 @@ func (u *DatabaseService) Delete(req dto.DatabaseDelete) error {
 				return err
 			}
 		} else {
+			if err := databaseUserRepo.Delete(repo.WithByType("postgresql"), databaseUserRepo.WithByDatabase(db.Name)); err != nil && !req.ForceDelete {
+				return err
+			}
 			if err := postgresqlRepo.Delete(context.Background(), postgresqlRepo.WithByPostgresqlName(db.Name)); err != nil && !req.ForceDelete {
 				return err
 			}
@@ -303,9 +332,12 @@ func (u *DatabaseService) Delete(req dto.DatabaseDelete) error {
 }
 
 func (u *DatabaseService) Update(req dto.DatabaseUpdate) error {
+	if (req.Type == constant.AppMysql || req.Type == constant.AppMariaDB || req.Type == constant.AppPostgresql || req.Type == constant.AppMongodb) && (cmd.CheckIllegal(req.Username, req.Password) || strings.Contains(req.Password, " ")) {
+		return buserr.New("ErrCmdIllegal")
+	}
 	switch req.Type {
 	case constant.AppPostgresql:
-		if _, err := postgresql.NewPostgresqlClient(pgclient.DBInfo{
+		pgClient, err := postgresql.NewPostgresqlClient(pgclient.DBInfo{
 			From:      "remote",
 			Address:   req.Address,
 			Port:      req.Port,
@@ -313,9 +345,11 @@ func (u *DatabaseService) Update(req dto.DatabaseUpdate) error {
 			Username:  req.Username,
 			Password:  req.Password,
 			Timeout:   req.Timeout,
-		}); err != nil {
+		})
+		if err != nil {
 			return err
 		}
+		pgClient.Close()
 	case constant.AppRedis:
 		if _, err := redisclient.NewRedisClient(redisclient.DBInfo{
 			Address:  req.Address,
@@ -344,7 +378,7 @@ func (u *DatabaseService) Update(req dto.DatabaseUpdate) error {
 		defer cancel()
 		defer client.Disconnect(ctx)
 	case "mysql", "mariadb":
-		if _, err := mysql.NewMysqlClient(client.DBInfo{
+		mysqlClient, err := mysql.NewMysqlClient(client.DBInfo{
 			From:     "remote",
 			Address:  req.Address,
 			Port:     req.Port,
@@ -357,9 +391,11 @@ func (u *DatabaseService) Update(req dto.DatabaseUpdate) error {
 			ClientCert: req.ClientCert,
 			SkipVerify: req.SkipVerify,
 			Timeout:    req.Timeout,
-		}); err != nil {
+		})
+		if err != nil {
 			return err
 		}
+		mysqlClient.Close()
 	default:
 		return errors.New("database type not supported")
 	}

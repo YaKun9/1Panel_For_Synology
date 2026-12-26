@@ -6,6 +6,7 @@ import (
 	"github.com/1Panel-dev/1Panel/core/cmd/server/conf"
 	"github.com/1Panel-dev/1Panel/core/global"
 	"github.com/1Panel-dev/1Panel/core/i18n"
+	"github.com/1Panel-dev/1Panel/platform"
 	"gopkg.in/yaml.v3"
 
 	"github.com/spf13/cobra"
@@ -33,9 +34,11 @@ var versionCmd = &cobra.Command{
 		config := global.ServerConfig{}
 		if err := yaml.Unmarshal(conf.AppYaml, &config); err != nil {
 			return fmt.Errorf("unmarshal conf.App.Yaml failed, err: %v", err)
-		} else {
-			fmt.Println(i18n.GetMsgByKeyForCmd("SystemMode") + config.Base.Mode)
 		}
+		if platform.IsDSM() {
+			config.Base.Mode = "stable"
+		}
+		fmt.Println(i18n.GetMsgByKeyForCmd("SystemMode") + config.Base.Mode)
 		return nil
 	},
 }

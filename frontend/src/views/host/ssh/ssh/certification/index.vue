@@ -4,23 +4,32 @@
             <div class="mb-4">
                 <el-alert :closable="false">{{ $t('ssh.pubKeyHelper', [currentUser]) }}</el-alert>
             </div>
-            <el-button v-permission v-node-admin type="primary" plain @click="onOpenDialog('create')">
-                {{ $t('commons.button.create') }}
-            </el-button>
-            <el-button v-permission v-node-admin plain @click="onSync()">
-                {{ $t('commons.button.sync') }}
-            </el-button>
-            <el-button v-permission v-node-admin plain :disabled="selects.length === 0" @click="onDelete(null)">
-                {{ $t('commons.button.delete') }}
-            </el-button>
+            <template v-if="canManageSSH">
+                <el-button v-permission v-node-admin type="primary" plain @click="onOpenDialog('create')">
+                    {{ $t('commons.button.create') }}
+                </el-button>
+                <el-button v-permission v-node-admin plain @click="onSync()">
+                    {{ $t('commons.button.sync') }}
+                </el-button>
+                <el-button v-permission v-node-admin plain :disabled="selects.length === 0" @click="onDelete(null)">
+                    {{ $t('commons.button.delete') }}
+                </el-button>
+            </template>
+            <TableSearch
+                class="mt-2"
+                v-model:searchName="searchName"
+                :placeholder="$t('commons.search.nameOrDescription')"
+                @search="search"
+            />
             <ComplexTable
+                :selection-context="() => [searchName]"
                 :pagination-config="paginationConfig"
                 v-model:selects="selects"
                 :data="data"
                 @search="search"
                 :heightDiff="320"
             >
-                <el-table-column type="selection" fix />
+                <el-table-column v-if="canManageSSH" type="selection" fix />
                 <el-table-column :label="$t('commons.table.name')" show-overflow-tooltip prop="name" />
                 <el-table-column :label="$t('ssh.encryptionMode')" prop="encryptionMode" />
                 <el-table-column :label="$t('commons.table.description')" prop="description" />
@@ -101,8 +110,11 @@ import { MsgSuccess } from '@/utils/message';
 import Operate from '@/views/host/ssh/ssh/certification/operate/index.vue';
 import { copyText } from '@/utils/clipboard';
 import { Base64 } from 'js-base64';
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
+import { usePlatform } from '@/composables/usePlatform';
 
+const { supports } = usePlatform();
+const canManageSSH = computed(() => supports('sshSettings'));
 const loading = ref();
 const drawerVisible = ref();
 const data = ref();
@@ -123,7 +135,10 @@ const currentRow = ref();
 const connOpen = ref();
 const currentUser = ref();
 
+const searchName = ref('');
 const acceptParams = async (user: string): Promise<void> => {
+    searchName.value = '';
+    paginationConfig.currentPage = 1;
     search();
     currentUser.value = user || 'root';
     drawerVisible.value = true;
@@ -182,6 +197,7 @@ const onDownload = async (row: Host.RootCertInfo, type: string) => {
 
 const search = async () => {
     let params = {
+        info: searchName.value,
         page: paginationConfig.currentPage,
         pageSize: paginationConfig.pageSize,
     };
@@ -262,6 +278,7 @@ const handleClose = () => {
 const buttons = [
     {
         label: i18n.global.t('commons.button.edit'),
+        show: () => canManageSSH.value,
         permission: true,
         nodeAdmin: true,
         click: (row: Host.RootCertInfo) => {
@@ -277,6 +294,7 @@ const buttons = [
     },
     {
         label: i18n.global.t('commons.button.delete'),
+        show: () => canManageSSH.value,
         permission: true,
         nodeAdmin: true,
         click: (row: Host.RootCertInfo) => {

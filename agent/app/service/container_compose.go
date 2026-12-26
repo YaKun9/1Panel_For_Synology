@@ -2,6 +2,7 @@ package service
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -9,7 +10,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -36,11 +37,7 @@ const composeConfigLabel = "com.docker.compose.project.config_files"
 const composeWorkdirLabel = "com.docker.compose.project.working_dir"
 const composeCreatedBy = "createdBy"
 
-func (u *ContainerService) PageCompose(req dto.SearchWithPage) (int64, interface{}, error) {
-	var (
-		records   []dto.ComposeInfo
-		BackDatas []dto.ComposeInfo
-	)
+func (u *ContainerService) PageCompose(req dto.PageCompose) (int64, interface{}, error) {
 	client, err := docker.NewDockerClient()
 	if err != nil {
 		return 0, nil, err
@@ -139,6 +136,7 @@ func (u *ContainerService) PageCompose(req dto.SearchWithPage) (int64, interface
 		}
 	}
 
+	var records []dto.ComposeInfo
 	for key, value := range mergedMap {
 		value.Name = key
 		composeFiles, err := resolveComposeFiles(value.Workdir, value.ConfigFile)
@@ -147,6 +145,11 @@ func (u *ContainerService) PageCompose(req dto.SearchWithPage) (int64, interface
 		value.IsPinned = pinnedByName[key]
 		records = append(records, value)
 	}
+	total, page := pageComposeRecords(records, req)
+	return total, loadEnv(page), nil
+}
+
+func pageComposeRecords(records []dto.ComposeInfo, req dto.PageCompose) (int64, []dto.ComposeInfo) {
 	if len(req.Info) != 0 {
 		length, count := len(records), 0
 		for count < length {
@@ -169,23 +172,53 @@ func (u *ContainerService) PageCompose(req dto.SearchWithPage) (int64, interface
 			}
 		}
 	}
-	sort.Slice(records, func(i, j int) bool {
-		if records[i].IsPinned != records[j].IsPinned {
-			return records[i].IsPinned
+	orderBy := req.OrderBy
+	if req.Order != constant.OrderAsc && req.Order != constant.OrderDesc {
+		orderBy = ""
+	}
+	slices.SortFunc(records, func(a, b dto.ComposeInfo) int {
+		if a.IsPinned != b.IsPinned {
+			if a.IsPinned {
+				return -1
+			}
+			return 1
 		}
-		return records[i].CreatedAt > records[j].CreatedAt
+		var result int
+		switch orderBy {
+		case "name":
+			result = cmp.Compare(a.Name, b.Name)
+		case "createdAt":
+			result = cmp.Compare(a.CreatedAt, b.CreatedAt)
+		case "state":
+			result = cmp.Compare(composeStatusRank(a), composeStatusRank(b))
+		}
+		if result != 0 {
+			if req.Order == constant.OrderDesc {
+				return -result
+			}
+			return result
+		}
+		if result = cmp.Compare(b.CreatedAt, a.CreatedAt); result != 0 {
+			return result
+		}
+		return cmp.Compare(a.Name, b.Name)
 	})
 	total, start, end := len(records), (req.Page-1)*req.PageSize, req.Page*req.PageSize
 	if start > total {
-		BackDatas = make([]dto.ComposeInfo, 0)
-	} else {
-		if end >= total {
-			end = total
-		}
-		BackDatas = records[start:end]
+		return int64(total), []dto.ComposeInfo{}
 	}
-	listItem := loadEnv(BackDatas)
-	return int64(total), listItem, nil
+	return int64(total), records[start:min(end, total)]
+}
+
+// 与列表徽标的状态对应，升序依次为已停止、部分运行、运行中。
+func composeStatusRank(item dto.ComposeInfo) int {
+	if item.RunningCount == 0 {
+		return 0
+	}
+	if item.RunningCount == item.ContainerCount {
+		return 2
+	}
+	return 1
 }
 
 func (u *ContainerService) TestCompose(req dto.ComposeCreate) (bool, error) {
@@ -494,6 +527,47 @@ func isComposeProjectNameEmptyError(err error) bool {
 		strings.Contains(message, "project name can't be empty")
 }
 
+// Run forced pulls as a task so HTTP timeouts do not hide the rebuild result.
+func rebuildComposeWithPull(req dto.ComposeOperation) error {
+	client, err := docker.NewDockerClient()
+	if err != nil {
+		return err
+	}
+	taskItem, err := task.NewTaskWithOps(req.Name, task.TaskRestart, task.TaskScopeCompose, req.TaskID, 1)
+	if err != nil {
+		_ = client.Close()
+		return err
+	}
+	taskItem.AddSubTaskWithOps(i18n.GetMsgByKey("PullImage"), func(t *task.Task) error {
+		images, err := compose.GetComposeImages(req.Path, req.Name)
+		if err != nil {
+			return err
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), containerUpgradePullTimeout)
+		defer cancel()
+		for _, image := range images {
+			if err := pullImagesContext(ctx, t, client, image); err != nil {
+				return fmt.Errorf("pull image %s failed: %w", image, err)
+			}
+		}
+		return ctx.Err()
+	}, nil, 0, 0)
+	taskItem.AddSubTaskWithOps(i18n.GetMsgByKey("TaskRestart"), func(t *task.Task) error {
+		stdout, err := compose.DownAndUp(req.Path, req.Name)
+		if err != nil {
+			return fmt.Errorf("docker-compose rebuild failed, std: %s, err: %w", stdout, err)
+		}
+		return nil
+	}, nil, 0, 0)
+	go func() {
+		defer client.Close()
+		if err := taskItem.Execute(); err != nil {
+			global.LOG.Error(err)
+		}
+	}()
+	return nil
+}
+
 func (u *ContainerService) ComposeOperation(req dto.ComposeOperation) error {
 	if cmd.CheckIllegal(req.Path, req.Operation) {
 		return buserr.New("ErrCmdIllegal")
@@ -523,6 +597,9 @@ func (u *ContainerService) ComposeOperation(req dto.ComposeOperation) error {
 			return fmt.Errorf("docker-compose up failed, std: %s, err: %v", stdout, err)
 		}
 	} else if req.Operation == "rebuild" {
+		if req.ForcePull {
+			return rebuildComposeWithPull(req)
+		}
 		if stdout, err := compose.DownAndUp(req.Path, req.Name); err != nil {
 			return fmt.Errorf("docker-compose rebuild failed, std: %s, err: %v", stdout, err)
 		}
@@ -608,10 +685,14 @@ func (u *ContainerService) ComposeLogClean(req dto.ComposeLogClean) error {
 	if err != nil {
 		return err
 	}
+	projectName, err := loadComposeProjectNameForLog(list, req.Name, req.Path)
+	if err != nil {
+		return err
+	}
 	ctx := context.Background()
 	for _, item := range list {
 		if name, ok := item.Labels[composeProjectLabel]; ok {
-			if name != req.Name {
+			if name != projectName {
 				continue
 			}
 			containerItem, err := client.ContainerInspect(ctx, item.ID)
@@ -638,10 +719,52 @@ func (u *ContainerService) ComposeLogClean(req dto.ComposeLogClean) error {
 		}
 	}
 	return u.ComposeOperation(dto.ComposeOperation{
-		Name:      req.Name,
+		Name:      projectName,
 		Path:      req.Path,
 		Operation: "restart",
 	})
+}
+
+// loadComposeProjectNameForLog returns the project name that Compose uses for
+// the containers of composePath. Apps and runtimes pass their display name,
+// which can differ from the project name, for example in letter case.
+// An existing project matching name must also match composePath.
+// If several projects use composePath and none of them matches name, it
+// returns an error rather than picking one of them.
+func loadComposeProjectNameForLog(list []container.Summary, name, composePath string) (string, error) {
+	target := filepath.Clean(strings.TrimSpace(primaryComposePath(composePath)))
+	nameExists := false
+	var candidates []string
+	for _, item := range list {
+		projectName := item.Labels[composeProjectLabel]
+		if projectName != "" && projectName == name {
+			nameExists = true
+		}
+		if projectName == "" || slices.Contains(candidates, projectName) {
+			continue
+		}
+		configFile := strings.TrimSpace(primaryComposePath(item.Labels[composeConfigLabel]))
+		if configFile != "" && filepath.Clean(configFile) == target {
+			candidates = append(candidates, projectName)
+		}
+	}
+	if nameExists {
+		if slices.Contains(candidates, name) {
+			return name, nil
+		}
+		return "", fmt.Errorf("cannot verify that compose project %s uses compose file %s", name, target)
+	}
+	switch len(candidates) {
+	case 0:
+		return name, nil
+	case 1:
+		return candidates[0], nil
+	}
+	if normalized := normalizeComposeProjectName(name); slices.Contains(candidates, normalized) {
+		return normalized, nil
+	}
+	slices.Sort(candidates)
+	return "", fmt.Errorf("compose file %s is used by multiple projects (%s), cannot determine the project of %s", target, strings.Join(candidates, ", "), name)
 }
 
 func (u *ContainerService) LoadComposeEnv(name string) (string, error) {

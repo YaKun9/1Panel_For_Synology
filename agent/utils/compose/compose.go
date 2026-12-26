@@ -1,6 +1,8 @@
 package compose
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +18,7 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/utils/cmd"
 	"github.com/1Panel-dev/1Panel/agent/utils/common"
 	"github.com/1Panel-dev/1Panel/agent/utils/docker"
+	"github.com/1Panel-dev/1Panel/platform"
 )
 
 func checkCmd() error {
@@ -38,6 +41,20 @@ func getComposeBaseCmd() (string, []string) {
 	return parts[0], parts[1:]
 }
 
+// CommandArgs keeps the detected executable and Compose prefix separate from
+// file names. Before detection completes, callers historically use docker compose.
+func CommandArgs(command, files string) (string, []string) {
+	command = strings.TrimSpace(command)
+	if command == "docker-compose" || command == platform.DockerCommand("docker-compose") {
+		return command, loadFiles(files)
+	}
+	docker := platform.DockerCommand("docker")
+	if command != docker+" compose" {
+		docker = "docker"
+	}
+	return docker, append([]string{"compose"}, loadFiles(files)...)
+}
+
 func Up(filePath string, projectName ...string) (string, error) {
 	if err := checkCmd(); err != nil {
 		return "", err
@@ -49,12 +66,42 @@ func Up(filePath string, projectName ...string) (string, error) {
 }
 
 func UpWithoutBuild(filePath string, projectName ...string) (string, error) {
+	return upWithoutBuild(filePath, false, projectName...)
+}
+
+func UpWithLocalImage(filePath string, projectName ...string) (string, error) {
+	return upWithoutBuild(filePath, true, projectName...)
+}
+
+func SupportsUpPullPolicy(ctx context.Context) bool {
+	if err := checkCmd(); err != nil {
+		return false
+	}
+	base, extra := getComposeBaseCmd()
+	args := append(append([]string(nil), extra...), "up", "--help")
+	output, err := cmd.NewCommandMgr(cmd.WithContext(ctx), cmd.WithTimeout(5*time.Second)).RunWithStdout(base, args...)
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(output, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 2 && fields[0] == "--pull" && fields[1] == "string" {
+			return true
+		}
+	}
+	return false
+}
+
+func upWithoutBuild(filePath string, localImageOnly bool, projectName ...string) (string, error) {
 	if err := checkCmd(); err != nil {
 		return "", err
 	}
 	base, extra := getComposeBaseCmd()
 	args := appendProjectName(append([]string(nil), extra...), projectName)
 	args = append(args, upArgs(filePath, true)...)
+	if localImageOnly {
+		args = append(args, "--pull", "never")
+	}
 	return cmd.NewCommandMgr(cmd.WithTimeout(20*time.Minute)).RunWithStdout(base, args...)
 }
 
@@ -104,6 +151,7 @@ func pullComposeImages(filePath string, forcePull bool, task *task.Task, project
 	if err != nil {
 		return err
 	}
+	defer dockerCLi.Close()
 	for _, image := range images {
 		if !forcePull {
 			if exist, _ := dockerCLi.ImageExists(image); exist {
@@ -258,6 +306,83 @@ func Operate(filePath, operation string, projectName ...string) (string, error) 
 	args = append(args, loadFiles(filePath)...)
 	args = append(args, operation)
 	return cmd.NewCommandMgr(cmd.WithTimeout(20*time.Minute)).RunWithStdout(base, args...)
+}
+
+func LifecycleWithTask(filePath, operation string, t *task.Task, redact func(string) string) error {
+	if err := checkCmd(); err != nil {
+		return err
+	}
+	base, extra := getComposeBaseCmd()
+	args := append(extra, loadFiles(filePath)...)
+	switch operation {
+	case "up":
+		args = append(args, "up", "-d")
+	case "down":
+		args = append(args, "down", "--remove-orphans")
+	case "restart", "stop":
+		args = append(args, operation)
+	default:
+		return buserr.New("ErrInvalidParams")
+	}
+	stdout := lifecycleTaskOutput{log: t.Log, redact: redact}
+	stderr := lifecycleTaskOutput{log: t.Log, redact: redact}
+	err := cmd.NewCommandMgr(cmd.WithContext(t.TaskCtx), cmd.WithTimeout(20*time.Minute)).RunWithWriters(&stdout, &stderr, base, args...)
+	if err == nil {
+		stdout.flush()
+		stderr.flush()
+	}
+	if err != nil {
+		line := stderr.lastSkipped
+		if line == "" {
+			line = stdout.lastSkipped
+		}
+		if line != "" {
+			t.Log(line)
+		}
+	}
+	return err
+}
+
+type lifecycleTaskOutput struct {
+	log         func(string)
+	redact      func(string) string
+	line        []byte
+	discard     bool
+	written     int
+	lastSkipped string
+}
+
+func (writer *lifecycleTaskOutput) Write(data []byte) (int, error) {
+	size := len(data)
+	for len(data) > 0 {
+		line, rest, end := bytes.Cut(data, []byte{'\n'})
+		if len(writer.line)+len(line) > 4<<10 {
+			writer.discard = true
+		}
+		if !writer.discard {
+			writer.line = append(writer.line, line...)
+		}
+		if end {
+			writer.flush()
+		}
+		data = rest
+	}
+	return size, nil
+}
+
+func (writer *lifecycleTaskOutput) flush() {
+	if !writer.discard {
+		if line := strings.TrimSpace(writer.redact(string(writer.line))); line != "" {
+			if writer.lastSkipped == "" && writer.written+len(line)+1 <= 32<<10 {
+				writer.log(line)
+				writer.written += len(line) + 1
+			} else {
+				writer.lastSkipped = line
+			}
+		}
+	}
+	writer.line = writer.line[:0]
+	writer.discard = false
 }
 
 func DownAndUp(filePath string, projectName ...string) (string, error) {

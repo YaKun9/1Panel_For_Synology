@@ -19,6 +19,7 @@ import (
 	"github.com/1Panel-dev/1Panel/core/utils/encrypt"
 	"github.com/1Panel-dev/1Panel/core/utils/req_helper/proxy_local"
 	upgradeUtil "github.com/1Panel-dev/1Panel/core/utils/upgrade"
+	"github.com/1Panel-dev/1Panel/platform"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 	"gopkg.in/yaml.v3"
@@ -148,6 +149,9 @@ var updateVersion = &cobra.Command{
 	Use:  "version",
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if err := platform.Require(platform.PanelUpdate); err != nil {
+			return err
+		}
 		i18n.UseI18nForCmd(language)
 		if !isRoot() {
 			fmt.Println(i18n.GetMsgWithMapForCmd("SudoHelper", map[string]interface{}{"cmd": "sudo 1pctl update version"}))
@@ -272,14 +276,8 @@ func password() {
 		return
 	}
 	complexSetting := getSettingByKey(db, "ComplexityVerification")
-	if complexSetting == constant.StatusEnable {
-		if isValidPassword("newPassword") {
-			fmt.Println("\n" + i18n.GetMsgByKeyForCmd("UpdatePasswordFormat"))
-			return
-		}
-	}
-	if len(newPassword) < 6 {
-		fmt.Println(i18n.GetMsgByKeyForCmd("UpdatePasswordLen"))
+	if complexSetting == constant.StatusEnable && !isValidPassword(newPassword) {
+		fmt.Println("\n" + i18n.GetMsgByKeyForCmd("UpdatePasswordFormat"))
 		return
 	}
 
@@ -372,11 +370,16 @@ func port() {
 	fmt.Println("\n" + i18n.GetMsgByKeyForCmd("UpdateSuccessful"))
 	fmt.Println(i18n.GetMsgWithMapForCmd("UpdatePortResult", map[string]interface{}{"name": newPortStr}))
 
-	std, err := cmd.NewCommandMgr().RunWithStdout("1pctl", "restart", "core")
+	control := "1pctl"
+	if platform.IsDSM() || os.Getenv("ONEPANEL_CTL_PATH") != "" {
+		control = platform.ControlFile()
+	}
+	std, err := cmd.NewCommandMgr().RunWithStdout(control, "restart", "core")
 	if err != nil {
 		fmt.Println(std)
 	}
 }
+
 func isValidPassword(password string) bool {
 	numCount := 0
 	alphaCount := 0

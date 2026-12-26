@@ -1,11 +1,32 @@
 package platform
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"testing/fstest"
 )
+
+func TestUnsupportedMessage(t *testing.T) {
+	dsm := Info{ID: "synology"}
+	err := dsm.Require(HostSettings)
+	wrapped := fmt.Errorf("internal context: %w", err)
+	if message, ok := UnsupportedMessage(wrapped, "zh-CN"); !ok || !strings.Contains(message, "请在 DSM") {
+		t.Fatalf("unexpected Chinese message: %q", message)
+	}
+	if message, ok := UnsupportedMessage(wrapped, "en"); !ok || message != err.Error() || !strings.Contains(message, string(HostSettings)) {
+		t.Fatalf("unexpected English message: %q", message)
+	}
+	linux := Detect(fstest.MapFS{})
+	for _, other := range []error{linux.Require(HostSettings), linux.Require("unknown"), errors.New(err.Error())} {
+		if _, ok := UnsupportedMessage(other, "zh"); ok {
+			t.Fatalf("unexpected platform restriction for %v", other)
+		}
+	}
+}
 
 func TestDetectDSM(t *testing.T) {
 	for _, tc := range []struct {
@@ -25,7 +46,11 @@ func TestDetectDSM(t *testing.T) {
 			if i.ID != tc.want {
 				t.Fatalf("got %s, want %s", i.ID, tc.want)
 			}
-			for c, allowed := range i.Capabilities {
+			for _, c := range managedCapabilities {
+				allowed, ok := i.Capabilities[c]
+				if !ok {
+					t.Fatalf("missing %s capability", c)
+				}
 				if allowed != (tc.want != "synology") {
 					t.Fatalf("unexpected %s capability", c)
 				}
@@ -46,6 +71,11 @@ func TestRestrictiveProfileAndServiceNames(t *testing.T) {
 	}
 	if err := CheckServiceOperation("1panel-agent"); err != nil {
 		t.Fatal(err)
+	}
+	for _, name := range []string{"libvirtd", "virtqemud.service", "virtnetworkd", "libvirt-bin.service", "libvirt", "pkgctl-Virtualization.service", "fail2ban.service"} {
+		if err := CheckServiceOperation(name); err == nil {
+			t.Fatalf("allowed DSM-managed service mutation: %s", name)
+		}
 	}
 	if DockerConfig() != "/var/packages/ContainerManager/etc/dockerd.json" {
 		t.Fatal("wrong Docker config")

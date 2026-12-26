@@ -2,6 +2,7 @@
 package platform
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -19,7 +20,13 @@ const (
 	DockerDaemonWrite Capability = "dockerDaemonWrite"
 	PanelUpdate       Capability = "panelUpdate"
 	SnapshotRestore   Capability = "snapshotRestore"
+	VirtualMachine    Capability = "virtualMachine"
 )
+
+var managedCapabilities = [...]Capability{
+	HostFirewall, DiskWrite, HostSettings, SSHSettings,
+	DockerDaemonWrite, PanelUpdate, SnapshotRestore, VirtualMachine,
+}
 
 type Info struct {
 	ID           string              `json:"id"`
@@ -27,9 +34,39 @@ type Info struct {
 	Capabilities map[Capability]bool `json:"capabilities"`
 }
 
+const UnsupportedCode = "PLATFORM_UNSUPPORTED"
+
+type unsupportedError struct {
+	capability Capability
+	id         string
+}
+
+func (e *unsupportedError) Error() string {
+	return fmt.Sprintf("%s is unavailable on %s; use DSM to manage host services and the Synology build to update the panel", e.capability, e.id)
+}
+
+// UnsupportedMessage identifies wrapped capability errors without exposing the wrapper to clients.
+func UnsupportedMessage(err error, language string) (string, bool) {
+	var unsupported *unsupportedError
+	if !errors.As(err, &unsupported) || unsupported.id != "synology" {
+		return "", false
+	}
+	if strings.HasPrefix(strings.ToLower(language), "zh") {
+		switch unsupported.capability {
+		case PanelUpdate:
+			return "群晖模式下不支持在线升级或回滚，请使用群晖专用版本。", true
+		case SnapshotRestore:
+			return "群晖模式下不支持恢复或回滚面板快照。", true
+		default:
+			return "群晖模式下不支持此操作，请在 DSM 中管理相关设置。", true
+		}
+	}
+	return unsupported.Error(), true
+}
+
 func (i Info) Require(c Capability) error {
 	if !i.Capabilities[c] {
-		return fmt.Errorf("%s is unavailable on %s; use DSM to manage host services and the Synology build to update the panel", c, i.ID)
+		return &unsupportedError{capability: c, id: i.ID}
 	}
 	return nil
 }
@@ -58,7 +95,7 @@ func Detect(root fs.FS) Info {
 			i.ID = "synology"
 		}
 	}
-	for _, c := range []Capability{HostFirewall, DiskWrite, HostSettings, SSHSettings, DockerDaemonWrite, PanelUpdate, SnapshotRestore} {
+	for _, c := range managedCapabilities {
 		i.Capabilities[c] = i.ID != "synology"
 	}
 	return i
@@ -83,7 +120,7 @@ func Current() Info {
 	// No environment setting can turn off protection on an actual DSM host.
 	if os.Getenv("ONEPANEL_PLATFORM") == "synology" {
 		i = Info{ID: "synology", Version: i.Version, Capabilities: map[Capability]bool{}}
-		for _, c := range []Capability{HostFirewall, DiskWrite, HostSettings, SSHSettings, DockerDaemonWrite, PanelUpdate, SnapshotRestore} {
+		for _, c := range managedCapabilities {
 			i.Capabilities[c] = false
 		}
 	}
@@ -127,8 +164,10 @@ func CheckServiceOperation(name string) error {
 		return Require(DockerDaemonWrite)
 	case "ssh", "sshd", "ssh.socket", "sshd.socket":
 		return Require(SSHSettings)
-	case "iptables", "ip6tables", "nftables", "firewalld", "ufw":
+	case "iptables", "ip6tables", "nftables", "firewalld", "ufw", "fail2ban":
 		return Require(HostFirewall)
+	case "libvirtd", "virtqemud", "virtnetworkd", "libvirt-bin", "libvirt", "pkgctl-virtualization":
+		return Require(VirtualMachine)
 	}
 	return nil
 }

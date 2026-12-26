@@ -7,6 +7,7 @@
                     <el-col :xs="24" :sm="20" :md="20" :lg="10" :xl="10">
                         <el-form
                             :model="form"
+                            :disabled="!supports('hostSettings')"
                             :label-position="isMobile ? 'top' : 'left'"
                             ref="formRef"
                             label-width="130px"
@@ -74,6 +75,15 @@
                                     </template>
                                 </el-input>
                             </el-form-item>
+                            <el-form-item :label="$t('toolbox.device.language')">
+                                <el-input disabled :model-value="languageLabel(form.language)">
+                                    <template #append>
+                                        <el-button v-permission v-node-admin @click="languageRef.open()" icon="Setting">
+                                            {{ $t('commons.button.set') }}
+                                        </el-button>
+                                    </template>
+                                </el-input>
+                            </el-form-item>
                             <el-form-item :label="$t('toolbox.device.localTime')" prop="localTime">
                                 <el-input disabled v-model="form.localTime">
                                     <template #append>
@@ -97,6 +107,7 @@
 
         <Swap ref="swapRef" />
         <Passwd ref="passwdRef" @search="search" />
+        <Language v-if="supports('hostSettings')" ref="languageRef" @change="form.language = $event" />
         <TimeZone ref="timeZoneRef" @search="search" />
         <Ntp ref="ntpRef" @search="search" />
         <DNS ref="dnsRef" @search="search" />
@@ -109,6 +120,8 @@
 import { onMounted, reactive, ref } from 'vue';
 import Swap from '@/views/toolbox/device/swap/index.vue';
 import Passwd from '@/views/toolbox/device/passwd/index.vue';
+import Language from './language/index.vue';
+import { languageLabel } from './language/label';
 import TimeZone from '@/views/toolbox/device/time-zone/index.vue';
 import Ntp from '@/views/toolbox/device/ntp/index.vue';
 import DNS from '@/views/toolbox/device/dns/index.vue';
@@ -119,11 +132,14 @@ import i18n from '@/lang';
 import { computeSize } from '@/utils/size';
 import { MsgSuccess } from '@/utils/message';
 import { useGlobalStore } from '@/composables/useGlobalStore';
+import { usePlatform } from '@/composables/usePlatform';
 
 const { isMobile } = useGlobalStore();
+const { supports } = usePlatform();
 const loading = ref(false);
 
 const swapRef = ref();
+const languageRef = ref<InstanceType<typeof Language>>();
 const timeZoneRef = ref();
 const ntpRef = ref();
 const passwdRef = ref();
@@ -139,6 +155,7 @@ const form = reactive({
     hostname: '',
     user: '',
     passwd: '******',
+    language: '',
     timeZone: '',
     localTime: '',
     ntp: '',
@@ -182,6 +199,7 @@ const onChangeSwap = () => {
 
 const search = async () => {
     const res = await getDeviceBase();
+    form.language = res.data.language;
     form.timeZone = res.data.timeZone;
     form.localTime = res.data.localTime;
     form.hostname = res.data.hostname;

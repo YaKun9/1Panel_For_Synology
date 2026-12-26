@@ -131,6 +131,7 @@ type WebsiteSSLUpload struct {
 }
 
 type WebsiteSSLPush struct {
+	SyncDir  string `json:"syncDir"`
 	ID       uint   `json:"id" validate:"required"`
 	PushNode bool   `json:"pushNode"`
 	Nodes    string `json:"nodes"`
@@ -181,4 +182,13 @@ type WebsiteSSLFileUpload struct {
 	SSLID       uint64 `json:"sslID"`
 	PushNode    bool   `json:"pushNode"`
 	Nodes       string `json:"nodes"`
+}
+
+type WebsiteCAImport struct {
+	Name            string `json:"name" validate:"required,max=128"`
+	Type            string `json:"type" validate:"required,oneof=paste local"`
+	Certificate     string `json:"certificate" validate:"required_if=Type paste"`
+	PrivateKey      string `json:"privateKey" validate:"required_if=Type paste"`
+	CertificatePath string `json:"certificatePath" validate:"required_if=Type local"`
+	PrivateKeyPath  string `json:"privateKeyPath" validate:"required_if=Type local"`
 }

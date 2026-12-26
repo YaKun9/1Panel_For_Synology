@@ -184,6 +184,9 @@ func (b *BaseApi) RunScript(c *gin.Context) {
 	}
 
 	quitChan := make(chan bool, 3)
+	writeClose := func() error {
+		return wsConn.WriteControl(websocket.CloseMessage, nil, time.Now().Add(time.Second))
+	}
 	if currentNode == "local" {
 		slave, err := terminal.NewCommand(scriptItem.Script)
 		if wshandleError(wsConn, err) {
@@ -196,7 +199,6 @@ func (b *BaseApi) RunScript(c *gin.Context) {
 			return
 		}
 
-		quitChan := make(chan bool, 3)
 		tty.Start(quitChan)
 		go slave.Wait(quitChan)
 	} else {
@@ -233,16 +235,15 @@ func (b *BaseApi) RunScript(c *gin.Context) {
 			return
 		}
 		defer sws.Close()
+		writeClose = sws.WriteClose
 		sws.Start(quitChan)
-		go sws.Wait(quitChan)
 	}
 
 	<-quitChan
 
 	global.LOG.Info("websocket finished")
 	global.LOG.Info("websocket finished")
-	dt := time.Now().Add(time.Second)
-	_ = wsConn.WriteControl(websocket.CloseMessage, nil, dt)
+	_ = writeClose()
 }
 
 var upGrader = websocket.Upgrader{

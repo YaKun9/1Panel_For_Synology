@@ -50,25 +50,29 @@
         <TaskList ref="taskListRef" />
         <TerminalHost />
         <TerminalDock />
+        <SystemNotice />
     </div>
 </template>
 
 <script setup lang="ts">
 import { prunePanelCache } from '@/utils/panel-cache';
-import { onMounted, computed, ref, watch, onBeforeUnmount } from 'vue';
+import { onMounted, computed, ref, watch, onBeforeUnmount, provide, defineAsyncComponent } from 'vue';
+import { loadOptionalComponent } from '@/extensions/optional';
 import { Sidebar, Footer, AppMain, MobileHeader, Tabs } from './components';
 import TerminalHost from '@/components/terminal/host.vue';
 import TerminalDock from '@/components/terminal/dock/index.vue';
 import useResize from './hooks/useResize';
 import { MenuStore, TabsStore } from '@/store';
 import { getSystemAvailable } from '@/api/modules/setting';
-import { useRoute, useRouter } from 'vue-router';
-import { loadMasterProductProFromDB, loadProductProFromDB } from '@/utils/xpack';
+import { openMenu } from '@/utils/router';
+import { loadMasterProductProFromDB, loadProductProFromDB, masterLicenseCheckKey } from '@/utils/xpack';
 import { useTheme } from '@/global/use-theme';
 import TaskList from '@/components/task-list/index.vue';
 import i18n from '@/lang';
 import { useGlobalStore } from '@/composables/useGlobalStore';
+import { providePlatform } from '@/composables/usePlatform';
 
+providePlatform();
 const {
     globalStore,
     currentNode,
@@ -85,6 +89,27 @@ const {
     watermarkShow,
 } = useGlobalStore();
 const { switchTheme } = useTheme();
+const SystemNotice = defineAsyncComponent(async () => {
+    const entry = await loadOptionalComponent('/src/xpack/views/system-notice/index.vue');
+    return entry.template ? () => null : entry;
+});
+
+let masterLicenseVerified = false;
+let masterLicenseCheck: Promise<void> | undefined;
+const checkMasterLicense = () => {
+    const licensed = globalStore.isEnterprise ? globalStore.isEE : globalStore.isMasterProductPro;
+    if (masterLicenseVerified && licensed) return Promise.resolve();
+    masterLicenseCheck ??= loadMasterProductProFromDB({ requireStatus: true })
+        .then(() => {
+            masterLicenseVerified = true;
+        })
+        .finally(() => {
+            masterLicenseCheck = undefined;
+        });
+    return masterLicenseCheck;
+};
+provide(masterLicenseCheckKey, checkMasterLicense);
+void checkMasterLicense().catch(() => undefined);
 
 useResize();
 
@@ -95,8 +120,6 @@ const openTask = () => {
         menuStore.setCollapse();
     }
 };
-const router = useRouter();
-const route = useRoute();
 const menuStore = MenuStore();
 
 const tabsStore = TabsStore();
@@ -151,9 +174,7 @@ watch(
     },
 );
 const handleMenuClick = async (path) => {
-    await router.push({ path: path });
-    tabsStore.addTab(route);
-    tabsStore.activeTabPath = route.path;
+    await openMenu(path);
 };
 
 const toLogin = () => {
@@ -200,7 +221,6 @@ onMounted(() => {
 
     loadStatus();
     loadProductProFromDB();
-    loadMasterProductProFromDB();
     isFullScreen.value = false;
 
     const mqList = window.matchMedia('(prefers-color-scheme: dark)');

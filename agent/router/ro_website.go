@@ -22,6 +22,8 @@ func (a *WebsiteRouter) InitRouter(Router *gin.RouterGroup) {
 		websiteRouter.POST("/check", baseApi.CreateWebsiteCheck)
 		websiteRouter.POST("/options", baseApi.GetWebsiteOptions)
 		websiteRouter.POST("/update", baseApi.UpdateWebsite)
+		websiteRouter.POST("/favorite", baseApi.UpdateWebsiteFavorite)
+		websiteRouter.POST("/sort/update", baseApi.UpdateWebsiteSort)
 		websiteRouter.GET("/:id", baseApi.GetWebsite)
 		websiteRouter.POST("/del", baseApi.DeleteWebsite)
 		websiteRouter.POST("/default/server", baseApi.ChangeDefaultServer)
@@ -87,6 +89,7 @@ func (a *WebsiteRouter) InitRouter(Router *gin.RouterGroup) {
 		websiteRouter.POST("/lbs/file", baseApi.UpdateLoadBalanceFile)
 
 		websiteRouter.POST("/php/version", baseApi.ChangePHPVersion)
+		websiteRouter.POST("/php/version/batch", baseApi.BatchChangePHPVersion)
 
 		websiteRouter.POST("/realip/config", baseApi.SetRealIPConfig)
 		websiteRouter.GET("/realip/config/:id", baseApi.GetRealIPConfig)

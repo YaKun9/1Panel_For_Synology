@@ -2,6 +2,10 @@ import { ReqPage } from '.';
 import type { CronjobAlertTriggerMode } from '@/utils/cronjob-alert';
 
 export namespace Cronjob {
+    export interface URLItem {
+        url: string;
+        header: string;
+    }
     export interface Search extends ReqPage {
         info: string;
         groupIDs: Array<number>;
@@ -35,7 +39,7 @@ export namespace Cronjob {
         dbType: string;
         dbName: string;
         url: string;
-        urlItems: Array<string>;
+        urlItems: Array<URLItem>;
         isDir: boolean;
         files: Array<Item>;
         sourceDir: string;
@@ -60,7 +64,10 @@ export namespace Cronjob {
         timeoutItem: number;
         timeoutUnit: string;
         status: string;
+        lastRecordStatus?: string;
+        lastRecordTime?: string;
         secret: string;
+        compressType?: string;
         hasAlert: boolean;
         alertCount: number;
         alertTriggerMode?: CronjobAlertTriggerMode;
@@ -92,6 +99,7 @@ export namespace Cronjob {
         dbType: string;
         dbName: string;
         url: string;
+        urlItems?: Array<URLItem>;
         isDir: boolean;
         sourceDir: string;
         snapshotRule: snapshotRule;
@@ -111,6 +119,7 @@ export namespace Cronjob {
         timeout: number;
         ignoreErr: boolean;
         secret: string;
+        compressType?: string;
 
         alertCount: number;
         alertTriggerMode?: CronjobAlertTriggerMode;
@@ -134,10 +143,14 @@ export namespace Cronjob {
         containerName: string;
         user: string;
         url: string;
+        urlItems?: Array<URLItem>;
 
         scriptName: string;
         apps: Array<TransHelper>;
         websites: Array<string>;
+        websiteSelectionVersion?: number;
+        allWebsites?: boolean;
+        websiteGroups?: { name: string; websites: string[] }[];
         dbType: string;
         dbNames: Array<TransHelper>;
 
@@ -152,6 +165,7 @@ export namespace Cronjob {
         ignoreErr: boolean;
         snapshotRule: string;
         secret: string;
+        compressType?: string;
 
         sourceAccounts: Array<string>;
         downloadAccount: string;
@@ -204,6 +218,7 @@ export namespace Cronjob {
         status: string;
     }
     export interface Record {
+        skippedCount: number;
         id: number;
         cronjobName?: string;
         taskID: string;

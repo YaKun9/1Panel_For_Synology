@@ -86,11 +86,12 @@ type FileCompressStopReq struct {
 }
 
 type FileDeCompress struct {
-	Dst    string `json:"dst"  validate:"required"`
-	Type   string `json:"type"  validate:"required"`
-	Path   string `json:"path" validate:"required"`
-	Secret string `json:"secret"`
-	TaskID string `json:"taskID"`
+	Dst       string `json:"dst"  validate:"required"`
+	Type      string `json:"type"  validate:"required"`
+	Path      string `json:"path" validate:"required"`
+	Secret    string `json:"secret"`
+	TaskID    string `json:"taskID"`
+	Overwrite *bool  `json:"overwrite,omitempty" default:"true"`
 }
 
 type FileDeCompressStopReq struct {
@@ -100,6 +101,10 @@ type FileDeCompressStopReq struct {
 type FileEdit struct {
 	Path    string `json:"path"  validate:"required"`
 	Content string `json:"content"`
+}
+
+type FileBackup struct {
+	Path string `json:"path" validate:"required"`
 }
 
 type FileRename struct {
@@ -225,7 +230,8 @@ type FileRemarkUpdate struct {
 }
 
 type FileShareCreate struct {
-	Path          string  `json:"path" validate:"required"`
-	ExpireMinutes int     `json:"expireMinutes" validate:"min=0,max=10080"`
-	Password      *string `json:"password"`
+	Path                string  `json:"path" validate:"required"`
+	ConfirmedTargetPath string  `json:"confirmedTargetPath"`
+	ExpireMinutes       int     `json:"expireMinutes" validate:"min=0,max=10080"`
+	Password            *string `json:"password"`
 }

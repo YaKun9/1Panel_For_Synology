@@ -61,9 +61,10 @@ type SettingInfo struct {
 }
 
 type SettingBaseInfo struct {
-	SystemVersion       string `json:"systemVersion"`
-	DeveloperMode       string `json:"developerMode"`
-	UpgradeBackupCopies string `json:"upgradeBackupCopies"`
+	SystemVersion        string `json:"systemVersion"`
+	PanelUpdateSupported bool   `json:"panelUpdateSupported"`
+	DeveloperMode        string `json:"developerMode"`
+	UpgradeBackupCopies  string `json:"upgradeBackupCopies"`
 
 	Port          string `json:"port"`
 	Ipv6          string `json:"ipv6"`
@@ -83,6 +84,7 @@ type SettingBaseInfo struct {
 	ComplexityVerification string `json:"complexityVerification"`
 	NoAuthSetting          string `json:"noAuthSetting"`
 	ProxyType              string `json:"proxyType"`
+	ProxyEnabled           bool   `json:"proxyEnabled"`
 
 	ScriptSync string `json:"scriptSync"`
 
@@ -292,19 +294,19 @@ type AppstoreConfig struct {
 }
 
 type LoginSetting struct {
-	IsDemo         bool   `json:"isDemo"`
-	IsIntl         bool   `json:"isIntl"`
-	IsOffline      bool   `json:"isOffline"`
-	IsFxplay       bool   `json:"isFxplay"`
-	IsEnterprise   bool   `json:"isEnterprise"`
-	Language       string `json:"language"`
-	MenuTabs       string `json:"menuTabs"`
-	MenuAccordion  string `json:"menuAccordion"`
-	PanelCache     string `json:"panelCache"`
-	PanelName      string `json:"panelName"`
-	Theme          string `json:"theme"`
-	NeedCaptcha    bool   `json:"needCaptcha"`
-	PasskeySetting bool   `json:"passkeySetting"`
+	IsDemo             bool   `json:"isDemo"`
+	IsIntl             bool   `json:"isIntl"`
+	IsOffline          bool   `json:"isOffline"`
+	IsEnterprise       bool   `json:"isEnterprise"`
+	IsMasterProductPro bool   `json:"isMasterProductPro"`
+	Language           string `json:"language"`
+	MenuTabs           string `json:"menuTabs"`
+	MenuAccordion      string `json:"menuAccordion"`
+	PanelCache         string `json:"panelCache"`
+	PanelName          string `json:"panelName"`
+	Theme              string `json:"theme"`
+	NeedCaptcha        bool   `json:"needCaptcha"`
+	PasskeySetting     bool   `json:"passkeySetting"`
 }
 
 type PasskeyRegisterRequest struct {

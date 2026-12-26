@@ -1,16 +1,56 @@
 import { Layout } from '@/routers/constant';
+import { GlobalStore } from '@/store';
 
 const aiRouter = {
-    sort: 4,
+    sort: 3,
     path: '/ai',
     name: 'AI-Menu',
     component: Layout,
-    redirect: '/ai/model/account',
+    redirect: '/ai/model-services',
     meta: {
         icon: 'p-jiqiren2',
         title: 'menu.aiTools',
     },
     children: [
+        {
+            path: '/ai/gpu/groups',
+            name: 'GPUGroups',
+            component: () => import('@/views/ai/gpu/groups/index.vue'),
+            hidden: true,
+            meta: { title: 'website.groupSetting', activeMenu: '/ai/gpu/current', permission: 'ai_gpu_view' },
+        },
+        {
+            path: '/ai/gpu/current',
+            name: 'GPU',
+            component: () => import('@/views/ai/gpu/current/index.vue'),
+            meta: {
+                icon: 'p-gpu-menu',
+                title: 'aiTools.gpu.gpu',
+                activeMenu: '/ai/gpu/current',
+                permission: 'ai_gpu_view',
+            },
+        },
+        {
+            path: '/ai/ollama',
+            name: 'OllamaModels',
+            component: () => import('@/views/ai/ollama/index.vue'),
+            meta: {
+                icon: 'p-moxing-menu',
+                title: 'aiTools.model.ollamaManagement',
+                permission: 'ai_model_view',
+            },
+        },
+        {
+            path: '/ai/model-services',
+            name: 'ModelServices',
+            component: () => import('@/views/ai/model/index.vue'),
+            meta: {
+                icon: 'p-moxing-menu',
+                title: 'aiTools.model.services',
+                activeMenu: '/ai/model-services',
+                permission: 'ai_model_view',
+            },
+        },
         {
             path: '/ai/agents/agent',
             name: 'Agents',
@@ -22,45 +62,35 @@ const aiRouter = {
             },
         },
         {
-            path: '/ai/model/account',
-            name: 'AIModel',
-            component: () => import('@/views/ai/model/index.vue'),
-            meta: {
-                icon: 'p-moxing-menu',
-                title: 'aiTools.model.model',
-                permission: 'ai_model_view',
-            },
-        },
-        {
-            path: '/ai/model/local',
-            hidden: true,
-            name: 'LocalModel',
-            component: () => import('@/views/ai/model/index.vue'),
-            meta: {
-                title: 'aiTools.model.localModel',
-                activeMenu: '/ai/model/account',
-                permission: 'ai_model_view',
-            },
-        },
-        {
             path: '/ai/mcp',
             name: 'MCPServer',
-            component: () => import('@/views/ai/mcp/server/index.vue'),
+            redirect: () => (GlobalStore().hasPermission('mcp_access_view') ? '/ai/mcp/1panel' : '/ai/mcp/server'),
             meta: {
                 icon: 'p-mcp-menu',
                 title: 'menu.mcp',
+                permission: ['ai_mcp_view', 'mcp_access_view'],
+            },
+        },
+        {
+            path: '/ai/mcp/server',
+            name: 'MCPServerList',
+            hidden: true,
+            component: () => import('@/views/ai/mcp/server/index.vue'),
+            meta: {
+                title: 'panelMCP.servicesTitle',
+                activeMenu: '/ai/mcp',
                 permission: 'ai_mcp_view',
             },
         },
         {
-            path: '/ai/gpu/current',
-            name: 'GPU',
-            component: () => import('@/views/ai/gpu/current/index.vue'),
+            path: '/ai/mcp/1panel',
+            name: 'PanelMCP',
+            hidden: true,
+            component: () => import('@/views/ai/mcp/panel/index.vue'),
             meta: {
-                icon: 'p-gpu-menu',
-                title: 'aiTools.gpu.gpu',
-                activeMenu: '/ai/gpu/current',
-                permission: 'ai_gpu_view',
+                title: 'panelMCP.accessTitle',
+                activeMenu: '/ai/mcp',
+                permission: 'mcp_access_view',
             },
         },
         {

@@ -1,5 +1,5 @@
 # 기본 오류
-ErrInvalidParams: '잘못된 요청: {{ .detail }}'
+ErrInvalidParams: '잘못된 요청{{ if .detail }}: {{ .detail }}{{ end }}'
 ErrMcpGatewayArgsParse: 'MCP 사용자 지정 인수 형식이 잘못되었습니다'
 ErrMcpGatewayArgsConflict: '{{ .name }} 인수는 1Panel에서 관리하므로 사용자 지정 인수에 설정할 수 없습니다'
 ErrTokenParse: '토큰 오류: {{ .detail }}'
@@ -46,7 +46,7 @@ ErrHttpReqNotFound: '요청한 리소스 {{ .err }}을 찾을 수 없습니다.'
 
 # 빠른 이동
 ErrMinQuickJump: '퀵 액세스를 하나 이상 추가하세요'
-ErrMaxQuickJump: '퀵 액세스는 최대 4개'
+ErrMaxQuickJump: '퀵 액세스는 최대 5개'
 
 # 공통
 ErrShutDown: '명령이 수동으로 중단되었습니다'
@@ -70,14 +70,14 @@ Decrypt: '복호화'
 
 # 에이전트
 ErrAgentAccountBound: '계정이 에이전트에 묶여 있습니다'
-ErrTerminalAIAccountInUse: '이 모델 계정은 현재 터미널 AI에서 사용 중입니다. 터미널 AI 설정에서 다른 계정으로 변경하거나 터미널 AI를 비활성화한 뒤 다시 시도하세요.'
-ErrFileAIAccountInUse: '이 모델 계정은 현재 파일 관리 AI에서 사용 중입니다. 파일 관리 AI 설정에서 다른 계정으로 변경하거나 파일 관리 AI를 비활성화한 뒤 다시 시도하세요.'
+ErrTerminalAIAccountInUse: '이 모델 서비스는 현재 터미널 AI에서 사용 중입니다. 터미널 AI 설정에서 다른 계정으로 변경하거나 터미널 AI를 비활성화한 뒤 다시 시도하세요.'
+ErrFileAIAccountInUse: '이 모델 서비스는 현재 파일 관리 AI에서 사용 중입니다. 파일 관리 AI 설정에서 다른 계정으로 변경하거나 파일 관리 AI를 비활성화한 뒤 다시 시도하세요.'
 ErrAgentAccountUnavailable: '계정 연결 불가: {{ .err }}'
 ErrAgentProviderNotSupported: '지원되지 않는 에이전트 공급자'
 ErrAgentAccountRequired: '먼저 에이전트 계정을 선택하세요'
 ErrAgentAccountNotVerified: '에이전트 계정 미확인'
 ErrAgentAccountModelsRequired: '최소 한 개의 모델을 구성해 주세요'
-ErrAgentAccountSingleInitialModel: '계정 생성 시 초기 모델은 하나만 구성할 수 있습니다'
+ErrAgentAccountSingleInitialModel: '이 제공업체에는 모델을 최대 하나만 설정할 수 있습니다'
 ErrAgentModelNotInAccount: '선택한 모델이 현재 계정에 구성되어 있지 않습니다'
 ErrAgentVerifyModelInUse: '이 모델은 계정 검증에 사용 중입니다. 삭제하기 전에 다른 검증 모델을 선택하세요'
 ErrAgentFallbackModelDuplicate: '폴백 모델은 중복될 수 없습니다'
@@ -106,6 +106,7 @@ ErrBackupCheck: '연결 테스트 실패: {{ .err }}'
 ErrBackupLocalDelete: '로컬 백업은 삭제할 수 없습니다'
 ErrBackupLocalCreate: '로컬 백업은 만들 수 없습니다'
 ErrAlertConfigInUse: '경고 설정이 사용 중이므로 삭제할 수 없습니다'
+ErrClusterBackupPlanAlertUnavailable: "패널 주 노드의 알림 채널에 접근할 수 없습니다. Agent 버전과 상태를 확인하세요."
 ErrAlertConfigPhoneExist: '전화번호가 이미 존재합니다'
 
 # 앱
@@ -116,10 +117,12 @@ ErrPortInOtherApp: '{{ .port }} 포트는 이미 {{ .apps }} 애플리케이션�
 ErrDbUserNotValid: '기존 데이터베이스, 사용자 이름 및 비밀번호가 일치하지 않습니다'
 ErrMysqlUserUsedByApps: '이 데이터베이스 사용자는 [{{ .detail }}]에서 사용 중이므로 호스트 변경, 삭제 또는 권한 해제를 할 수 없습니다'
 ErrUpdateBuWebsite: '응용 프로그램이 성공적으로 업데이트되었지만, 웹사이트 구성 파일 수정에 실패했습니다. 구성을 확인하세요'
+ErrWebsitePathAuthConfig: "웹사이트의 경로 인증 설정을 확인하세요: {{ .detail }}"
 Err1PanelNetworkFailed: '기본 컨테이너 네트워크 생성에 실패했습니다 {{ .detail }}'
 ErrFileParse: '응용 프로그램 docker-compose 파일 구문 분석에 실패했습니다'
 ErrInstallDirNotFound: '설치 디렉토리가 존재하지 않습니다. 제거를 원하실 경우 강제 제거 를 선택해주세요.'
 AppStoreIsUpToDate: '앱 스토어가 이미 최신 버전입니다'
+ErrOfflineAppStore: "이 오프라인 노드에서 사용자 지정 앱 저장소를 먼저 활성화하세요"
 LocalAppVersionNull: '{{ .name }} 애플리케이션이 버전과 동기화되지 않았습니다 앱 목록에 추가할 수 없습니다.'
 LocalAppVersionErr: '{{ .name }} 동기화 버전 {{ .version }}이 실패했습니다 {{ .err }}'
 ErrFileNotFound: '{{ .name }} 파일이 존재하지 않습니다'
@@ -132,14 +135,15 @@ ErrContainerMsg: '{{ .name }} 컨테이너가 비정상입니다. 자세한 내�
 ErrAppBackup: '{{ .name }} 애플리케이션 백업에 실패했습니다 {{ .err }}'
 ErrVersionTooLow: '현재 1Panel 버전이 너무 낮아 App Store를 업데이트할 수 없습니다. 작동하시기 전에 버전을 업그레이드하세요.'
 ErrAppNameExist: '응용 프로그램 이름이 이미 존재합니다'
+ErrClusterInstallNameInUse: "선택한 서버에서 이미 사용 중인 이름입니다. 클러스터 멤버 이름을 변경하세요."
 ErrAppInstallNameExist: '앱 설치 이름 {{ .name }} 이(가) 이미 존재합니다'
 AppStoreIsSyncing: 'App Store가 동기화 중입니다. 나중에 다시 시도하세요.'
 ErrGetCompose: 'docker-compose.yml 파일을 가져오지 못했습니다 {{ .detail }}'
 ErrComposeProjectNameParse: 'Docker Compose 구성 출력에서 프로젝트 이름을 구문 분석하지 못했습니다: {{ .detail }}'
 ErrComposeProjectNameEmpty: 'Docker Compose 구성 또는 파일의 상위 디렉터리에서 프로젝트 이름을 확인할 수 없습니다. 이름을 입력한 후 다시 시도하세요.'
 ErrComposeNameInvalid: 'Compose 프로젝트 이름 형식이 잘못되었습니다. 소문자 또는 숫자로 시작하고 소문자, 숫자, 하이픈, 밑줄만 사용하여 1~256자로 입력하세요.'
-ErrAppVersionUnavailable: '현재 애플리케이션 버전이 원격 서비스에서 제거되었습니다. 다른 버전을 선택한 후 다시 시도해 주세요.'
-ErrVllmGB10ProOnly: '이 vLLM 버전은 1Panel 프로페셔널 에디션에서만 사용할 수 있습니다.'
+ErrAppVersionUnavailable: "이 애플리케이션 버전은 사용할 수 없습니다. 다른 버전을 선택한 후 다시 시도하세요."
+ErrInstalledVersionDetailMissing: "설치된 버전 {{ .name }}의 세부 정보가 없어 애플리케이션 매개변수 양식을 불러올 수 없습니다."
 ErrAIGatewayDatabaseTypeMismatch: 'AI Gateway는 동일한 데이터베이스 유형(SQLite 또는 PostgreSQL) 내에서만 업그레이드할 수 있습니다.'
 ErrAIGatewayRecoverDatabaseTypeMismatch: 'AI Gateway 백업과 대상 애플리케이션의 데이터베이스 유형(SQLite 또는 PostgreSQL)이 같아야 합니다.'
 ErrHermesUpgradeVersion: 'Hermes Agent는 인식 가능하고 주 버전 간 업그레이드 설정을 충족하는 최신 릴리스로만 업그레이드할 수 있습니다. 이전 버전으로 되돌리려면 백업을 복원하세요.'
@@ -160,7 +164,13 @@ PullImageTimeout: '이미지 가져오기 시간 초과, 이미지 가속을 높
 ErrAppIsDown: '{{ .name }} 애플리케이션 상태가 비정상적입니다. 확인해 주세요'
 ErrCustomApps: '설치된 애플리케이션이 있습니다. 먼저 제거해 주세요'
 ErrCustomRuntimes: '설치된 런타임 환경이 있습니다. 먼저 삭제해 주세요'
+ErrAppStoreSwitchBlocked: "저장소를 전환하기 전에 이 노드에 설치된 런타임 {{.runtimes}}개와 로컬이 아닌 앱 {{.apps}}개를 제거하세요."
 ErrAppVersionDeprecated: '{{ .name }} 응용 프로그램은 현재 1Panel 버전과 호환되지 않아 건너뛰었습니다'
+ErrDockerDebugLocal: "기본 로컬 Docker 소켓만 지원합니다."
+ErrDockerLiveRestoreSwarm: "Live Restore를 켜려면 Swarm이 비활성 상태인지 확인하세요."
+ErrDockerDebugLevel: "디버그 모드를 켜기 전에 log-level을 info 또는 debug로 설정하세요."
+ErrDockerDebugRestored: "변경에 실패하여 이전 설정과 디버그 상태를 복원했습니다. {{ .detail }}"
+ErrDockerDebugRecovery: "복구 여부를 확인할 수 없습니다. daemon.json과 Docker 실행 상태를 확인하세요. {{ .detail }}"
 ErrDockerFailed: 'Docker의 상태가 비정상입니다. 서비스 상태를 확인하세요'
 ErrDockerComposeCmdNotFound: 'Docker Compose 명령이 없습니다. 호스트 머신에 먼저 이 명령을 설치하세요'
 UseExistImage: '이미지가 이미 존재하여 기존 이미지를 사용합니다'
@@ -170,6 +180,10 @@ UpgradeWaitReady: '애플리케이션 준비 상태 대기'
 UpgradeBackupDisabled: '업그레이드 백업이 비활성화되어 업그레이드 스크립트의 데이터 변경을 완전히 롤백할 수 없습니다'
 UpgradeRollbackFailed: '롤백 실패'
 ErrDatabaseNotFound: '데이터베이스 {{ .name }} 이(가) 존재하지 않습니다'
+
+# vLLM
+ErrVllmGB10ProOnly: '이 vLLM 버전은 1Panel 프로페셔널 에디션에서만 사용할 수 있습니다.'
+ErrVllmGB10ModelUnsupported: '이 버전은 DeepSeek-V4-Flash-0731 또는 DeepSeek-V4-Flash-Vision-Exp만 지원합니다. 해당 모델 디렉터리를 선택하세요.'
 
 # SSH
 ExportIP: '로그인 IP'
@@ -186,11 +200,16 @@ ErrSensitiveFileRead: '민감한 파일을 읽을 수 없습니다'
 ErrFileToLarge: '파일이 10M보다 커서 열 수 없습니다'
 ErrPathNotFound: '디렉토리가 존재하지 않습니다'
 ErrMovePathFailed: '대상 경로에는 원래 경로가 포함될 수 없습니다'
+ErrFileSameTarget: "원본과 대상이 같은 파일 또는 폴더입니다."
 ErrLinkPathNotFound: '대상 경로가 존재하지 않습니다'
+ErrFileBackupNotRegular: "일반 파일만 백업할 수 있습니다."
+ErrFileBackupSourceChanged: "백업 중에 원본 파일이 변경되었습니다. 다시 시도하세요."
 ErrFileIsExist: '파일이나 폴더가 이미 존재합니다'
 ErrFileUpload: '{{ .name }}이 파일 {{ .detail }}을 업로드하지 못했습니다.'
 ErrFileDownloadDir: '다운로드 폴더가 지원되지 않습니다'
 ErrFileSharePath: '잘못된 파일 경로이거나 대상이 파일이 아닙니다'
+ErrFileShareTargetConfirmation: "링크를 만들기 전에 현재 공유 대상 파일을 확인하세요"
+ErrFileShareUnavailable: "공유 파일을 사용할 수 없습니다"
 ErrFileShareInvalid: '유효하지 않거나 만료된 공유 링크입니다'
 ErrFileShareExpired: '공유 링크가 만료되었습니다'
 ErrFileSharePassword: '공유 비밀번호가 올바르지 않습니다'
@@ -199,6 +218,7 @@ ErrFileSharePasswordPolicy: '비밀번호는 4자 이상이어야 합니다'
 ErrFileShareRateLimit: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요'
 ErrCmdNotFound: '{{ .name }} 명령이 존재하지 않습니다. 먼저 호스트에 이 명령을 설치하세요'
 ErrSourcePathNotFound: '소스 디렉토리가 존재하지 않습니다'
+ErrFavoriteDeleteProtected: "보호된 즐겨찾기에 영향을 주는 삭제입니다. 먼저 해당 항목을 즐겨찾기에서 제거하세요."
 ErrFavoriteExist: '이 경로는 이미 즐겨찾기되었습니다'
 ErrInvalidChar: '불법 문자는 허용되지 않습니다'
 ErrPathNotDelete: '선택한 디렉토리를 삭제할 수 없습니다'
@@ -206,6 +226,7 @@ ErrLogFileToLarge: '로그 파일이 500MB를 초과하여 열 수 없습니다'
 FileDropFailed: '파일 {{ .name }} 정리 실패: {{ .err }}'
 FileDropSuccess: '파일 {{ .name }} 정리 성공, {{ .count }}개 파일 삭제, {{ .size }} 디스크 공간 확보'
 FileDropSum: '파일 정리 완료, 총 {{ .count }}개 파일 삭제, 총 {{ .size }} 디스크 공간 확보'
+ErrArchivePasswordRequired: '암호화된 압축 파일입니다. 압축 암호를 입력하세요.'
 ErrBadDecrypt: '압축 패키지 암호 해제 비밀번호 오류, 압축 해제 실패, 확인 후 다시 시도하세요'
 
 # 웹사이트
@@ -245,6 +266,8 @@ Set: '설정'
 # SSL 인증서
 ErrSSLCannotDelete: '{{ .name }} 인증서는 웹사이트에서 사용 중이므로 삭제할 수 없습니다.'
 ErrAccountCannotDelete: '계정이 인증서와 연결되어 있어 삭제할 수 없습니다.'
+ErrDnsRecordUnsupported: '이 제공자는 아직 DNS 레코드 관리를 지원하지 않습니다'
+ErrDnsAccountNotFound: 'DNS 제공자 계정을 찾을 수 없습니다'
 ErrSSLApply: '인증서 갱신이 성공했으나, openresty 재로드에 실패했습니다. 구성을 확인해 주세요'
 ErrEmailIsExist: '사서함이 이미 존재합니다'
 ErrSSLKeyNotFound: '개인 키 파일이 존재하지 않습니다'
@@ -252,6 +275,7 @@ ErrSSLCertificateNotFound: '인증서 파일이 존재하지 않습니다'
 ErrSSLKeyFormat: '개인 키 파일 검증에 실패했습니다'
 ErrSSLCertificateFormat: '인증서 파일 형식이 올바르지 않습니다. pem 형식을 사용하세요.'
 ErrEabKidOrEabHmacKeyCannotBlank: 'EabKid 또는 EabHmacKey는 비워둘 수 없습니다'
+ErrOpenrestyInstall: "먼저 앱 스토어에서 OpenResty를 설치하세요"
 ErrOpenrestyNotFound: 'HTTP 모드에서는 OpenResty가 필요합니다'
 ApplySSLStart: '인증서 신청 시작, 도메인 이름 [{{ .domain }}] 신청 방법 [{{ .type }}]'
 dnsAccount: 'DNS 자동'
@@ -287,6 +311,13 @@ ErrLocalExist: '이름이 로컬 데이터베이스에 이미 존재합니다. �
 RemoteBackup: '원격 데이터베이스를 백업하려면 먼저 이미지 {{ .name }}을(를) 사용하여 로컬 컨테이너 데이터베이스 서비스를 시작해야 합니다. 잠시만 기다려 주세요...'
 RemoteRecover: '원격 데이터베이스를 복원하려면 먼저 이미지 {{ .name }}을(를) 사용하여 로컬 컨테이너 데이터베이스 서비스를 시작해야 합니다. 잠시만 기다려 주세요...'
 Arg: '인수'
+
+#PostgreSQL
+ErrPgUserProtected: "시스템 사용자와 현재 연결 사용자는 보호되어 이 작업을 수행할 수 없습니다"
+ErrPgSuperUserGrant: "슈퍼유저는 모든 데이터베이스에 접근할 수 있어 개별 권한 부여나 철회가 필요하지 않습니다"
+ErrPgUserUsed: "연결된 앱 또는 웹사이트가 이 사용자를 사용 중입니다. 먼저 연결 계정을 변경하세요"
+ErrPgUserBound: "먼저 이 사용자의 데이터베이스 권한을 철회하세요"
+ErrPgUserPasswordSync: "사용자 비밀번호는 변경되었지만 다음 앱의 비밀번호 동기화에 실패했습니다: {{ .detail }}"
 
 # Redis
 ErrTypeOfRedis: '복구 파일 유형이 현재 지속성 방법과 일치하지 않습니다. 수정하고 다시 시도하세요'
@@ -340,6 +371,14 @@ ComposeRecoverCleanup: 'Compose 복원 작업 공간 정리'
 # 런타임
 ErrFileNotExist: '{{ .detail }} 파일이 존재하지 않습니다 소스 파일의 무결성을 확인하세요'
 ErrImageBuildErr: '이미지 빌드 실패'
+PHPBuildImage: "PHP 이미지 빌드 중"
+PHPBuildBaseImage: "기본 이미지 {{ .name }} 확인 중"
+PHPBuildStep: "PHP 이미지 빌드 중 (단계 {{ .name }})"
+PHPBuildStartContainer: "PHP 컨테이너 시작 중"
+PHPBuildInstallExtensions: "PHP 확장 설치 중"
+PHPBuildCommitImage: "PHP 확장이 설치된 이미지 저장 중"
+PHPBuildApplyConfig: "설정 적용 및 PHP 실행 환경 시작 중"
+PHPBuildSeeLog: "자세한 내용은 build.log를 확인하세요"
 ErrImageExist: '이미지가 이미 존재합니다 이미지 이름을 수정하세요.'
 ErrDelWithWebsite: '운영 환경이 이미 웹사이트와 연결되어 있어 삭제할 수 없습니다'
 ErrRuntimeStart: '시작 실패'
@@ -478,6 +517,9 @@ AgentPluginUninstall: '플러그인 제거'
 TaskRestart: '다시 시작'
 TaskProtect: '보호'
 TaskBackup: '백업'
+ClusterBackupPlanAlertType: "클러스터 백업"
+ClusterBackupPlanWarningTitle: "{{ .name }} 작업이 경고와 함께 완료되었습니다"
+ClusterBackupPlanWarningAlert: "클러스터 백업 계획 {{ .name }}이(가) {{ .node }} ({{ .ip }})에서 경고와 함께 완료되었습니다. 계획 보고서를 확인하세요."
 TaskRecover: '복구'
 TaskRollback: '롤백'
 TaskPull: '당기기'
@@ -490,6 +532,7 @@ TaskImport: '가져오기'
 TaskExport: '내보내기'
 Website: '웹사이트'
 App: '애플리케이션'
+TaskClusterMemberOperation: "클러스터 멤버 [{{ .name }}] {{ .operation }}"
 Runtime: '런타임 환경'
 Database: '데이터베이스'
 ConfigFTP: 'FTP 사용자 {{ .name }} 생성'
@@ -638,6 +681,8 @@ ErrWebhookTestFailed: 'Webhook 설정을 확인하세요. 자세한 원인은 �
 
 # 작업 - 런타임
 ErrInstallExtension: '이미 설치 작업이 진행 중입니다. 작업이 완료될 때까지 기다려 주세요.'
+PHPExtensionsInstallWarning: "일부 PHP 확장을 설치하지 못했습니다: {{ .name }}"
+PHPExtensionsInstallManually: "확장 관리 페이지에서 재시도하면 설치에 성공한 확장이 이미지에 저장됩니다. 수동으로 문제를 확인하려면 Docker 호스트에서 아래 명령을 실행하세요:"
 
 # 알림 메일 템플릿
 PanelAlertTitle: '패널 알림 통지'
@@ -651,6 +696,7 @@ SSLAlert: '귀하의 {{ .node }}{{ .ip }} 패널, {{ .num }}개의 SSL 인증서
 DiskUsedAlert: '귀하의 {{ .node }}{{ .ip }} 패널, 디스크 {{ .name }} 사용률이 {{ .used }}에 도달했습니다. 자세한 내용은 패널에 로그인하십시오.'
 ResourceAlert: '귀하의 {{ .node }}{{ .ip }} 패널, 최근 {{ .time }}분간 {{ .name }} 평균 사용률은 {{ .used }}입니다. 자세한 내용은 패널에 로그인하십시오.'
 PanelVersionAlert: '귀하의 {{ .node }}{{ .ip }} 패널, 최신 버전으로 업그레이드할 수 있습니다. 자세한 내용은 패널에 로그인하십시오.'
+AppUpdateAlert: "노드 {{ .node }}{{ .ip }}에서 앱 {{ .num }}개를 업데이트할 수 있습니다. 자세한 내용은 ‘앱 스토어 → 업데이트’에서 확인하세요."
 PanelPwdExpirationAlert: '귀하의 {{ .node }}{{ .ip }} 패널, 패널 비밀번호가 {{ .day }}일 후에 만료됩니다. 자세한 내용은 패널에 로그인하십시오.'
 CommonAlert: '귀하의 {{ .node }}{{ .ip }} 패널, {{ .msg }}。자세한 내용은 패널에 로그인하십시오.'
 NodeExceptionAlert: '귀하의 {{ .node }}{{ .ip }} 패널, {{ .num }}개의 노드에 이상이 있습니다. 자세한 내용은 패널에 로그인하십시오.'
@@ -663,8 +709,23 @@ DeviceNotFound: '장치 {{ .name }} 을(를) 찾을 수 없습니다'
 DeviceIsMounted: '장치 {{ .name }} 이(가) 마운트되었습니다, 먼저 마운트 해제하세요'
 PartitionDiskErr: '파티션 분할에 실패했습니다, {{ .err }}'
 FormatDiskErr: '디스크 포맷에 실패했습니다, {{ .err }}'
+DiskFilesystemUnknown: "파일 시스템을 식별할 수 없어 마운트하지 못했습니다. 파티션이 포맷되었는지, 시스템이 해당 형식을 지원하는지 확인하세요."
+DiskFilesystemMountFailed: "{{ .name }} 파티션을 마운트할 수 없습니다. 파일 시스템 무결성과 드라이버 지원 여부를 확인하세요."
+DiskAutoMountConfigFailed: "디스크가 마운트되었지만 부팅 시 자동 마운트 설정을 저장하지 못했습니다. /etc/fstab을 확인하세요."
 MountDiskErr: '디스크 마운트에 실패했습니다, {{ .err }}'
 XfsNotFound: 'xfs 파일 시스템이 감지되지 않았습니다, 먼저 xfsprogs 를 설치하세요'
+
+# 네트워크 관리
+ErrNetworkPersistencePlatform: "네트워크 설정 영구 저장은 Linux 노드에서만 지원됩니다."
+ErrNetworkPersistencePrivilege: "네트워크 설정을 유지하려면 1Panel Agent가 네트워크 관리 권한을 가진 root로 실행되어야 합니다."
+ErrNetworkIPRoute2: "iproute2를 설치하거나 업데이트하고 ip 명령을 사용할 수 있는지 확인하세요.{{ if .detail }}: {{ .detail }}{{ end }}"
+ErrNetworkPrimaryAddress: "이 기본 IP 주소에는 같은 서브넷의 보조 주소가 있습니다. 먼저 보조 주소를 삭제하거나 시스템 네트워크 도구로 조정한 후 다시 시도하세요."
+ErrNetworkRouteReadOnly: "이 경로는 읽기 전용입니다."
+ErrNetworkPersistenceConflict: "이 주소나 경로가 이미 존재하거나 저장된 설정과 충돌합니다.{{ if .detail }}: {{ .detail }}{{ end }}"
+ErrNetworkLoopbackReadOnly: "루프백 인터페이스 설정은 읽기 전용입니다."
+ErrNetworkPersistentSourceMissing: "인터페이스 {{ .name }}에 지원되는 시스템 영구 설정이 없습니다. 읽기 전용입니다."
+ErrNetworkVirtualBridgeReadOnly: "이 가상 인터페이스는 읽기 전용이며 도달 가능성 검사에서 제외됩니다."
+ErrNetworkDefaultRouteUnsupported: "현재 시스템에서는 이 기본 경로 설정을 지원하지 않습니다."
 
 # 터미널
 TerminalAIBlockedRiskyCommand: '위험한 명령이 차단되었습니다: {{ .command }}'
@@ -675,7 +736,7 @@ TerminalAIRequestFailed: 'AI 요청 실패: {{ .err }}'
 
 # AI 게이트웨이
 ErrAIProxyServiceNotInstalled: '{{ .name }} 서비스가 설치되어 있지 않습니다'
-ErrAIProxyModelAccountNotFound: '모델 계정 {{ .id }}을(를) 찾을 수 없습니다'
+ErrAIProxyModelAccountNotFound: '모델 서비스 {{ .id }}을(를) 찾을 수 없습니다'
 ErrAIProxyModelMapRequired: '이 필드는 필수입니다.'
 ErrAIProxyModelMapInvalid: '모델 매핑은 유효한 JSON 객체여야 합니다: {{ .err }}'
 ErrAIProxyModelMapEmpty: '모델 매핑은 비워 둘 수 없습니다'
@@ -686,6 +747,7 @@ AIProviderBailian: 'Alibaba Cloud Model Studio'
 AIProviderBailianCodingPlan: 'Alibaba Cloud Model Studio Coding Plan'
 AIProviderArk: 'Volcengine Ark'
 AIProviderArkCodingPlan: 'Volcengine Ark Coding Plan'
+AIProvider1PanelGateway: '1Panel AI 게이트웨이'
 
 # Firewall
 ErrDockerIptablesChainUnavailable: 'Docker DOCKER-USER 체인을 찾을 수 없습니다. Docker를 다시 시작한 후 재시도하세요'
@@ -713,6 +775,9 @@ FirewallRestoreForwardingRulesStep: '데이터베이스 포트 전달 규칙 복
 FirewallInspectDockerGuardStep: 'Docker 방화벽 백엔드 및 보호 정책 확인'
 FirewallInitializeDockerGuardStep: '{{ .name }} 포트 보호 체인 초기화 및 바인딩'
 FirewallPersistDockerGuardStep: 'Docker 포트 보호 상태 저장'
+FileTaskBackup: "파일 백업"
+FileTaskBackupDestination: "백업 경로: {{ .path }}"
+FileTaskBackupWaiting: "파일 백업 대기 중"
 FileTaskCopy: '{{ .dst }}에 파일 복사'
 FileTaskMove: '{{ .dst }}로 파일 이동'
 FileTaskCompress: '{{ .dst }}에 파일 압축'
@@ -731,11 +796,12 @@ ErrIPv6RACheckFailed: "네트워크 구성을 확인할 수 없어 IPv6 전달 �
 ErrSSHPublicKey: "유효한 SSH 공개 키를 입력하세요"
 ErrSSHPrivateKey: "SSH 개인 키 형식이 잘못되었거나 암호가 틀립니다. 암호화된 키에는 원래 암호가 필요합니다"
 ErrSSHKeyMismatch: "SSH 공개 키와 개인 키가 일치하지 않습니다"
+ErrSSHAuth: "SSH 인증에 실패했습니다. 사용자 이름과 비밀번호 또는 SSH 키를 확인하고 대상 호스트가 선택한 인증 방식을 허용하는지 확인하세요."
 
 # 가상 머신
 ErrVMNotFound: "가상 머신이 존재하지 않습니다"
 ErrVMAlreadyExists: "가상 머신이 이미 존재합니다"
-ErrVMCountLimit: "Professional 버전에서는 가상 머신을 최대 {{ .limit }}대까지 생성할 수 있습니다. 기존 가상 머신을 삭제하거나 Enterprise 버전으로 업그레이드한 후 다시 시도하세요."
+ErrVMCountLimit: "현재 버전에서는 가상 머신을 최대 {{ .limit }}대까지 생성할 수 있습니다. 기존 가상 머신을 삭제하거나 상위 버전으로 업그레이드한 후 다시 시도하세요."
 ErrVMImageAlreadyExists: "가상 머신 이미지 파일이 이미 존재합니다: {{ .detail }}"
 ErrVMStoragePathInUse: "스토리지 풀 경로가 이미 [{{ .name }}]에서 사용 중입니다"
 ErrVMHelperNotFound: "1panel-kvm을 찾을 수 없습니다"
@@ -773,3 +839,204 @@ VMSnapshotRecoverTask: "가상 머신 [{{ .vm }}] 스냅샷 [{{ .snapshot }}] �
 VMSnapshotRecoverStep: "가상 머신 스냅샷 [{{ .snapshot }}] 복구"
 VMSnapshotDeleteTask: "가상 머신 [{{ .vm }}] 스냅샷 [{{ .snapshot }}] 삭제"
 VMSnapshotDeleteStep: "가상 머신 스냅샷 [{{ .snapshot }}] 삭제"
+
+ErrCAUpload: "Upload a ZIP (up to 10 MB) containing a valid self-signed CA certificate ca.crt and its matching private key ca.key, with a supported RSA or EC algorithm."
+
+ErrCAImport: "Provide a valid self-signed root CA certificate and matching private key (up to 1 MB each), using a supported RSA or EC algorithm."
+
+# Built-in Feishu
+ErrFeishuConfig: "계속하기 전에 호환되지 않는 설정을 수정하세요: {{ .detail }}"
+ErrFeishuConfigChanged: "전환 중 설정이 변경되었습니다. 새로고침 후 다시 시도하세요."
+ErrFeishuImageRequired: "Feishu가 내장된 이미지를 사용하세요."
+ErrFeishuAlreadySwitched: "이미 내장 Feishu 플러그인으로 전환했습니다."
+ErrFeishuSwitchRequired: "먼저 Feishu 채널 페이지에서 내장 플러그인으로 전환하세요."
+ErrFeishuManaged: "Feishu 채널 페이지에서 관리하세요. 플러그인은 이미지와 함께 업데이트됩니다."
+ErrFeishuRestore: "Feishu 설정 복구 실패: {{ .err }}"
+ErrFeishuActivation: "내장 Feishu 플러그인 또는 게이트웨이 시작에 실패했습니다."
+AgentFeishuSwitch: "Feishu 플러그인 전환"
+AgentFeishuBackup: "설정 백업: {{ .name }}"
+AgentFeishuRestored: "이전 설정을 복구했습니다."
+AgentFeishuProbeWarning: "Feishu 연결 확인에 실패했습니다. 네트워크와 자격 증명을 확인하세요. 전환 결과는 유지됩니다."
+AgentFeishuVerifyMessages: "로컬 활성화가 완료되었습니다. Feishu에서 페어링, 개인 및 그룹 채팅, 봇 라우팅과 스트리밍을 확인하세요."
+
+ErrFeishuUpgradeConfirm: "업그레이드 화면에서 Feishu 전환 옵션을 확인하세요."
+
+ErrFeishuUpgradeBackup: "Feishu 호환 업그레이드에는 전체 앱 백업이 필요합니다."
+
+ErrFeishuUpgradeMounts: "현재 마운트는 전체 백업 및 복원을 지원하지 않습니다. 앱 디렉터리 내부의 표준 데이터 마운트를 사용하세요."
+
+AgentFeishuRecoveryDisabled: "게이트웨이가 복구되었습니다. Feishu는 비활성 상태이며 원본 설정 백업은 유지됩니다."
+
+ContainerUpgradeWaiting: "Waiting for a container upgrade execution slot"
+ContainerImageCheckUpdate: "이미지 업데이트 확인"
+ContainerImageCheckScope: "페이지 및 필터와 관계없이 현재 노드의 모든 컨테이너 {{ .count }}개를 확인합니다"
+ContainerImageCheckItem: "컨테이너 {{ .name }}, 이미지 {{ .image }} 확인 중"
+ContainerImageCheckFailed: "컨테이너 {{ .name }} 확인 실패: {{ .error }}. 현재 이미지와 일치하는 이전 결과를 유지합니다"
+ContainerImageCheckSkipped: "{{ .name }} 건너뜀: 태그가 있는 Docker Hub 이미지가 아니거나 로컬 이미지 또는 digest가 고정된 이미지입니다"
+ContainerImageCheckAvailable: "컨테이너 {{ .name }} 업데이트 가능: {{ .image }} → {{ .target }}"
+ContainerImageCheckCurrent: "컨테이너 {{ .name }}의 업데이트를 찾지 못했습니다"
+ContainerImageCheckUsingMirror: "레지스트리 미러 {{ .mirror }}을(를) 사용합니다."
+ContainerImageCheckMirrorDiffers: "컨테이너 {{ .name }}의 {{ .image }} 이미지가 미러의 동일 태그 이미지와 다릅니다. 원본 버전은 확인되지 않았습니다."
+ContainerImageCheckMirrorMatches: "컨테이너 {{ .name }}의 {{ .image }} 이미지가 미러의 동일 태그 이미지와 일치합니다. 원본 버전은 확인되지 않았습니다."
+ContainerImageCheckCurrentTagOnly: "컨테이너 {{ .name }}에서 {{ .image }}의 현재 태그만 확인했습니다. 다른 버전은 확인하지 않았습니다."
+ContainerImageCheckChanged: "컨테이너 {{ .name }}이 삭제되었거나 이미지가 변경되어 결과를 저장하지 않았습니다"
+ContainerImageCheckSummary: "확인 종료: 성공 {{ .checked }}, 업데이트 가능 {{ .updates }}, 실패 {{ .failed }}, 건너뜀 {{ .skipped }}"
+ContainerImageCheckFailures: "컨테이너 {{ .count }}개 확인에 실패했습니다. 작업 로그를 확인하세요"
+
+ContainerImageCheckStopped: "검사를 중단했습니다. {{ .reason }} 확인하지 않은 컨테이너는 {{ .remaining }}개입니다."
+ErrImageCheckProxyInvalid: "패널 프록시 설정이 올바르지 않습니다."
+ErrImageCheckRateLimited: "Docker Hub 요청 한도에 도달했습니다(HTTP 429). 나중에 다시 시도하세요."
+ErrImageCheckSourcesUnavailable: "Docker Hub와 설정된 레지스트리 미러를 모두 사용할 수 없습니다."
+ErrImageCheckRegistryUnavailable: "Docker Hub를 일시적으로 사용할 수 없습니다. 나중에 다시 시도하세요."
+ErrImageCheckRegistryUnreachable: "이 노드에서 Docker Hub에 연결할 수 없습니다. 네트워크를 확인하거나 Docker 레지스트리 미러 또는 패널 프록시를 설정한 후 다시 시도하세요."
+
+ErrPHPExtensionsConflict: "같은 이름에 내용이 다른 PHP 확장 템플릿이 이미 있어 덮어쓰지 않았습니다"
+
+ErrModelTokenizerDirOverlap: "모델 디렉터리와 토크나이저 디렉터리는 서로 달라야 하며 서로 포함할 수 없습니다"
+ErrClusterDatabaseEnvironmentInvalid: "클러스터 인스턴스에 저장된 환경 설정을 읽을 수 없습니다."
+ErrClusterInstallDockerUnavailable: "Docker에 연결할 수 없습니다. 서비스가 실행 중인지 확인하세요."
+ErrClusterInstallContainerInspect: "데이터베이스 컨테이너 {{ .name }}의 상태를 읽을 수 없습니다."
+ErrClusterInstallDatabaseNotReady: "데이터베이스의 준비 상태 확인에 실패했습니다."
+ErrClusterInstallContainerStartup: "데이터베이스 컨테이너 {{ .name }}가 시작 후 준비 상태가 되지 않았습니다. 컨테이너 로그를 확인하세요."
+ErrClusterAppOnly: "이 애플리케이션은 애플리케이션 고가용성에서 설치하거나 업그레이드하세요."
+ErrPanelMCPAppOnly: "MCP 관리에서 1Panel MCP를 설치하거나 업그레이드하세요."
+ErrClusterUpgradeRequest: "클러스터 업그레이드 요청이 유효하지 않습니다."
+ErrClusterUpgradeMember: "클러스터 구성원이 실행 중이어야 업그레이드할 수 있습니다."
+ErrClusterUpgradeMultipleContainers: "컨테이너가 여러 개인 클러스터 구성원의 업그레이드는 지원되지 않습니다."
+ErrClusterUpgradeRuntime: "실행 중인 데이터베이스의 버전, 역할 또는 복제 식별자를 확인할 수 없습니다."
+ErrClusterUpgradeReplicaNotReady: "{{ .name }}의 복제가 아직 준비되지 않았습니다. 복제가 정상 상태가 되면 다시 시도하세요."
+ErrClusterReplicaStatusRead: "데이터베이스 복제 상태를 확인할 수 없습니다. 복제본의 실행 상태와 연결 설정을 확인하세요."
+ErrClusterUpgradeLayout: "업그레이드 설정이 실행 중인 컨테이너와 일치하지 않습니다. Compose 파일, 포트, 마운트, 네트워크를 확인하세요."
+ErrClusterUpgradePersistence: "Redis 주 인스턴스의 데이터 영속성 상태가 정상적이지 않습니다. 영속성 설정과 디스크 상태를 확인한 후 다시 시도하세요."
+ErrClusterUpgradeRecoveryRequired: "업그레이드가 실패하는 동안 클러스터 구성원의 데이터가 변경되었을 수 있습니다. 서비스를 재개하기 전에 검증된 백업을 새 클러스터로 복원하세요."
+ErrClusterUpgradeTarget: "클러스터 구성원의 버전이 변경되었거나 대상 버전으로 업그레이드할 수 없습니다. 업그레이드 계획을 새로 고치세요."
+TaskClusterImageInUse: "이미지가 사용 중이므로 삭제를 건너뛰었습니다."
+ErrClusterUpgradeImageCleanup: "업그레이드는 완료되었지만 이전 이미지 {{ .name }}를 삭제할 수 없습니다."
+ErrClusterUpgradeImageProbe: "대상 이미지 {{ .image }}의 {{ .engine }} 버전을 확인할 수 없습니다. 이미지와 앱 템플릿을 확인하세요."
+ErrClusterUpgradeImageVersion: "대상 이미지 {{ .image }}의 {{ .engine }} 버전은 {{ .actual }}이지만 업그레이드에는 {{ .expected }}이 필요합니다. 앱 템플릿을 확인하세요."
+ErrClusterUpgradeComposePullPolicy: "Docker Compose는 검증된 로컬 이미지만으로 클러스터 멤버를 시작할 수 없습니다. Docker Compose를 업데이트하거나 고정 이미지 태그를 사용하세요."
+ErrClusterArchivePassphraseRequired: "백업 비밀번호를 입력하세요."
+ErrClusterArchiveFormat: "이 클러스터 백업 파일 형식은 지원되지 않습니다."
+ErrClusterArchiveTruncated: "클러스터 백업 파일이 불완전합니다."
+ErrClusterArchiveAuthentication: "백업 비밀번호가 올바르지 않거나 클러스터 백업 파일이 손상되었습니다."
+ErrClusterArchiveEncryption: "클러스터 백업을 암호화하거나 복호화할 수 없습니다. 서버의 OpenSSL을 확인하세요."
+ErrClusterArchiveTrailingData: "클러스터 백업 파일 끝에 예기치 않은 데이터가 있습니다."
+ErrClusterArchiveManifest: "클러스터 백업 메타데이터가 유효하지 않습니다."
+ErrClusterArchiveManifestTooLarge: "클러스터 백업 메타데이터가 너무 큽니다."
+ErrClusterArchiveInvalid: "클러스터 백업 파일 구조가 유효하지 않습니다."
+ErrClusterArchivePayload: "백업 데이터가 클러스터 백업 메타데이터와 일치하지 않습니다."
+ErrClusterArchiveChecksum: "클러스터 백업 데이터의 체크섬이 일치하지 않습니다."
+ErrClusterArchiveImportHeader: "클러스터 백업 가져오기 요청 헤더가 유효하지 않습니다."
+ErrClusterBackupID: "클러스터 백업 ID가 유효하지 않습니다."
+ErrClusterBackupEngineMismatch: "백업의 데이터베이스 엔진이 선택한 데이터베이스 유형과 일치하지 않습니다."
+ErrClusterBackupSelectFile: "클러스터 백업 파일(.tar.gz)을 선택하세요."
+ErrClusterBackupFileInaccessible: "클러스터 백업 파일에 액세스할 수 없습니다."
+ErrClusterBackupRegularFile: "클러스터 백업은 일반 파일이어야 합니다."
+ErrClusterBackupFileChanged: "클러스터 백업 파일이 변경되었습니다. 다시 선택하세요."
+ErrClusterBackupNotPrimary: "선택한 인스턴스는 고가용성 클러스터의 주 인스턴스가 아닙니다."
+ErrClusterBackupContainerUnavailable: "데이터베이스 컨테이너를 사용할 수 없습니다."
+ErrClusterBackupMySQLInnoDB: "MySQL 온라인 백업을 수행하려면 모든 사용자 테이블이 InnoDB를 사용해야 합니다."
+ErrClusterBackupPostgresRecovery: "PostgreSQL 인스턴스가 복구 모드에 있습니다."
+ErrClusterBackupPostgresTablespaces: "PostgreSQL 클러스터 백업은 기본 테이블스페이스만 지원합니다."
+ErrClusterBackupPostgresReplicationCredentials: "PostgreSQL 복제 자격 증명을 사용할 수 없습니다."
+ErrClusterBackupRedisNotPrimary: "Redis 인스턴스가 주 인스턴스가 아닙니다."
+ErrClusterBackupRedisVersion: "Redis 버전을 확인할 수 없습니다."
+ErrClusterBackupUnsupportedEngine: "이 데이터베이스 엔진은 클러스터 백업을 지원하지 않습니다."
+ErrClusterBackupStorageAccount: "공유 백업 계정을 사용할 수 없거나 클러스터 백업을 지원하지 않습니다."
+ErrClusterBackupStorageLocation: "클러스터 백업 위치가 잘못되었거나 변경되었습니다."
+ErrClusterBackupStorageUpload: "클러스터 백업을 업로드하지 못했습니다."
+ErrClusterBackupStorageDownload: "저장소에서 클러스터 백업을 다운로드하지 못했습니다."
+ErrClusterBackupStorageDelete: "저장소에서 클러스터 백업을 삭제하지 못했습니다."
+ErrClusterCommandFailed: "{{ .name }} 실행 실패"
+ErrClusterPasswordRequestInvalid: "클러스터 비밀번호 변경 요청이 올바르지 않습니다."
+ErrClusterPasswordMemberUnavailable: "데이터베이스 멤버가 변경되었거나 컨테이너가 실행 중이 아닙니다."
+ErrClusterPasswordConfiguration: "시작 설정이 실행 중인 데이터베이스와 일치하는지 확인할 수 없습니다."
+ErrClusterPasswordPortBindings: "실행 중인 컨테이너의 공개 포트가 저장된 설정과 일치하지 않습니다. 포트 매핑을 동기화한 후 다시 시도하세요."
+ErrClusterPasswordSourceMismatch: "데이터베이스 멤버의 복제 원본이 예상과 다릅니다."
+ErrClusterPasswordApply: "데이터베이스 자격 증명 변경을 적용하거나 확인할 수 없습니다."
+ErrClusterPasswordUnconfirmed: "데이터베이스 암호 변경 결과를 확인하지 못했습니다. 영향을 받은 인스턴스의 상태를 확인하세요."
+ErrClusterPasswordSave: "확인된 데이터베이스 자격 증명을 저장할 수 없습니다."
+ErrClusterPasswordAuthentication: "데이터베이스 멤버 인증에 실패했습니다."
+ErrClusterPasswordAuthenticationNotEnforced: "데이터베이스의 로컬 연결에서 비밀번호 인증을 요구하지 않습니다."
+ErrClusterPasswordReplicationUnhealthy: "자격 증명을 업데이트하거나 복구하기 전에 복제 상태가 정상인지 확인하세요."
+ErrClusterPasswordReplicaSourceUnavailable: "복제본의 Redis 주 인스턴스에 연결할 수 없습니다. 복제 소스의 주소, 포트, 네트워크를 확인하세요."
+ErrClusterPasswordReplicaSourceAuthentication: "Redis 주 인스턴스가 복제 자격 증명을 거부했습니다."
+ErrClusterPasswordMySQLAccounts: "MySQL root 계정이 서로 다르거나 사용할 수 없습니다."
+ErrClusterPasswordMySQLNotWritable: "MySQL 기본 인스턴스는 쓰기가 가능하고 바이너리 로그가 활성화되어 있어야 합니다."
+ErrClusterPasswordRedisPersistence: "Redis 영구 저장 기능을 사용할 수 없거나 설정을 안전하게 적용할 수 없습니다."
+ErrClusterRestoreCatalogInstance: "새 클러스터로 복원하려면 애플리케이션 카탈로그 템플릿으로 만든 새 인스턴스가 필요합니다."
+ErrClusterRestorePrimaryTemplate: "복원하려면 백업에 기록된 기본 인스턴스와 동일한 템플릿이 필요합니다."
+ErrClusterRestoreUnsupportedEngine: "이 데이터베이스 엔진은 클러스터 복원을 지원하지 않습니다."
+ErrClusterRestoreRedisSnapshot: "Redis 스냅샷이 유효하지 않습니다."
+ErrClusterRestorePostgresMajorVersion: "PostgreSQL 데이터의 주 버전이 백업과 일치하지 않습니다."
+ErrClusterRestoreSingleContainer: "복원하려면 데이터베이스 컨테이너가 하나인 인스턴스가 필요합니다."
+ErrClusterRestoreCatalogDataMount: "복원하려면 애플리케이션 카탈로그 템플릿에 정의된 데이터 마운트가 필요합니다."
+ErrClusterRestoreDataDirectoryNotEmpty: "복원 대상 데이터 디렉터리가 비어 있지 않습니다."
+ErrClusterRestorePostgresUnsafePath: "PostgreSQL 백업에 안전하지 않은 경로가 포함되어 있습니다."
+ErrClusterRestorePostgresFileType: "PostgreSQL 백업에 지원되지 않는 링크 또는 파일 유형이 포함되어 있습니다."
+ErrClusterRestoreRedisCatalogPersistence: "Redis를 복원하려면 애플리케이션 카탈로그 템플릿의 영속성 설정이 필요합니다."
+ErrClusterRestoreRedisCatalogRDB: "Redis 스냅샷을 복원하려면 애플리케이션 카탈로그 템플릿의 RDB 설정이 필요합니다."
+ErrClusterRestoreMySQLCredentials: "복원된 MySQL 관리자 인증 정보를 확인할 수 없습니다. 백업 당시 유효했던 인증 정보를 사용하세요."
+ErrClusterRestoreCredentialsInvalid: "복원용 인증 정보 설정이 올바르지 않습니다."
+ErrClusterRestoreIncomplete: "클러스터 복원이 완료되지 않았습니다. 복원 작업 로그를 확인하세요."
+ErrClusterRestoreReplicationCredentials: "복제 인증 정보를 적용하거나 확인할 수 없습니다."
+ErrClusterRestoreEngineVersion: "데이터베이스 엔진 버전 {{ .current }}이(가) 백업 버전 {{ .expected }}과(와) 일치하지 않습니다."
+ErrClusterRestoreDatabaseNotReady: "복원된 데이터베이스가 준비되지 않았습니다"
+ErrClusterRestoreOriginalRequest: "원본 클러스터로 복원하는 요청이 유효하지 않습니다."
+ErrClusterRestoreMemberVersionChanged: "복원 전에 클러스터 멤버의 버전이 변경되었습니다."
+ErrClusterRestoreMemberChanged: "복원 전에 클러스터 멤버가 변경되었습니다."
+ErrClusterRestoreMemberBusy: "다른 복원 작업에서 이 클러스터 멤버를 사용 중입니다."
+ErrClusterRestoreMemberState: "클러스터 멤버의 현재 복원 상태에서는 이 작업을 수행할 수 없습니다."
+ErrClusterRestoreRollbackRequiresReview: "복원된 데이터에 쓰기 작업이 있었을 수 있습니다. 자동 롤백을 할 수 없으며 이전 데이터는 보존되었습니다."
+ErrClusterRestoreOriginalAction: "원본 클러스터로 복원하는 작업이 유효하지 않습니다."
+ErrClusterRestoreDataMountDirectory: "클러스터 데이터 마운트 경로는 디렉터리여야 합니다."
+ErrClusterRestoreMemberRoleMismatch: "데이터베이스 컨테이너에 설정된 복제 역할이 이 멤버에 등록된 역할과 일치하지 않습니다."
+ErrClusterRestoreOriginalCatalogMounts: "원본 클러스터로 복원하려면 애플리케이션 템플릿에 정의된 데이터베이스 마운트를 사용해야 합니다."
+ErrClusterRestoreDataMountUnavailable: "데이터베이스 데이터 마운트가 없거나 쓰기할 수 없습니다."
+ErrClusterRestoreOriginalTemplateVersion: "백업이 원본 클러스터의 애플리케이션 템플릿 또는 데이터베이스 엔진 버전과 일치하지 않습니다."
+ErrClusterRestoreValidationContainer: "복원을 검증하는 컨테이너가 현재 복원 작업과 일치하지 않습니다."
+ErrClusterRestoreDataOwnership: "데이터베이스 데이터의 소유자와 그룹을 확인할 수 없습니다."
+ErrClusterRestoreConfigFileType: "데이터베이스 구성에 링크 또는 특수 파일이 포함되어 있습니다."
+ErrClusterRestoreRedisActiveRDB: "Redis 스냅샷을 복원하려면 실행 중인 인스턴스가 호환되는 RDB 설정을 사용해야 합니다."
+ErrClusterRestoreDataDirectoryMismatch: "실행 중인 데이터베이스가 애플리케이션 템플릿에서 지정한 데이터 디렉터리를 사용하지 않습니다."
+ErrClusterRestoreReplicaNotReady: "복원된 복제 노드가 준비 상태가 되지 않았습니다"
+ErrClusterRestoreDataPathDirectory: "복원 데이터 경로는 디렉터리여야 합니다."
+ErrClusterRestoreOriginalDataUnavailable: "원본 클러스터의 데이터 디렉터리가 없습니다."
+ErrClusterRestoreDataDirectoryChanged: "복원 도중 클러스터 데이터 디렉터리가 변경되었습니다."
+ErrClusterRestoreDataReplacementIncomplete: "클러스터 데이터 교체가 완료되지 않았습니다."
+ErrClusterRestoreRollbackDirectoryChanged: "복원 롤백 도중 클러스터 데이터 디렉터리가 변경되었습니다."
+TaskClusterRestoreCredentials: "복원용 인증 정보 설정"
+ErrRedisAOFRestoreUnavailable: "이 Redis 버전에서는 AOF 복원을 사용할 수 없습니다."
+
+# Scheduled task website selection
+ErrCronjobWebsiteSelection: "유효하지 않은 웹사이트 선택: {{ .value }}"
+ErrCronjobWebsiteGroup: "웹사이트 그룹 {{ .id }}에 접근할 수 없습니다"
+ErrCronjobWebsiteExportEmpty: "{{ .name }}: 선택한 웹사이트가 모두 존재하지 않습니다"
+ErrCronjobWebsiteVersion: "지원하지 않는 웹사이트 선택 버전: {{ .version }}"
+ErrCronjobWebsiteAllConflict: "전체 웹사이트와 개별 웹사이트 또는 그룹을 동시에 선택할 수 없습니다"
+ErrCronjobWebsiteGroupName: "웹사이트 그룹 이름은 비워 둘 수 없습니다"
+ErrCronjobWebsiteGroupMissing: "웹사이트 그룹 “{{ .group }}”이 존재하지 않으며 저장된 목록과 일치하는 웹사이트도 찾을 수 없습니다"
+CronjobWebsiteGroupFallback: "{{ .name }}: 웹사이트 그룹 “{{ .group }}”이 존재하지 않아 고정 웹사이트 목록으로 가져왔습니다. 이후 그룹 변경은 자동으로 반영되지 않습니다"
+CronjobWebsiteMissing: "{{ .name }}: 다음 웹사이트를 찾을 수 없습니다: {{ .website }}"
+ErrCronjobWebsiteImportEmpty: "선택한 웹사이트 그룹 또는 웹사이트와 일치하는 항목을 찾을 수 없습니다"
+
+ProxyCacheClear: "리버스 프록시 캐시 비우기"
+ProxyCacheEmpty: "비울 캐시 없음"
+ProxyCacheSummary: "완료 {{ .cleared }}개, 비울 캐시 없음 {{ .skipped }}개, 실패 {{ .failed }}개"
+ProxyCacheReloadFailed: "캐시는 비웠지만 OpenResty를 다시 로드하지 못했습니다"
+
+PartedNotFound: 'parted 또는 partprobe를 찾을 수 없습니다. 먼저 parted 패키지를 설치하세요'
+
+ErrDiagnosticTarget: "잘못된 검사 대상입니다"
+ErrDiagnosticBusy: "검사가 많습니다. 잠시 후 다시 시도하세요"
+ErrDiagnosticNXDomain: "도메인이 존재하지 않습니다"
+ErrDiagnosticNoRecord: "요청한 유형의 레코드가 없습니다"
+ErrDiagnosticFailed: "검사 실패: {{ .detail }}"
+
+# Server language
+ErrLocaleOperation: '서버 언어 작업에 실패했습니다.'
+ErrLocaleReview: '복원 여부를 확인할 수 없습니다. 시스템 로캘 설정을 확인하세요.'
+ErrLocaleTransaction: '설치 계획을 확인할 수 없거나 다른 패키지에 영향을 줍니다. 의존성을 확인하세요.'
+ErrLocaleBusy: '다른 언어 작업이 진행 중입니다.'
+ErrLocaleConflict: '로캘 설정이 변경되었거나 충돌합니다. 확인 후 설정을 다시 여세요.'
+ErrLocaleInvalid: '로캘이 잘못되었거나 이 작업에 사용할 수 없습니다.'

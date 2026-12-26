@@ -80,7 +80,18 @@ func (u *ImageRepoService) List() ([]dto.ImageRepoOption, error) {
 	return dtoOps, err
 }
 
+// HTTP registries need a daemon configuration change, even if the URL stays the same.
+func checkRegistryProtocol(protocol string) error {
+	if strings.EqualFold(protocol, "http") {
+		return platform.Require(platform.DockerDaemonWrite)
+	}
+	return nil
+}
+
 func (u *ImageRepoService) Create(req dto.ImageRepoCreate) error {
+	if err := checkRegistryProtocol(req.Protocol); err != nil {
+		return err
+	}
 	if cmd.CheckIllegal(req.Username, req.Password, req.DownloadUrl) {
 		return buserr.New("ErrCmdIllegal")
 	}
@@ -120,6 +131,9 @@ func (u *ImageRepoService) Delete(req dto.OperateByID) error {
 	if itemRepo.ID == 0 {
 		return buserr.New("ErrRecordNotFound")
 	}
+	if err := checkRegistryProtocol(itemRepo.Protocol); err != nil {
+		return err
+	}
 	if itemRepo.Auth {
 		_, _ = cmd.NewCommandMgr().RunWithStdout("docker", "logout", "-i", itemRepo.DownloadUrl)
 	}
@@ -129,7 +143,7 @@ func (u *ImageRepoService) Delete(req dto.OperateByID) error {
 	if err := u.handleRegistries("", itemRepo.DownloadUrl, "delete"); err != nil {
 		return fmt.Errorf("delete registry %s failed, err: %v", itemRepo.DownloadUrl, err)
 	}
-	if err := validateDockerConfig(); err != nil {
+	if err := validateDockerConfig(constant.DaemonJsonPath); err != nil {
 		return err
 	}
 	if err := imageRepoRepo.Delete(repo.WithByID(req.ID)); err != nil {
@@ -144,6 +158,9 @@ func (u *ImageRepoService) Delete(req dto.OperateByID) error {
 func (u *ImageRepoService) Update(req dto.ImageRepoUpdate) error {
 	if req.ID == 1 {
 		return errors.New("The default value cannot be deleted !")
+	}
+	if err := checkRegistryProtocol(req.Protocol); err != nil {
+		return err
 	}
 	if cmd.CheckIllegal(req.Username, req.Password, req.DownloadUrl) {
 		return buserr.New("ErrCmdIllegal")
@@ -214,6 +231,8 @@ func (u *ImageRepoService) handleRegistries(newHost, delHost, handle string) err
 	if err := platform.Require(platform.DockerDaemonWrite); err != nil {
 		return err
 	}
+	dockerConfigMu.Lock()
+	defer dockerConfigMu.Unlock()
 	err := createIfNotExistDaemonJsonFile()
 	if err != nil {
 		return err
@@ -264,7 +283,7 @@ func (u *ImageRepoService) handleRegistries(newHost, delHost, handle string) err
 }
 
 func stopBeforeUpdateRepo() error {
-	if err := validateDockerConfig(); err != nil {
+	if err := validateDockerConfig(constant.DaemonJsonPath); err != nil {
 		return err
 	}
 	dockerService, _ := controller.LoadServiceName("docker")

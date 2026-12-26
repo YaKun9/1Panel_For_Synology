@@ -32,7 +32,6 @@ func (b *BaseApi) CreateMysql(c *gin.Context) {
 		}
 		req.Password = string(password)
 	}
-
 	if _, err := mysqlService.Create(context.Background(), req); err != nil {
 		helper.InternalServer(c, err)
 		return
@@ -130,6 +129,19 @@ func (b *BaseApi) UpdateMysqlUser(c *gin.Context) {
 		return
 	}
 	helper.Success(c)
+}
+
+func (b *BaseApi) CheckMysqlUserPassword(c *gin.Context) {
+	var req dto.MysqlUserPasswordCheck
+	if err := helper.CheckBindAndValidate(&req, c); err != nil {
+		return
+	}
+	result, err := mysqlService.CheckUserPassword(req)
+	if err != nil {
+		helper.InternalServer(c, err)
+		return
+	}
+	helper.SuccessWithData(c, result)
 }
 
 // @Tags Database Mysql

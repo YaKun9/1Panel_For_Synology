@@ -1,5 +1,5 @@
 <template>
-    <el-form-item prop="advanced">
+    <el-form-item v-if="showToggle" prop="advanced">
         <el-checkbox v-model="form.advanced" :label="$t('app.advanced')" size="large" />
     </el-form-item>
     <div v-if="form.advanced">
@@ -47,6 +47,7 @@
                 <span class="input-help">{{ $t('container.limitHelper', [limits.memory]) }}{{ form.memoryUnit }}B</span>
             </el-form-item>
         </template>
+        <slot name="after-resource-limit" />
         <el-form-item v-if="showPullImage" prop="pullImage">
             <el-checkbox v-model="form.pullImage" :label="$t('app.pullImage')" />
             <span class="input-help">{{ $t('app.pullImageHelper') }}</span>
@@ -70,6 +71,7 @@ import { Container } from '@/api/interface/container';
 
 const props = withDefaults(
     defineProps<{
+        node?: string;
         form: {
             advanced: boolean;
             containerName: string;
@@ -83,6 +85,7 @@ const props = withDefaults(
             editCompose: boolean;
             dockerCompose: string;
         };
+        showToggle?: boolean;
         showAllowPort?: boolean;
         showSpecifyIP?: boolean;
         showContainerName?: boolean;
@@ -93,6 +96,7 @@ const props = withDefaults(
         autoLoadLimit?: boolean;
     }>(),
     {
+        showToggle: true,
         showAllowPort: true,
         showSpecifyIP: true,
         showContainerName: true,
@@ -120,7 +124,7 @@ const changeUnit = () => {
 };
 
 const loadLimit = async () => {
-    const res = await loadResourceLimit();
+    const res = await loadResourceLimit(props.node);
     limits.value = res.data;
     limits.value.memory = Number((limits.value.memory / 1024 / 1024).toFixed(2));
     oldMemory.value = limits.value.memory;

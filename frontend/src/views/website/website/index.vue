@@ -20,34 +20,53 @@
                 ></AppStatus>
             </template>
             <template v-if="!openNginxConfig" #leftToolBar>
-                <el-button v-permission type="primary" @click="openCreate" :disabled="disabledConfig">
-                    {{ $t('commons.button.create') }}
-                </el-button>
-                <el-button v-permission type="primary" plain @click="openGroup" :disabled="disabledConfig">
-                    {{ $t('commons.table.group') }}
-                </el-button>
-                <el-button v-permission type="primary" plain @click="openDefault" :disabled="disabledConfig">
-                    {{ $t('website.advancedSettings') }}
-                </el-button>
+                <template v-if="!sortMode">
+                    <el-button v-permission type="primary" @click="openCreate" :disabled="disabledConfig">
+                        {{ $t('commons.button.create') }}
+                    </el-button>
+                    <el-button v-permission type="primary" plain @click="enterSortMode" :disabled="disabledConfig">
+                        {{ $t('app.sortMode') }}
+                    </el-button>
+                    <el-button v-permission type="primary" plain @click="openGroup" :disabled="disabledConfig">
+                        {{ $t('commons.table.group') }}
+                    </el-button>
+                    <el-button v-permission type="primary" plain @click="openDefault" :disabled="disabledConfig">
+                        {{ $t('website.advancedSettings') }}
+                    </el-button>
+                </template>
+                <template v-else>
+                    <el-button type="primary" :loading="sortSaving" :disabled="loading" @click="saveSort">
+                        {{ $t('commons.button.save') }}
+                    </el-button>
+                    <el-button plain :disabled="sortSaving || loading" @click="cancelSort">
+                        {{ $t('commons.button.cancel') }}
+                    </el-button>
+                </template>
             </template>
-            <template v-if="!openNginxConfig" #rightToolBar>
+            <template v-if="!openNginxConfig && !sortMode" #rightToolBar>
                 <TableViewSwitch v-model="viewMode" storage-key="website" />
-                <el-select class="p-w-200" v-model="req.type" @change="search()" :disabled="disabledConfig">
-                    <template #prefix>{{ $t('commons.table.type') }}</template>
-                    <el-option :label="$t('commons.table.all')" :value="''"></el-option>
-                    <el-option
-                        v-for="item in WebsiteTypes"
-                        :label="item.label"
-                        :value="item.value"
-                        :key="item.value"
-                    ></el-option>
-                </el-select>
+                <el-cascader
+                    class="p-w-200"
+                    v-model="websiteTypeFilter"
+                    :options="websiteTypeOptions"
+                    :props="{ checkStrictly: true }"
+                    :disabled="disabledConfig"
+                    @change="
+                        paginationConfig.currentPage = 1;
+                        search();
+                    "
+                />
                 <el-select v-model="req.websiteGroupId" @change="search()" class="p-w-200" :disabled="disabledConfig">
                     <template #prefix>{{ $t('commons.table.group') }}</template>
                     <el-option :label="$t('commons.table.all')" :value="0"></el-option>
                     <el-option v-for="item in groups" :key="item.id" :label="item.name" :value="item.id" />
                 </el-select>
-                <TableSearch @search="search()" v-model:searchName="req.name" :disabled="disabledConfig" />
+                <TableSearch
+                    :placeholder="$t('website.domain') + ' / ' + $t('home.alias') + ' / ' + $t('website.remark')"
+                    @search="search()"
+                    v-model:searchName="req.name"
+                    :disabled="disabledConfig"
+                />
                 <TableRefresh @search="search()" :disabled="disabledConfig" />
                 <fu-table-column-select
                     :columns="columns"
@@ -59,30 +78,29 @@
             </template>
             <template v-if="!openNginxConfig" #main>
                 <ComplexTable
-                    :selection-context="() => [req.name, req.type, req.websiteGroupId]"
+                    ref="complexTableRef"
+                    :selection-context="() => [req.name, req.type, req.runtimeType, req.websiteGroupId]"
                     row-key="id"
-                    :pagination-config="paginationConfig"
+                    :cache-pagination="false"
+                    :pagination-config="sortMode ? undefined : paginationConfig"
                     :default-sort="tableSort.order ? tableSort : undefined"
-                    v-model:view-mode="viewMode"
+                    :view-mode="sortMode ? 'card' : viewMode"
                     :data="data"
                     @sort-change="changeSort"
                     @search="search()"
-                    :class="{ mask: disabledConfig }"
+                    :class="{ mask: disabledConfig, 'website-card-sort-mode': sortMode }"
                     :heightDiff="310"
                     :columns="columns"
                     localKey="websiteColumn"
                     v-model:selects="selects"
-                    :tooltip-options="{
-                        placement: 'bottom-start',
-                    }"
                 >
-                    <el-table-column type="selection" width="32" />
+                    <el-table-column type="selection" width="32" :selectable="() => !sortMode" />
                     <el-table-column
                         :label="$t('commons.table.name')"
                         fix
                         prop="primaryDomain"
                         min-width="250px"
-                        sortable
+                        :sortable="!sortMode"
                         card-type="name"
                     >
                         <template #default="{ row, viewMode: columnViewMode }">
@@ -94,6 +112,13 @@
                                 >
                                     {{ row.primaryDomain }}
                                 </el-text>
+                                <el-tooltip
+                                    v-if="row.sslDomainMismatch"
+                                    :content="$t('website.sslDomainMismatchWebsite')"
+                                    placement="top"
+                                >
+                                    <el-icon class="ml-1" color="var(--el-color-warning)"><WarningFilled /></el-icon>
+                                </el-tooltip>
                                 <Domain
                                     class="website-card-domain__actions"
                                     :row="row"
@@ -101,6 +126,8 @@
                                     :defaultHttpsPort="appStatusRef?.getHttpsPort?.() || 0"
                                     :hide-name="true"
                                     :show-favorite="true"
+                                    :favorite-disabled="sortMode"
+                                    :hide-edit="sortMode"
                                     @favorite-change="favoriteWebsite"
                                     @domain-edit="handleDomainEdit"
                                 />
@@ -110,6 +137,7 @@
                                 :row="row"
                                 :defaultHttpPort="appStatusRef?.getHttpPort?.() || 0"
                                 :defaultHttpsPort="appStatusRef?.getHttpsPort?.() || 0"
+                                :favorite-disabled="sortMode"
                                 @favorite-change="favoriteWebsite"
                                 @domain-edit="handleDomainEdit"
                             />
@@ -121,7 +149,7 @@
                         fix
                         show-overflow-tooltip
                         prop="type"
-                        sortable
+                        :sortable="!sortMode"
                         card-type="content"
                     >
                         <template #default="{ row }">
@@ -133,7 +161,13 @@
                             </div>
                         </template>
                     </el-table-column>
-                    <el-table-column :label="$t('website.sitePath')" prop="sitePath" width="90px" card-type="content">
+                    <el-table-column
+                        v-if="!sortMode"
+                        :label="$t('website.sitePath')"
+                        prop="sitePath"
+                        width="90px"
+                        card-type="content"
+                    >
                         <template #default="{ row }">
                             <el-button
                                 v-permission:view="'host_file_view'"
@@ -151,7 +185,7 @@
                         :label="$t('commons.table.status')"
                         prop="status"
                         width="120px"
-                        sortable
+                        :sortable="!sortMode"
                         align="center"
                         card-type="status"
                     >
@@ -187,9 +221,10 @@
                         card-type="content"
                     ></el-table-column>
                     <el-table-column
+                        v-if="!sortMode"
                         :label="$t('website.expireDate')"
                         prop="expireDate"
-                        :sortable="'custom'"
+                        :sortable="sortMode ? false : 'custom'"
                         width="150px"
                         card-type="description"
                     >
@@ -228,6 +263,7 @@
                         </template>
                     </el-table-column>
                     <el-table-column
+                        v-if="!sortMode"
                         :label="$t('website.sslExpireDate')"
                         prop="sslExpireDate"
                         width="160px"
@@ -241,6 +277,7 @@
                         </template>
                     </el-table-column>
                     <el-table-column
+                        v-if="!sortMode"
                         :label="$t('website.remark')"
                         prop="remark"
                         min-width="150px"
@@ -258,6 +295,7 @@
                         </template>
                     </el-table-column>
                     <fu-table-operations
+                        v-if="!sortMode"
                         :ellipsis="1"
                         width="180px"
                         :buttons="buttons"
@@ -266,9 +304,10 @@
                         fix
                         card-type="button"
                     />
-                    <template #footerLeft="{ selected, toggleSelection }">
+                    <template v-if="!sortMode" #footerLeft="{ selected, toggleSelection }">
                         <div class="footer-left-button" v-permission>
                             <el-select class="p-w-200" v-model="batchReq.operate">
+                                <el-option :label="$t('website.batchPHP')" value="changePHP" />
                                 <template #prefix>
                                     <el-checkbox
                                         :model-value="selected"
@@ -296,6 +335,7 @@
                                     :label="$t('commons.button.set') + $t('website.ssl')"
                                     value="setHttps"
                                 ></el-option>
+                                <el-option :label="$t('nginx.clearProxyCache')" value="clearProxyCache" />
                             </el-select>
                             <el-button
                                 type="primary"
@@ -333,12 +373,14 @@
         <NginxConfig v-if="openNginxConfig" v-loading="loading" :containerName="containerName" :status="nginxStatus" />
         <TaskLog ref="taskLogRef" @close="search" />
         <OpDialog ref="opRef" @search="openTaskLog" />
+        <BatchPHP ref="batchPHPRef" @updated="search" />
         <BatchSetGroup ref="batchSetGroupRef" @close="search" />
         <BatchSetHttps ref="batchSetHttpsRef" @open-task="openTaskLog" />
     </div>
 </template>
 
 <script lang="ts" setup>
+import { WarningFilled } from '@element-plus/icons-vue';
 import { useSearchState } from '@/utils/search-reset';
 import Backups from '@/components/backup/index.vue';
 import UploadDialog from '@/components/upload/index.vue';
@@ -350,12 +392,20 @@ import GroupDialog from '@/components/agent-group/index.vue';
 import AppStatus from '@/components/app-status/index.vue';
 import TaskLog from '@/components/log/task/index.vue';
 import Domain from '@/views/website/website/domain/index.vue';
+import BatchPHP from '@/views/website/website/batch-op/php.vue';
 import BatchSetGroup from '@/views/website/website/batch-op/group.vue';
 import BatchSetHttps from '@/views/website/website/batch-op/https.vue';
 
 import i18n from '@/lang';
-import { toRef, onMounted, reactive, ref, computed } from 'vue';
-import { batchOperate, opWebsite, searchWebsites, updateWebsite } from '@/api/modules/website';
+import { toRef, onMounted, reactive, ref, computed, nextTick, onBeforeUnmount } from 'vue';
+import {
+    batchOperate,
+    opWebsite,
+    searchWebsites,
+    updateWebsite,
+    updateWebsiteFavorite,
+    updateWebsiteSort,
+} from '@/api/modules/website';
 import { Website } from '@/api/interface/website';
 import { App } from '@/api/interface/app';
 import { ElMessageBox } from 'element-plus';
@@ -370,6 +420,7 @@ import { routerToFileWithPath, routerToNameWithParams, routerToNameWithQuery } f
 import { useGlobalStore } from '@/composables/useGlobalStore';
 import { useOperateNodeContext } from '@/composables/useOperateNodeContext';
 import { usePageState } from '@/composables/usePageState';
+import Sortable from 'sortablejs';
 
 const { currentNode, isMobile } = useGlobalStore();
 useOperateNodeContext(currentNode);
@@ -389,7 +440,24 @@ const shortcuts = [
         },
     },
 ];
-const WebsiteTypes = getWebsiteTypes();
+const websiteTypeOptions = computed(() => [
+    { label: i18n.global.t('commons.table.all'), value: '' },
+    ...getWebsiteTypes().map((item) => ({
+        ...item,
+        ...(item.value === 'runtime'
+            ? {
+                  children: [
+                      { label: 'PHP', value: 'php' },
+                      { label: 'Node.js', value: 'node' },
+                      { label: 'Java', value: 'java' },
+                      { label: 'Go', value: 'go' },
+                      { label: 'Python', value: 'python' },
+                      { label: '.NET', value: 'dotnet' },
+                  ],
+              }
+            : {}),
+    })),
+]);
 const loading = ref(false);
 const viewMode = ref<'table' | 'card'>('table');
 const maskShow = ref(false);
@@ -417,9 +485,14 @@ const batchReq = reactive({
 const taskLogRef = ref();
 const opRef = ref();
 const batchSetGroupRef = ref();
+const batchPHPRef = ref();
 const batchSetHttpsRef = ref();
 const nginxVersion = ref();
 const appStatusRef = ref();
+const complexTableRef = ref();
+const sortMode = ref(false);
+const sortSaving = ref(false);
+let sortableInstance: Sortable | null = null;
 
 const pageState = usePageState(() => ({
     paginationConfig: {
@@ -429,12 +502,11 @@ const pageState = usePageState(() => ({
     },
     req: {
         name: '',
-        page: 1,
-        pageSize: 10,
-        orderBy: 'favorite',
-        order: 'descending',
+        orderBy: 'sort_order',
+        order: 'ascending',
         websiteGroupId: 0,
         type: '',
+        runtimeType: '',
     },
     tableSort: {
         prop: '',
@@ -443,6 +515,13 @@ const pageState = usePageState(() => ({
 }));
 const paginationConfig = pageState.paginationConfig;
 const req = pageState.req;
+const websiteTypeFilter = computed<string[]>({
+    get: () => (req.type === 'runtime' && req.runtimeType ? [req.type, req.runtimeType] : [req.type]),
+    set: (value) => {
+        req.type = value?.[0] || '';
+        req.runtimeType = req.type === 'runtime' ? value?.[1] || '' : '';
+    },
+});
 useSearchState(
     'website/website/index',
     {
@@ -458,9 +537,97 @@ const goRouter = async (key: string) => {
     routerToNameWithQuery('AppAll', { install: key });
 };
 
+const destroySortable = () => {
+    sortableInstance?.destroy();
+    sortableInstance = null;
+};
+
+const initSortable = async () => {
+    destroySortable();
+    await nextTick();
+    const cardGrid = complexTableRef.value?.getCardGridElement?.();
+    if (!cardGrid || !data.value?.length) {
+        return;
+    }
+    const favoriteCount = data.value.filter((item: Website.WebsiteRes) => item.favorite).length;
+    sortableInstance = Sortable.create(cardGrid, {
+        animation: 150,
+        draggable: '.complex-table__card',
+        ghostClass: 'website-sort-ghost',
+        onMove: (event: any) => {
+            const from = Number((event.dragged as HTMLElement).dataset.cardIndex);
+            const to = Number((event.related as HTMLElement).dataset.cardIndex);
+            const fromFavorite = from < favoriteCount;
+            const toFavorite = to < favoriteCount;
+            return fromFavorite === toFavorite;
+        },
+        onEnd: (event) => {
+            const container = event.from;
+            container.removeChild(event.item);
+            container.insertBefore(event.item, container.children[event.oldIndex] || null);
+
+            const from = event.oldIndex;
+            const to = event.newIndex;
+            if (from === undefined || to === undefined || from === to) {
+                return;
+            }
+            const nextData = [...(data.value || [])];
+            const [moved] = nextData.splice(from, 1);
+            nextData.splice(to, 0, moved);
+            data.value = nextData;
+            void initSortable();
+        },
+    });
+};
+
+const exitSortMode = async () => {
+    destroySortable();
+    sortMode.value = false;
+    await nextTick();
+    await search();
+};
+
+const enterSortMode = async () => {
+    if (sortMode.value) {
+        return;
+    }
+    selects.value = [];
+    complexTableRef.value?.clearSelects?.();
+    batchReq.operate = '';
+    batchReq.ids = [];
+    sortMode.value = true;
+    await search();
+};
+
+const saveSort = async () => {
+    sortSaving.value = true;
+    try {
+        await updateWebsiteSort({ ids: (data.value || []).map((item: Website.WebsiteRes) => item.id) });
+        MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));
+        await exitSortMode();
+    } finally {
+        sortSaving.value = false;
+    }
+};
+
+const cancelSort = async () => {
+    await exitSortMode();
+};
+
 const favoriteWebsite = (row: Website.Website) => {
-    row.favorite = !row.favorite;
-    updateWebsitConfig(row);
+    if (sortMode.value) {
+        return;
+    }
+    const favorite = !row.favorite;
+    row.favorite = favorite;
+    updateWebsiteFavorite({ id: row.id, favorite })
+        .then(() => {
+            MsgSuccess(i18n.global.t('commons.msg.updateSuccess'));
+            search();
+        })
+        .catch(() => {
+            row.favorite = !favorite;
+        });
 };
 
 const handleDomainEdit = (row: Website.Website, domain: string) => {
@@ -473,6 +640,9 @@ const disabledConfig = computed(() => {
 });
 
 const changeSort = ({ prop, order }) => {
+    if (sortMode.value) {
+        return;
+    }
     tableSort.prop = prop || '';
     tableSort.order = order || null;
     if (order) {
@@ -489,25 +659,32 @@ const changeSort = ({ prop, order }) => {
         req.orderBy = prop;
         req.order = order;
     } else {
-        req.orderBy = 'favorite';
-        req.order = 'descending';
+        req.orderBy = 'sort_order';
+        req.order = 'ascending';
     }
     search();
 };
 
+let searchVersion = 0;
 const search = async () => {
-    req.page = paginationConfig.currentPage;
-    req.pageSize = paginationConfig.pageSize;
+    const version = ++searchVersion;
+    const query = sortMode.value
+        ? { page: 1, pageSize: 1000, name: '', websiteGroupId: 0, orderBy: 'sort_order', order: 'ascending' }
+        : { ...req, page: paginationConfig.currentPage, pageSize: paginationConfig.pageSize };
 
     loading.value = true;
-    await searchWebsites(req)
+    await searchWebsites(query)
         .then((res) => {
+            if (version !== searchVersion) return;
             data.value = res.data.items;
-            paginationConfig.total = res.data.total;
+            if (!sortMode.value) paginationConfig.total = res.data.total;
         })
         .finally(() => {
-            loading.value = false;
+            if (version === searchVersion) loading.value = false;
         });
+    if (sortMode.value && version === searchVersion) {
+        await initSortable();
+    }
 };
 
 const listGroup = async (searchOnReset = true) => {
@@ -605,7 +782,6 @@ const updateWebsitConfig = (row: any) => {
         webSiteGroupId: row.webSiteGroupId,
         expireDate: reqDate,
         IPV6: row.IPV6,
-        favorite: row.favorite,
     };
 
     updateWebsite(req).then(() => {
@@ -614,10 +790,11 @@ const updateWebsitConfig = (row: any) => {
     });
 };
 
-const buttons = [
+const buttons = computed(() => [
     {
         label: i18n.global.t('menu.config'),
         permission: true,
+        disabled: () => sortMode.value,
         click: function (row: Website.Website) {
             openConfig(row.id);
         },
@@ -625,6 +802,7 @@ const buttons = [
     {
         label: i18n.global.t('database.backupList'),
         permission: true,
+        disabled: () => sortMode.value,
         click: (row: Website.Website) => {
             let params = {
                 type: 'website',
@@ -637,6 +815,7 @@ const buttons = [
     {
         label: i18n.global.t('database.loadBackup'),
         permission: true,
+        disabled: () => sortMode.value,
         click: (row: Website.Website) => {
             let params = {
                 type: 'website',
@@ -649,11 +828,12 @@ const buttons = [
     {
         label: i18n.global.t('commons.button.delete'),
         permission: true,
+        disabled: () => sortMode.value,
         click: function (row: Website.Website) {
             openDelete(row);
         },
     },
-];
+]);
 
 const openDelete = (website: Website.Website) => {
     deleteRef.value.acceptParams(website);
@@ -715,6 +895,9 @@ const openTaskLog = () => {
 
 const batchOp = () => {
     switch (batchReq.operate) {
+        case 'changePHP':
+            batchPHPRef.value.acceptParams(selects.value);
+            break;
         case 'setHttps':
             const tID = newUUID();
             batchReq.taskID = tID;
@@ -731,17 +914,26 @@ const batchOp = () => {
             batchReq.ids = selects.value.map((item) => item.id);
             const taskID = newUUID();
             batchReq.taskID = taskID;
+            const clearCache = batchReq.operate === 'clearProxyCache';
             opRef.value.acceptParams({
                 names: names,
-                title: i18n.global.t('website.batchOperate'),
+                nameLimit: clearCache ? 5 : 0,
+                confirmText: clearCache ? i18n.global.t('nginx.clearProxyCache') : undefined,
+                title: i18n.global.t(clearCache ? 'nginx.clearProxyCache' : 'website.batchOperate'),
                 api: batchOperate,
-                msg: i18n.global.t('website.batchOperateHelper', [i18n.global.t('commons.button.' + batchReq.operate)]),
+                msg: clearCache
+                    ? i18n.global.t('nginx.batchClearProxyCacheWarn', [names.length])
+                    : i18n.global.t('website.batchOperateHelper', [
+                          i18n.global.t('commons.button.' + batchReq.operate),
+                      ]),
                 params: batchReq,
                 noMsg: true,
             });
             return;
     }
 };
+
+onBeforeUnmount(destroySortable);
 
 onMounted(async () => {
     try {
@@ -779,5 +971,39 @@ onMounted(async () => {
 :deep(.website-card-domain__actions > div:last-child) {
     display: flex;
     align-items: center;
+}
+
+.website-card-sort-mode :deep(.website-sort-ghost) {
+    opacity: 0.4;
+}
+
+.website-card-sort-mode.complex-table :deep(.complex-table__body > .complex-table__card-grid) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.website-card-sort-mode.complex-table :deep(.complex-table__card-grid > .complex-table__card .el-card__body) {
+    min-height: 150px;
+}
+
+.website-card-sort-mode.complex-table
+    :deep(.complex-table__card-content > .complex-table__card-item[data-card-column-prop='type']) {
+    grid-column: span 2;
+}
+
+@media (max-width: 1200px) {
+    .website-card-sort-mode.complex-table :deep(.complex-table__body > .complex-table__card-grid) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .website-card-sort-mode.complex-table :deep(.complex-table__body > .complex-table__card-grid) {
+        grid-template-columns: 1fr;
+    }
+
+    .website-card-sort-mode.complex-table
+        :deep(.complex-table__card-content > .complex-table__card-item[data-card-column-prop='type']) {
+        grid-column: span 1;
+    }
 }
 </style>

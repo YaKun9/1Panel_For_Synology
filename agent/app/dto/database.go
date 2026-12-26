@@ -4,14 +4,14 @@ import "time"
 
 // common
 type DBConfUpdateByFile struct {
-	Type     string `json:"type" validate:"required,oneof=mysql mariadb postgresql redis mysql-cluster postgresql-cluster redis-cluster"`
+	Type     string `json:"type" validate:"required,oneof=mysql mariadb postgresql pgvector redis mysql-cluster postgresql-cluster redis-cluster"`
 	Database string `json:"database" validate:"required"`
 	File     string `json:"file"`
 }
 type ChangeDBInfo struct {
 	ID       uint   `json:"id"`
 	From     string `json:"from" validate:"required,oneof=local remote"`
-	Type     string `json:"type" validate:"required,oneof=mysql mariadb postgresql redis mongodb mysql-cluster postgresql-cluster redis-cluster"`
+	Type     string `json:"type" validate:"required,oneof=mysql mariadb postgresql pgvector redis mongodb mysql-cluster postgresql-cluster redis-cluster"`
 	Database string `json:"database" validate:"required"`
 	Value    string `json:"value" validate:"required"`
 }
@@ -106,6 +106,11 @@ type MysqlUserDelete struct {
 	Database string `json:"database" validate:"required"`
 	Username string `json:"username" validate:"required"`
 	Host     string `json:"host" validate:"required"`
+}
+
+type MysqlUserPasswordCheck struct {
+	MysqlUserDelete
+	NewHost string `json:"newHost" validate:"required"`
 }
 
 type MysqlUserUpdate struct {
@@ -413,12 +418,13 @@ type DatabaseInfo struct {
 }
 
 type DatabaseOption struct {
-	ID       uint   `json:"id"`
-	Type     string `json:"type"`
-	From     string `json:"from"`
-	Database string `json:"database"`
-	Version  string `json:"version"`
-	Address  string `json:"address"`
+	ID               uint   `json:"id"`
+	Type             string `json:"type"`
+	From             string `json:"from"`
+	Database         string `json:"database"`
+	Version          string `json:"version"`
+	Address          string `json:"address"`
+	ClusterInstallID uint   `json:"clusterInstallID,omitempty"`
 }
 
 type DatabaseItem struct {

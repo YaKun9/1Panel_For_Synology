@@ -203,6 +203,7 @@ const composeLogRef = ref();
 const dialogTerminalRef = ref();
 const taskLogRef = ref();
 const searchReq = reactive({
+    appStore: true,
     page: 1,
     pageSize: 20,
     name: '',
@@ -250,17 +251,22 @@ const search = async () => {
 const sync = async () => {
     loading.value = true;
     const searchItem = {
+        appStore: true,
         page: paginationConfig.currentPage,
         pageSize: paginationConfig.pageSize,
         name: searchReq.name,
         tags: searchReq.tags,
         update: false,
         sync: true,
+        syncDatabases: true,
     };
-    const res = await searchAppInstalled(searchItem);
-    loading.value = false;
-    data.value = res.data.items;
-    paginationConfig.total = res.data.total;
+    try {
+        const res = await searchAppInstalled(searchItem);
+        data.value = res.data.items;
+        paginationConfig.total = res.data.total;
+    } finally {
+        loading.value = false;
+    }
 };
 
 const openOperate = (row: any, op: string) => {
@@ -475,7 +481,15 @@ const enterSortMode = async () => {
     sortMode.value = true;
     clearInterval(Number(timer));
     timer = null;
-    const res = await searchAppInstalled({ page: 1, pageSize: 10000, name: '', tags: [], update: false, sync: false });
+    const res = await searchAppInstalled({
+        page: 1,
+        pageSize: 10000,
+        name: '',
+        tags: [],
+        update: false,
+        sync: false,
+        appStore: true,
+    });
     data.value = res.data.items;
     await nextTick();
     const el = sortContainer.value?.$el;

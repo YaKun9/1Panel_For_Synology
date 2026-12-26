@@ -6,15 +6,17 @@
                     <el-button v-permission v-node-admin link type="primary" @click="onRestart('1panel')">
                         {{ $t('home.restart_1panel') }}
                     </el-button>
-                    <el-divider direction="vertical" />
-                    <el-button v-permission v-node-admin link type="primary" @click="onRestart('system')">
-                        {{ $t('home.restart_system') }}
-                    </el-button>
+                    <template v-if="supports('hostSettings')">
+                        <el-divider direction="vertical" />
+                        <el-button v-permission v-node-admin link type="primary" @click="onRestart('system')">
+                            {{ $t('home.restart_system') }}
+                        </el-button>
+                    </template>
                 </div>
             </template>
         </RouterButton>
         <LayoutContent>
-            <RouterViewCache />
+            <RouterViewCache v-if="$route.name !== 'Fail2ban' || supports('hostFirewall')" />
         </LayoutContent>
 
         <ConfirmDialog ref="confirmDialogRef" @confirm="onSave"></ConfirmDialog>
@@ -23,15 +25,17 @@
 
 <script lang="ts" setup>
 import i18n from '@/lang';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import ConfirmDialog from '@/components/confirm-dialog/index.vue';
 import { useGlobalStore } from '@/composables/useGlobalStore';
+import { usePlatform } from '@/composables/usePlatform';
 import { MsgSuccess } from '@/utils/message';
 import { systemRestart } from '@/api/modules/dashboard';
 
 const restartType = ref();
 const confirmDialogRef = ref();
 const { currentNode, isOnRestart } = useGlobalStore();
+const { supports } = usePlatform();
 
 const onRestart = (type: string) => {
     let header = i18n.global.t('home.restart_' + type);
@@ -52,7 +56,7 @@ const onSave = async () => {
     await systemRestart(restartType.value);
 };
 
-const buttons = [
+const buttons = computed(() => [
     {
         label: i18n.global.t('toolbox.device.toolbox'),
         path: '/toolbox/device',
@@ -61,6 +65,7 @@ const buttons = [
         label: i18n.global.t('setting.diskClean'),
         path: '/toolbox/clean',
     },
+    { label: i18n.global.t('networkCheck.title'), path: '/toolbox/network' },
     {
         label: i18n.global.t('menu.supervisor'),
         path: '/toolbox/supervisor',
@@ -76,6 +81,7 @@ const buttons = [
     {
         label: 'Fail2ban',
         path: '/toolbox/fail2ban',
+        disabled: !supports('hostFirewall'),
     },
-];
+]);
 </script>

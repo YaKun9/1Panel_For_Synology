@@ -1,5 +1,5 @@
 # base errors
-ErrInvalidParams: 'Bad request: {{ .detail }}'
+ErrInvalidParams: 'Bad request{{ if .detail }}: {{ .detail }}{{ end }}'
 ErrMcpGatewayArgsParse: 'Invalid MCP custom argument format'
 ErrMcpGatewayArgsConflict: 'Argument {{ .name }} is managed by 1Panel and cannot be set in custom arguments'
 ErrTokenParse: 'Token error: {{ .detail }}'
@@ -46,7 +46,7 @@ ErrHttpReqNotFound: 'Requested resource not found: {{ .err }}'
 
 # quick jump
 ErrMinQuickJump: 'Set at least one quick jump entry'
-ErrMaxQuickJump: 'At most 4 quick jump entries'
+ErrMaxQuickJump: 'At most 5 quick jump entries'
 
 # common
 ErrShutDown: 'Command stopped manually'
@@ -70,14 +70,14 @@ Decrypt: "Decrypt"
 
 # agent
 ErrAgentAccountBound: 'Account is bound to an agent and cannot be deleted'
-ErrTerminalAIAccountInUse: 'This model account is currently used by Terminal AI. Switch the account in Terminal AI settings or disable Terminal AI and try again.'
-ErrFileAIAccountInUse: 'This model account is currently used by File Management AI. Switch the account in File Management AI settings or disable File Management AI and try again.'
+ErrTerminalAIAccountInUse: 'This model service is currently used by Terminal AI. Switch the account in Terminal AI settings or disable Terminal AI and try again.'
+ErrFileAIAccountInUse: 'This model service is currently used by File Management AI. Switch the account in File Management AI settings or disable File Management AI and try again.'
 ErrAgentAccountUnavailable: 'Account connection unavailable: {{ .err }}'
 ErrAgentProviderNotSupported: 'Unsupported agent provider'
 ErrAgentAccountRequired: 'Select an agent account first'
 ErrAgentAccountNotVerified: 'Agent account not verified'
 ErrAgentAccountModelsRequired: 'Please configure at least one model'
-ErrAgentAccountSingleInitialModel: 'Only one initial model can be configured during account creation'
+ErrAgentAccountSingleInitialModel: 'This provider supports configuring at most one model'
 ErrAgentModelNotInAccount: 'Model is not configured in the selected account'
 ErrAgentVerifyModelInUse: 'This model is used to verify the account. Select another verification model before deleting it'
 ErrAgentFallbackModelDuplicate: 'Fallback models cannot be duplicated'
@@ -106,6 +106,7 @@ ErrBackupCheck: 'Backup account connectivity test failed: {{ .err }}'
 ErrBackupLocalDelete: 'Local backup accounts cannot be deleted'
 ErrBackupLocalCreate: 'Local backup accounts cannot be created'
 ErrAlertConfigInUse: 'Alert configuration is in use and cannot be deleted'
+ErrClusterBackupPlanAlertUnavailable: "Could not access alert channels on the primary panel node. Verify the Agent version and status."
 ErrAlertConfigPhoneExist: 'Phone number already exists'
 
 # app
@@ -116,10 +117,12 @@ ErrPortInOtherApp: '{{ .port }} port is already occupied by application {{ .apps
 ErrDbUserNotValid: 'Database username/password mismatch'
 ErrMysqlUserUsedByApps: 'This database user is used by [{{ .detail }}]; its host cannot be changed, and it cannot be deleted or have its authorization revoked'
 ErrUpdateBuWebsite: 'App updated, but website config update failed'
+ErrWebsitePathAuthConfig: "Check the website path authentication configuration: {{ .detail }}"
 Err1PanelNetworkFailed: 'Default container network creation failed! {{ .detail }}'
 ErrFileParse: 'Failed to parse app docker-compose file'
 ErrInstallDirNotFound: 'Install directory not found; use Force Uninstall'
 AppStoreIsUpToDate: 'The app store is already the latest version'
+ErrOfflineAppStore: "Enable a custom app repository on this offline node first"
 LocalAppVersionNull: 'App {{ .name }} has no synced version'
 LocalAppVersionErr: 'Failed to sync {{ .name }} version {{ .version }}: {{ .err }}'
 ErrFileNotFound: '{{ .name }} file does not exist'
@@ -132,14 +135,15 @@ ErrContainerMsg: 'Container {{ .name }} is abnormal; check logs'
 ErrAppBackup: 'App backup failed: {{ .name }} {{ .err }}'
 ErrVersionTooLow: '1Panel version too low to update App Store'
 ErrAppNameExist: 'The application name already exists'
+ErrClusterInstallNameInUse: "This name is already in use on the selected server. Choose a different name for the cluster member."
 ErrAppInstallNameExist: 'App install name {{ .name }} already exists'
 AppStoreIsSyncing: 'App Store is syncing; try again later'
 ErrGetCompose: 'Failed to read docker-compose.yml: {{ .detail }}'
 ErrComposeProjectNameParse: 'Failed to parse the project name from Docker Compose config output: {{ .detail }}'
 ErrComposeProjectNameEmpty: 'Unable to derive a project name from Docker Compose config or the file parent directory. Enter a name and try again.'
 ErrComposeNameInvalid: 'Invalid Compose project name: it must start with a lowercase letter or number, contain only lowercase letters, numbers, hyphens, and underscores, and be 1-256 characters long.'
-ErrAppVersionUnavailable: 'This application version has been removed from the remote service. Please select another version and try again.'
-ErrVllmGB10ProOnly: 'This vLLM version is available only in 1Panel Professional Edition.'
+ErrAppVersionUnavailable: "This application version is unavailable. Select another version and try again."
+ErrInstalledVersionDetailMissing: "The details for the installed application version {{ .name }} are missing. Its parameter form cannot be loaded."
 ErrAIGatewayDatabaseTypeMismatch: 'AI Gateway can only upgrade within the same database type (SQLite or PostgreSQL).'
 ErrAIGatewayRecoverDatabaseTypeMismatch: 'The AI Gateway backup and target application must use the same database type (SQLite or PostgreSQL).'
 ErrHermesUpgradeVersion: 'Hermes Agent can only upgrade to a newer recognized release allowed by its cross-version upgrade policy. Restore an older version from a backup instead.'
@@ -160,7 +164,13 @@ PullImageTimeout: 'Image pull timed out; try another mirror'
 ErrAppIsDown: 'App {{ .name }} is abnormal'
 ErrCustomApps: 'Installed apps detected; uninstall first'
 ErrCustomRuntimes: 'Installed runtimes detected; delete first'
+ErrAppStoreSwitchBlocked: "Remove the installed items on this node before switching repositories (runtimes: {{.runtimes}}, non-local apps: {{.apps}})."
 ErrAppVersionDeprecated: "The {{ .name }} application is not compatible with the current 1Panel version, skipped"
+ErrDockerDebugLocal: "Only the default local Docker socket is supported."
+ErrDockerLiveRestoreSwarm: "Live Restore requires confirmation that Swarm is inactive."
+ErrDockerDebugLevel: "Set log-level to info or debug before enabling debug mode."
+ErrDockerDebugRestored: "The change failed. The previous configuration and debug state were restored. {{ .detail }}"
+ErrDockerDebugRecovery: "Recovery could not be confirmed. Check daemon.json and the running Docker daemon. {{ .detail }}"
 ErrDockerFailed: 'Docker is abnormal; check service status'
 ErrDockerComposeCmdNotFound: 'Docker Compose not found on host'
 UseExistImage: 'Image exists; using existing image'
@@ -170,6 +180,10 @@ UpgradeWaitReady: 'Wait for application readiness'
 UpgradeBackupDisabled: 'Upgrade backup is disabled; data changes made by upgrade scripts cannot be fully rolled back'
 UpgradeRollbackFailed: 'Rollback failed'
 ErrDatabaseNotFound: 'Database not found: {{ .name }}'
+
+# vLLM
+ErrVllmGB10ProOnly: 'This vLLM version is available only in 1Panel Professional Edition.'
+ErrVllmGB10ModelUnsupported: 'This version only supports DeepSeek-V4-Flash-0731 or DeepSeek-V4-Flash-Vision-Exp. Select the corresponding model directory.'
 
 # SSH
 ExportIP: "Login IP"
@@ -186,11 +200,16 @@ ErrSensitiveFileRead: 'Reading sensitive files is not allowed'
 ErrFileToLarge: 'File is larger than 10 MB'
 ErrPathNotFound: 'Directory does not exist'
 ErrMovePathFailed: 'Target path cannot include source path'
+ErrFileSameTarget: "The source and destination are the same file or folder."
 ErrLinkPathNotFound: 'The target path does not exist!'
+ErrFileBackupNotRegular: "Only regular files can be backed up."
+ErrFileBackupSourceChanged: "The source file changed during backup. Try again."
 ErrFileIsExist: 'The file or folder already exists!'
 ErrFileUpload: 'Upload failed: {{ .name }} {{ .detail }}'
 ErrFileDownloadDir: 'Directory download is not supported'
 ErrFileSharePath: 'Invalid file path or target is not a file'
+ErrFileShareTargetConfirmation: "Confirm the current share target before creating a link"
+ErrFileShareUnavailable: "Shared file is unavailable"
 ErrFileShareInvalid: 'Invalid or expired share link'
 ErrFileShareExpired: 'Share link has expired'
 ErrFileSharePassword: 'Incorrect share password'
@@ -199,6 +218,7 @@ ErrFileSharePasswordPolicy: 'Password must be at least 4 characters'
 ErrFileShareRateLimit: 'Too many requests, please try again later'
 ErrCmdNotFound: 'Command not found: {{ .name }}'
 ErrSourcePathNotFound: 'Source directory does not exist'
+ErrFavoriteDeleteProtected: "This deletion affects a protected favorite. Remove the affected item from favorites first."
 ErrFavoriteExist: 'Path already in favorites'
 ErrInvalidChar: 'Illegal characters are not allowed'
 ErrPathNotDelete: 'The selected directory cannot be deleted'
@@ -206,6 +226,7 @@ ErrLogFileToLarge: 'Log file exceeds 500 MB'
 FileDropFailed: 'File cleanup failed: {{ .name }} {{ .err }}'
 FileDropSuccess: 'Cleaned {{ .name }}; files: {{ .count }}, freed: {{ .size }}'
 FileDropSum: 'Cleanup done; files: {{ .count }}, freed: {{ .size }}'
+ErrArchivePasswordRequired: 'This archive is encrypted. Enter the archive password.'
 ErrBadDecrypt: 'Wrong archive password; extract failed'
 
 # website
@@ -245,6 +266,8 @@ Set: 'Settings'
 # SSL certificate
 ErrSSLCannotDelete: 'Certificate {{ .name }} is in use by a website'
 ErrAccountCannotDelete: 'Account is linked to a certificate and cannot be deleted'
+ErrDnsRecordUnsupported: 'DNS record management is not supported for this provider yet'
+ErrDnsAccountNotFound: 'DNS provider account not found'
 ErrSSLApply: 'Certificate renewed; OpenResty reload failed'
 ErrEmailIsExist: 'Email already exists'
 ErrSSLKeyNotFound: 'The private key file does not exist'
@@ -252,6 +275,7 @@ ErrSSLCertificateNotFound: 'The certificate file does not exist'
 ErrSSLKeyFormat: 'Private key file verification failed'
 ErrSSLCertificateFormat: 'Invalid certificate format; use PEM'
 ErrEabKidOrEabHmacKeyCannotBlank: 'EabKid or EabHmacKey cannot be blank'
+ErrOpenrestyInstall: "Please install OpenResty from the App Store first"
 ErrOpenrestyNotFound: 'HTTP mode requires OpenResty'
 ApplySSLStart: 'Starting certificate request. Domain: [{{ .domain }}], method: [{{ .type }}]'
 dnsAccount: 'DNS Auto'
@@ -287,6 +311,13 @@ ErrLocalExist: 'Local database name already exists'
 RemoteBackup: 'Start local DB container with image {{ .name }} before backing up remote DB'
 RemoteRecover: 'Start local DB container with image {{ .name }} before restoring remote DB'
 Arg: "Argument"
+
+#PostgreSQL
+ErrPgUserProtected: "System users and the current connection user are protected from this operation"
+ErrPgSuperUserGrant: "Superusers can access all databases and do not require individual grants or revocations"
+ErrPgUserUsed: "This user is used by linked applications or websites; update their connection accounts first"
+ErrPgUserBound: "Revoke this user's database authorizations first"
+ErrPgUserPasswordSync: "The user password was changed, but password synchronization failed for these applications: {{ .detail }}"
 
 # Redis
 ErrTypeOfRedis: 'Backup file type does not match current persistence mode'
@@ -340,6 +371,14 @@ ComposeRecoverCleanup: 'Cleanup compose restore workspace'
 # runtime
 ErrFileNotExist: 'Source file not found: {{ .detail }}'
 ErrImageBuildErr: 'Image build failed'
+PHPBuildImage: "Building the PHP image"
+PHPBuildBaseImage: "Resolving base image {{ .name }}"
+PHPBuildStep: "Building the PHP image (step {{ .name }})"
+PHPBuildStartContainer: "Starting the PHP container"
+PHPBuildInstallExtensions: "Installing PHP extensions"
+PHPBuildCommitImage: "Saving the image with PHP extensions"
+PHPBuildApplyConfig: "Applying configuration and starting the PHP runtime"
+PHPBuildSeeLog: "See build.log for details"
 ErrImageExist: "Image already exists. Use a different image name."
 ErrDelWithWebsite: 'Runtime is linked to a website and cannot be deleted'
 ErrRuntimeStart: 'Startup failed'
@@ -478,6 +517,9 @@ AgentPluginUninstall: 'Uninstall plugin'
 TaskRestart: 'Restart'
 TaskProtect: "Protect"
 TaskBackup: 'Backup'
+ClusterBackupPlanAlertType: "Cluster backup"
+ClusterBackupPlanWarningTitle: "{{ .name }} completed with warnings"
+ClusterBackupPlanWarningAlert: "Cluster backup plan {{ .name }} completed with warnings on {{ .node }} ({{ .ip }}). See the plan report."
 TaskRecover: 'Recover'
 TaskRollback: 'Rollback'
 TaskPull: 'Pull'
@@ -490,6 +532,7 @@ TaskImport: "Import"
 TaskExport: "Export"
 Website: 'Website'
 App: 'Application'
+TaskClusterMemberOperation: "{{ .operation }} cluster member [{{ .name }}]"
 Runtime: 'Runtime'
 Database: 'Database'
 ConfigFTP: 'Create FTP user {{ .name }}'
@@ -638,6 +681,8 @@ ErrWebhookTestFailed: 'Please check the Webhook configuration. See the system lo
 
 # task - runtime
 ErrInstallExtension: 'Another extension install task is running'
+PHPExtensionsInstallWarning: "Some PHP extensions could not be installed: {{ .name }}"
+PHPExtensionsInstallManually: "Retry from the Extensions page to save successful installs to the image. To troubleshoot manually, run the following commands on the Docker host:"
 
 # alert mail template
 PanelAlertTitle: "Panel Alert Notification"
@@ -651,6 +696,7 @@ SSLAlert: "Panel {{ .node }}{{ .ip }}: {{ .num }} SSL certificates expire in {{ 
 DiskUsedAlert: "Panel {{ .node }}{{ .ip }}: disk {{ .name }} usage reached {{ .used }}. Log in to view details."
 ResourceAlert: "Panel {{ .node }}{{ .ip }}: average {{ .name }} usage in {{ .time }} minutes is {{ .used }}. Log in to view details."
 PanelVersionAlert: "Panel {{ .node }}{{ .ip }}: a new panel version is available. Log in to view details."
+AppUpdateAlert: "Updates are available for {{ .num }} of the apps on {{ .node }}{{ .ip }}. See App Store → Updates for details."
 PanelPwdExpirationAlert: "Panel {{ .node }}{{ .ip }}: panel password expires in {{ .day }} days. Log in to view details."
 CommonAlert: "Panel {{ .node }}{{ .ip }}: {{ .msg }}. Log in to view details."
 NodeExceptionAlert: "Panel {{ .node }}{{ .ip }}: {{ .num }} nodes are abnormal. Log in to view details."
@@ -663,8 +709,23 @@ DeviceNotFound: "Device {{ .name }} not found"
 DeviceIsMounted: 'Device {{ .name }} is mounted; unmount first'
 PartitionDiskErr: 'Partition failed: {{ .err }}'
 FormatDiskErr: 'Format failed: {{ .err }}'
+DiskFilesystemUnknown: "Mount failed. The filesystem could not be identified. Check that the partition is formatted and the system supports its filesystem."
+DiskFilesystemMountFailed: "Could not mount the {{ .name }} partition. Check filesystem integrity and driver support."
+DiskAutoMountConfigFailed: "The disk is mounted, but the automatic mount settings could not be saved. Check /etc/fstab."
 MountDiskErr: 'Mount failed: {{ .err }}'
 XfsNotFound: 'xfs not found; install xfsprogs first'
+
+# Network management
+ErrNetworkPersistencePlatform: "Persistent network settings are supported only on Linux nodes."
+ErrNetworkPersistencePrivilege: "Persistent network settings require 1Panel Agent to run as root with network administration permissions."
+ErrNetworkIPRoute2: "Install or update iproute2 and check that its ip command is available.{{ if .detail }}: {{ .detail }}{{ end }}"
+ErrNetworkPrimaryAddress: "This primary IP address has secondary addresses in the same subnet. Remove those secondary addresses first, or adjust them with system network tools before retrying."
+ErrNetworkRouteReadOnly: "This route is read only."
+ErrNetworkPersistenceConflict: "This address or route already exists or conflicts with saved settings.{{ if .detail }}: {{ .detail }}{{ end }}"
+ErrNetworkLoopbackReadOnly: "Loopback interface configuration is read-only."
+ErrNetworkPersistentSourceMissing: "No supported persistent system configuration was found for interface {{ .name }}. It is read-only."
+ErrNetworkVirtualBridgeReadOnly: "This virtual interface is read-only and excluded from reachability checks."
+ErrNetworkDefaultRouteUnsupported: "This default route configuration is not currently supported on this system."
 
 # terminal
 TerminalAIBlockedRiskyCommand: 'blocked risky command: {{ .command }}'
@@ -675,7 +736,7 @@ TerminalAIRequestFailed: 'AI request failed: {{ .err }}'
 
 # AI gateway
 ErrAIProxyServiceNotInstalled: '{{ .name }} service is not installed'
-ErrAIProxyModelAccountNotFound: 'Model account {{ .id }} not found'
+ErrAIProxyModelAccountNotFound: 'Model service {{ .id }} not found'
 ErrAIProxyModelMapRequired: 'This field is required.'
 ErrAIProxyModelMapInvalid: 'Model mapping must be a valid JSON object: {{ .err }}'
 ErrAIProxyModelMapEmpty: 'Model mapping cannot be empty'
@@ -686,6 +747,7 @@ AIProviderBailian: 'Alibaba Cloud Model Studio'
 AIProviderBailianCodingPlan: 'Alibaba Cloud Model Studio Coding Plan'
 AIProviderArk: 'Volcengine Ark'
 AIProviderArkCodingPlan: 'Volcengine Ark Coding Plan'
+AIProvider1PanelGateway: '1Panel AI Gateway'
 
 # Firewall
 ErrDockerIptablesChainUnavailable: 'The Docker DOCKER-USER chain was not found. Restart Docker and try again'
@@ -713,6 +775,9 @@ FirewallRestoreForwardingRulesStep: 'Restore database port forwarding rules'
 FirewallInspectDockerGuardStep: 'Inspect Docker firewall backend and policies'
 FirewallInitializeDockerGuardStep: 'Initialize and bind {{ .name }} port guard chains'
 FirewallPersistDockerGuardStep: 'Persist Docker port guard status'
+FileTaskBackup: "Back up file"
+FileTaskBackupDestination: "Backup path: {{ .path }}"
+FileTaskBackupWaiting: "Waiting to back up file"
 FileTaskCopy: 'Copy files to {{ .dst }}'
 FileTaskMove: 'Move files to {{ .dst }}'
 FileTaskCompress: 'Compress files to {{ .dst }}'
@@ -731,11 +796,12 @@ ErrIPv6RACheckFailed: "IPv6 forwarding is blocked because the network configurat
 ErrSSHPublicKey: "Enter a valid SSH public key"
 ErrSSHPrivateKey: "Invalid SSH private key or incorrect passphrase; encrypted keys require the original passphrase"
 ErrSSHKeyMismatch: "The SSH public and private keys do not match"
+ErrSSHAuth: "SSH authentication failed. Check the username and password or SSH key, and make sure the target host allows the selected authentication method."
 
 # virtual machine
 ErrVMNotFound: "Virtual machine does not exist"
 ErrVMAlreadyExists: "Virtual machine already exists"
-ErrVMCountLimit: "The Professional edition supports up to {{ .limit }} virtual machines. Delete an existing VM or upgrade to Enterprise to create more."
+ErrVMCountLimit: "The current edition supports up to {{ .limit }} virtual machines. Delete an existing VM or upgrade your edition and try again."
 ErrVMImageAlreadyExists: "Virtual machine image already exists: {{ .detail }}"
 ErrVMStoragePathInUse: "Storage pool path is already used by [{{ .name }}]"
 ErrVMHelperNotFound: "1panel-kvm not found"
@@ -773,3 +839,204 @@ VMSnapshotRecoverTask: "Recover snapshot [{{ .snapshot }}] for virtual machine [
 VMSnapshotRecoverStep: "Recover virtual machine snapshot [{{ .snapshot }}]"
 VMSnapshotDeleteTask: "Delete snapshot [{{ .snapshot }}] for virtual machine [{{ .vm }}]"
 VMSnapshotDeleteStep: "Delete virtual machine snapshot [{{ .snapshot }}]"
+
+ErrCAUpload: "Upload a ZIP (up to 10 MB) containing a valid self-signed CA certificate ca.crt and its matching private key ca.key, with a supported RSA or EC algorithm."
+
+ErrCAImport: "Provide a valid self-signed root CA certificate and matching private key (up to 1 MB each), using a supported RSA or EC algorithm."
+
+# Built-in Feishu
+ErrFeishuConfig: "Resolve incompatible configuration before continuing: {{ .detail }}"
+ErrFeishuConfigChanged: "Configuration changed during switching. Retry after reloading."
+ErrFeishuImageRequired: "Use an image containing bundled Feishu."
+ErrFeishuAlreadySwitched: "Feishu has already switched to the built-in plugin."
+ErrFeishuSwitchRequired: "Switch to the built-in plugin from the Feishu channel page first."
+ErrFeishuManaged: "Manage Feishu from its channel page; the plugin is updated with the image."
+ErrFeishuRestore: "Failed to restore Feishu configuration: {{ .err }}"
+ErrFeishuActivation: "The built-in Feishu plugin or gateway failed to start."
+AgentFeishuSwitch: "Switch Feishu plugin"
+AgentFeishuBackup: "Configuration backup: {{ .name }}"
+AgentFeishuRestored: "Previous configuration restored."
+AgentFeishuProbeWarning: "Feishu connection check failed. Check the network and credentials; the switch has been retained."
+AgentFeishuVerifyMessages: "Local activation completed. Verify pairing, DMs, groups, bot routing and streaming in Feishu."
+
+ErrFeishuUpgradeConfirm: "Confirm the Feishu transition options on the upgrade page before retrying."
+
+ErrFeishuUpgradeBackup: "A full application backup is required for the Feishu compatibility upgrade."
+
+ErrFeishuUpgradeMounts: "These mounts cannot be fully backed up or restored. Use standard data mounts inside the application directory."
+
+AgentFeishuRecoveryDisabled: "Gateway recovered with Feishu disabled; the original configuration backup is retained."
+
+ContainerUpgradeWaiting: "Waiting for a container upgrade execution slot"
+ContainerImageCheckUpdate: "Check for image updates"
+ContainerImageCheckScope: "Checking all {{ .count }} containers on this node, regardless of pagination or filters"
+ContainerImageCheckItem: "Checking container {{ .name }}, image {{ .image }}"
+ContainerImageCheckFailed: "Container {{ .name }} check failed: {{ .error }}; retaining previous results matching the current image"
+ContainerImageCheckSkipped: "Skipping {{ .name }}: not a tagged Docker Hub image, a local image, or pinned digest"
+ContainerImageCheckAvailable: "Container {{ .name }} has an update: {{ .image }} -> {{ .target }}"
+ContainerImageCheckCurrent: "No update found for container {{ .name }}"
+ContainerImageCheckUsingMirror: "Using registry mirror {{ .mirror }}."
+ContainerImageCheckMirrorDiffers: "Container {{ .name }} uses {{ .image }}, which differs from the mirrored tag. Upstream version unconfirmed."
+ContainerImageCheckMirrorMatches: "Container {{ .name }} uses {{ .image }}, which matches the mirrored tag. Upstream version unconfirmed."
+ContainerImageCheckCurrentTagOnly: "Checked only the current tag of {{ .image }} for container {{ .name }}. Other versions were not checked."
+ContainerImageCheckChanged: "Container {{ .name }} was removed or its image changed; result was not saved"
+ContainerImageCheckSummary: "Check finished: {{ .checked }} checked, {{ .updates }} upgradable, {{ .failed }} failed, {{ .skipped }} skipped"
+ContainerImageCheckFailures: "{{ .count }} container checks failed; see the task log"
+
+ContainerImageCheckStopped: "Check stopped. {{ .reason }} Containers left unchecked: {{ .remaining }}."
+ErrImageCheckProxyInvalid: "The panel proxy configuration is invalid."
+ErrImageCheckRateLimited: "Docker Hub rate limit reached (HTTP 429). Try again later."
+ErrImageCheckSourcesUnavailable: "Docker Hub and the configured registry mirrors are unavailable."
+ErrImageCheckRegistryUnavailable: "Docker Hub is temporarily unavailable. Try again later."
+ErrImageCheckRegistryUnreachable: "This node cannot reach Docker Hub. Check the network, or configure a Docker registry mirror or panel proxy and retry."
+
+ErrPHPExtensionsConflict: "A PHP extension template with this name exists with different content"
+
+ErrModelTokenizerDirOverlap: "The model and tokenizer directories must be different, and neither can contain the other"
+ErrClusterDatabaseEnvironmentInvalid: "Could not read the saved environment settings for the cluster instance."
+ErrClusterInstallDockerUnavailable: "Could not connect to Docker. Check that the Docker service is running."
+ErrClusterInstallContainerInspect: "Could not read the status of database container {{ .name }}."
+ErrClusterInstallDatabaseNotReady: "The database failed the readiness check."
+ErrClusterInstallContainerStartup: "Database container {{ .name }} did not become ready after startup. Check the container logs."
+ErrClusterAppOnly: "Install and upgrade this application in Application High Availability."
+ErrPanelMCPAppOnly: "Install or upgrade 1Panel MCP from MCP Management."
+ErrClusterUpgradeRequest: "Invalid cluster upgrade request."
+ErrClusterUpgradeMember: "The cluster member must be running before it can be upgraded."
+ErrClusterUpgradeMultipleContainers: "Upgrading a cluster member with multiple containers is not supported."
+ErrClusterUpgradeRuntime: "Could not confirm the running database version, role, or replication identity."
+ErrClusterUpgradeReplicaNotReady: "Replication is not ready on {{ .name }}. Retry when replication is healthy."
+ErrClusterReplicaStatusRead: "Could not read the database replication status. Check the replica's status and connection settings."
+ErrClusterUpgradeLayout: "The upgrade configuration does not match the running container. Check the Compose file, ports, mounts, and network."
+ErrClusterUpgradePersistence: "Redis primary data persistence is not ready. Check its persistence settings and disk status before retrying."
+ErrClusterUpgradeRecoveryRequired: "The cluster member may have changed during the failed upgrade. Restore the verified backup as a new cluster before bringing it back into use."
+ErrClusterUpgradeTarget: "The requested cluster member version changed or is no longer an eligible upgrade target. Refresh the upgrade plan."
+TaskClusterImageInUse: "The image is in use. Skipped deletion."
+ErrClusterUpgradeImageCleanup: "The upgrade succeeded, but old image {{ .name }} could not be removed."
+ErrClusterUpgradeImageProbe: "Unable to verify the {{ .engine }} version in target image {{ .image }}. Check the image and app template."
+ErrClusterUpgradeImageVersion: "Target {{ .engine }} image {{ .image }} contains version {{ .actual }}, but the upgrade requires {{ .expected }}. Check the app template."
+ErrClusterUpgradeComposePullPolicy: "Docker Compose cannot start the cluster member using only the verified local image. Update Docker Compose or use a fixed image tag."
+ErrClusterArchivePassphraseRequired: "Enter the backup password."
+ErrClusterArchiveFormat: "This cluster backup file format is not supported."
+ErrClusterArchiveTruncated: "The cluster backup file is incomplete."
+ErrClusterArchiveAuthentication: "The backup password is incorrect or the cluster backup file is corrupted."
+ErrClusterArchiveEncryption: "Unable to encrypt or decrypt the cluster backup. Check OpenSSL on the server."
+ErrClusterArchiveTrailingData: "The cluster backup file contains unexpected data after its end."
+ErrClusterArchiveManifest: "The cluster backup metadata is invalid."
+ErrClusterArchiveManifestTooLarge: "The cluster backup metadata is too large."
+ErrClusterArchiveInvalid: "The cluster backup file structure is invalid."
+ErrClusterArchivePayload: "The backup data does not match the cluster backup metadata."
+ErrClusterArchiveChecksum: "The cluster backup data checksum does not match."
+ErrClusterArchiveImportHeader: "The cluster backup import request header is invalid."
+ErrClusterBackupID: "Invalid cluster backup ID."
+ErrClusterBackupEngineMismatch: "The backup database engine does not match the selected database type."
+ErrClusterBackupSelectFile: "Select a cluster backup file (.tar.gz)."
+ErrClusterBackupFileInaccessible: "The cluster backup file cannot be accessed."
+ErrClusterBackupRegularFile: "The cluster backup must be a regular file."
+ErrClusterBackupFileChanged: "The cluster backup file has changed. Select it again."
+ErrClusterBackupNotPrimary: "The selected instance is not a high availability primary."
+ErrClusterBackupContainerUnavailable: "The database container is unavailable."
+ErrClusterBackupMySQLInnoDB: "Online MySQL backup requires all user tables to use InnoDB."
+ErrClusterBackupPostgresRecovery: "The PostgreSQL instance is in recovery mode."
+ErrClusterBackupPostgresTablespaces: "PostgreSQL cluster backup supports only default tablespaces."
+ErrClusterBackupPostgresReplicationCredentials: "PostgreSQL replication credentials are unavailable."
+ErrClusterBackupRedisNotPrimary: "The Redis instance is not a primary."
+ErrClusterBackupRedisVersion: "Unable to determine the Redis version."
+ErrClusterBackupUnsupportedEngine: "This database engine does not support cluster backup."
+ErrClusterBackupStorageAccount: "The shared backup account is unavailable or is unsupported for cluster backups."
+ErrClusterBackupStorageLocation: "The cluster backup location is invalid or has changed."
+ErrClusterBackupStorageUpload: "The cluster backup could not be uploaded."
+ErrClusterBackupStorageDownload: "The cluster backup could not be downloaded from storage."
+ErrClusterBackupStorageDelete: "The cluster backup could not be deleted from storage."
+ErrClusterCommandFailed: "Failed to execute {{ .name }}"
+ErrClusterPasswordRequestInvalid: "Invalid cluster password change request."
+ErrClusterPasswordMemberUnavailable: "The database member has changed or its container is not running."
+ErrClusterPasswordConfiguration: "Could not verify that the startup configuration matches the running database."
+ErrClusterPasswordPortBindings: "The running container’s published ports do not match its saved configuration. Synchronize the port bindings before retrying."
+ErrClusterPasswordSourceMismatch: "The database member is connected to a different replication source."
+ErrClusterPasswordApply: "Could not apply or confirm database credential changes."
+ErrClusterPasswordUnconfirmed: "The database password change result could not be confirmed. Check the affected instance status."
+ErrClusterPasswordSave: "Could not save the verified database credentials."
+ErrClusterPasswordAuthentication: "Could not authenticate to the database member."
+ErrClusterPasswordAuthenticationNotEnforced: "The local database connection does not require password authentication."
+ErrClusterPasswordReplicationUnhealthy: "Verify that replication is healthy before updating or repairing credentials."
+ErrClusterPasswordReplicaSourceUnavailable: "Cannot connect to the replica’s Redis primary. Check the replication source address, port, and network."
+ErrClusterPasswordReplicaSourceAuthentication: "The Redis primary rejected the replication credential."
+ErrClusterPasswordMySQLAccounts: "The MySQL root accounts differ or are unavailable."
+ErrClusterPasswordMySQLNotWritable: "The MySQL primary must be writable with binary logging enabled."
+ErrClusterPasswordRedisPersistence: "Redis persistence is unavailable or unsafe for applying configuration changes."
+ErrClusterRestoreCatalogInstance: "Restoring to a new cluster requires a new instance created from the application catalog template."
+ErrClusterRestorePrimaryTemplate: "Restore requires the exact primary instance template recorded in the backup."
+ErrClusterRestoreUnsupportedEngine: "This database engine does not support cluster restore."
+ErrClusterRestoreRedisSnapshot: "The Redis snapshot is invalid."
+ErrClusterRestorePostgresMajorVersion: "The PostgreSQL data major version does not match the backup."
+ErrClusterRestoreSingleContainer: "Restore requires an instance with a single database container."
+ErrClusterRestoreCatalogDataMount: "Restore requires the data mount defined in the application catalog template."
+ErrClusterRestoreDataDirectoryNotEmpty: "The target data directory for restore is not empty."
+ErrClusterRestorePostgresUnsafePath: "The PostgreSQL backup contains an unsafe path."
+ErrClusterRestorePostgresFileType: "The PostgreSQL backup contains an unsupported link or file type."
+ErrClusterRestoreRedisCatalogPersistence: "Redis restore requires the persistence configuration from the application catalog template."
+ErrClusterRestoreRedisCatalogRDB: "Redis snapshot restore requires the RDB configuration from the application catalog template."
+ErrClusterRestoreMySQLCredentials: "Could not verify the restored MySQL administrator credentials. Use the credentials valid when the backup was created."
+ErrClusterRestoreCredentialsInvalid: "The restore credential settings are invalid."
+ErrClusterRestoreIncomplete: "The cluster restore is incomplete. Check the restore task logs."
+ErrClusterRestoreReplicationCredentials: "Could not apply or verify the replication credentials."
+ErrClusterRestoreEngineVersion: "Database engine version {{ .current }} does not match backup version {{ .expected }}."
+ErrClusterRestoreDatabaseNotReady: "The restored database did not become ready"
+ErrClusterRestoreOriginalRequest: "Invalid request to restore to the original cluster."
+ErrClusterRestoreMemberVersionChanged: "The cluster member version changed before restoration."
+ErrClusterRestoreMemberChanged: "The cluster member changed before restoration."
+ErrClusterRestoreMemberBusy: "Another restore task is using this cluster member."
+ErrClusterRestoreMemberState: "The cluster member's current restore state does not allow this operation."
+ErrClusterRestoreRollbackRequiresReview: "The restored data may have received writes. Automatic rollback is blocked, and the previous data has been preserved."
+ErrClusterRestoreOriginalAction: "Invalid operation for restoration to the original cluster."
+ErrClusterRestoreDataMountDirectory: "The cluster data mount must be a directory."
+ErrClusterRestoreMemberRoleMismatch: "The database container's configured replication role does not match the role registered for this member."
+ErrClusterRestoreOriginalCatalogMounts: "Restoring to the original cluster requires the database mounts defined by the application template."
+ErrClusterRestoreDataMountUnavailable: "The database data mount is missing or not writable."
+ErrClusterRestoreOriginalTemplateVersion: "The backup does not match the original cluster's application template or database engine version."
+ErrClusterRestoreValidationContainer: "The container used to validate the restoration does not match the current restore task."
+ErrClusterRestoreDataOwnership: "Unable to read the owner and group of the database data."
+ErrClusterRestoreConfigFileType: "The database configuration contains a link or a special file."
+ErrClusterRestoreRedisActiveRDB: "Restoring a Redis snapshot requires the running instance to use compatible RDB settings."
+ErrClusterRestoreDataDirectoryMismatch: "The running database is not using the data directory specified by the application template."
+ErrClusterRestoreReplicaNotReady: "The restored replica did not become ready"
+ErrClusterRestoreDataPathDirectory: "The restore data path must be a directory."
+ErrClusterRestoreOriginalDataUnavailable: "The original cluster data directory is missing."
+ErrClusterRestoreDataDirectoryChanged: "The cluster data directory changed during restoration."
+ErrClusterRestoreDataReplacementIncomplete: "The cluster data replacement did not finish."
+ErrClusterRestoreRollbackDirectoryChanged: "The cluster data directory changed during restoration rollback."
+TaskClusterRestoreCredentials: "Configure restore credentials"
+ErrRedisAOFRestoreUnavailable: "AOF restore is unavailable for this Redis version."
+
+# Scheduled task website selection
+ErrCronjobWebsiteSelection: "Invalid website selection: {{ .value }}"
+ErrCronjobWebsiteGroup: "Unable to access website group {{ .id }}"
+ErrCronjobWebsiteExportEmpty: "{{ .name }}: none of the selected websites exist"
+ErrCronjobWebsiteVersion: "Unsupported website selection version: {{ .version }}"
+ErrCronjobWebsiteAllConflict: "All websites cannot be combined with individual websites or groups"
+ErrCronjobWebsiteGroupName: "Website group name cannot be empty"
+ErrCronjobWebsiteGroupMissing: "Website group \"{{ .group }}\" does not exist and no snapshot websites could be matched"
+CronjobWebsiteGroupFallback: "{{ .name }}: website group \"{{ .group }}\" does not exist; imported as a fixed website list that no longer follows group changes"
+CronjobWebsiteMissing: "{{ .name }}: websites not found: {{ .website }}"
+ErrCronjobWebsiteImportEmpty: "No selected website groups or websites could be matched"
+
+ProxyCacheClear: "Clear reverse proxy caches"
+ProxyCacheEmpty: "Nothing to clear"
+ProxyCacheSummary: "Cleared {{ .cleared }}, nothing to clear {{ .skipped }}, failed {{ .failed }}"
+ProxyCacheReloadFailed: "Caches cleared, OpenResty reload failed"
+
+PartedNotFound: 'Missing parted or partprobe; install the parted package first'
+
+ErrDiagnosticTarget: "Invalid diagnostic target"
+ErrDiagnosticBusy: "Diagnostics are busy. Try again later."
+ErrDiagnosticNXDomain: "Domain does not exist"
+ErrDiagnosticNoRecord: "No records of the requested type"
+ErrDiagnosticFailed: "Check failed: {{ .detail }}"
+
+# Server language
+ErrLocaleOperation: 'Server language operation failed.'
+ErrLocaleReview: 'Check the system locale files before retrying. Automatic recovery could not be verified.'
+ErrLocaleTransaction: 'Package changes could not be verified or affect other packages. Check the installation plan.'
+ErrLocaleBusy: 'Another language operation is in progress.'
+ErrLocaleConflict: 'Locale settings changed or conflict. Check the system configuration and reopen the drawer.'
+ErrLocaleInvalid: 'This locale is invalid or unavailable for this operation.'

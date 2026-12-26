@@ -2,7 +2,45 @@ import { ReqPage } from '.';
 import { Cronjob } from './cronjob';
 
 export namespace Toolbox {
+    export type NetworkCheck = { target: string; timeout?: number; family?: '' | '4' | '6' } & (
+        | { type: 'ping'; count: number }
+        | { type: 'traceroute' }
+        | { type: 'tcp'; port: number }
+        | { type: 'dns'; recordType: string; dnsServer: string }
+        | { type: 'http'; followRedirects: boolean }
+    );
+    export type NetworkTool = NetworkCheck['type'];
+    export interface NetworkResult {
+        ping?: { sent: number; received: number; loss: number; rtt?: string };
+        trace?: { outcome: 'reached' | 'unconfirmed' | 'maxHops' | 'unreachable'; count: number };
+        failure?: 'refused' | 'reset' | 'resolution' | 'certificate' | 'unreachable';
+        hops?: {
+            host: string;
+            scheme?: string;
+            remoteIP?: string;
+            statusCode: number;
+            dns?: number;
+            tcp?: number;
+            tls?: number;
+            ttfb?: number;
+        }[];
+        statusCode?: number;
+        protocol?: string;
+        status: 'completed' | 'failed' | 'timeout';
+        output: string;
+        error: string;
+        duration: number;
+    }
+
+    export interface DeviceLanguage {
+        current: string;
+        installed: string[];
+        packQueryFailed?: boolean;
+        missingPacks?: Record<string, string>;
+        conflicts?: Record<string, Record<string, string>>;
+    }
     export interface DeviceBaseInfo {
+        language: string;
         dns: Array<string>;
         hosts: Array<HostHelper>;
         hostname: string;
@@ -65,7 +103,9 @@ export namespace Toolbox {
         banTime: string;
         findTime: string;
         banAction: string;
+        nftablesSupported: boolean;
         logPath: string;
+        mode: string;
     }
 
     export interface Fail2banSearch {
@@ -121,6 +161,7 @@ export namespace Toolbox {
     }
 
     export interface ClamBaseInfo {
+        canScan?: boolean;
         version: string;
         isActive: boolean;
         isExist: boolean;

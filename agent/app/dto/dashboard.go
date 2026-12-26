@@ -76,7 +76,21 @@ type OsInfo struct {
 	DiskSize int64 `json:"diskSize"`
 }
 
+type NodeGPU struct {
+	ID             string   `json:"id"`
+	Name           string   `json:"name"`
+	Index          int      `json:"index"`
+	Utilization    *float64 `json:"utilization"`
+	Temperature    *float64 `json:"temperature"`
+	MemoryUsedMiB  *float64 `json:"memoryUsedMiB"`
+	MemoryTotalMiB *float64 `json:"memoryTotalMiB"`
+	SharedMemory   bool     `json:"sharedMemory,omitempty"`
+}
+
 type NodeCurrent struct {
+	GPUs           []NodeGPU `json:"gpus,omitempty"`
+	GPUUnavailable bool      `json:"gpuUnavailable,omitempty"`
+
 	Load1            float64 `json:"load1"`
 	Load5            float64 `json:"load5"`
 	Load15           float64 `json:"load15"`
@@ -177,6 +191,7 @@ type DiskInfo struct {
 }
 
 type GPUInfo struct {
+	SharedMemory     bool   `json:"sharedMemory"`
 	Type             string `json:"type"`
 	Index            uint   `json:"index"`
 	NPUIndex         uint   `json:"npuIndex"`
@@ -190,6 +205,7 @@ type GPUInfo struct {
 	PowerDraw        string `json:"powerDraw"`
 	MaxPowerLimit    string `json:"maxPowerLimit"`
 	MemoryUsage      string `json:"memoryUsage"`
+	MemoryUtil       string `json:"memoryUtil,omitempty"`
 	MemUsed          string `json:"memUsed"`
 	MemTotal         string `json:"memTotal"`
 	FanSpeed         string `json:"fanSpeed"`

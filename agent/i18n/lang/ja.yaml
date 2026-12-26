@@ -1,5 +1,5 @@
 # 基本エラー
-ErrInvalidParams: '不正なリクエスト: {{ .detail }}'
+ErrInvalidParams: '不正なリクエスト{{ if .detail }}: {{ .detail }}{{ end }}'
 ErrMcpGatewayArgsParse: 'MCP カスタム引数の形式が正しくありません'
 ErrMcpGatewayArgsConflict: '引数 {{ .name }} は 1Panel によって管理されているため、カスタム引数には設定できません'
 ErrTokenParse: 'トークンエラー: {{ .detail }}'
@@ -46,7 +46,7 @@ ErrHttpReqNotFound: '要求されたリソース {{ .err }} が見つかりま�
 
 # クイックジャンプ
 ErrMinQuickJump: 'クイックアクセスを1件以上追加'
-ErrMaxQuickJump: '最大4件のクイックアクセス'
+ErrMaxQuickJump: '最大5件のクイックアクセス'
 
 # 共通
 ErrShutDown: 'コマンドは手動で停止されました'
@@ -70,14 +70,14 @@ Decrypt: '復号化'
 
 # エージェント
 ErrAgentAccountBound: 'アカウントはエージェントに紐づいています'
-ErrTerminalAIAccountInUse: 'このモデルアカウントは Terminal AI で使用中です。Terminal AI の設定で別のアカウントへ切り替えるか、Terminal AI を無効にしてから再試行してください。'
-ErrFileAIAccountInUse: 'このモデルアカウントはファイル管理 AI で使用中です。ファイル管理 AI の設定で別のアカウントへ切り替えるか、ファイル管理 AI を無効にしてから再試行してください。'
+ErrTerminalAIAccountInUse: 'このモデルサービスは Terminal AI で使用中です。Terminal AI の設定で別のアカウントへ切り替えるか、Terminal AI を無効にしてから再試行してください。'
+ErrFileAIAccountInUse: 'このモデルサービスはファイル管理 AI で使用中です。ファイル管理 AI の設定で別のアカウントへ切り替えるか、ファイル管理 AI を無効にしてから再試行してください。'
 ErrAgentAccountUnavailable: 'アカウント接続不可: {{ .err }}'
 ErrAgentProviderNotSupported: 'エージェントプロバイダ非対応'
 ErrAgentAccountRequired: 'まずエージェントアカウントを選択'
 ErrAgentAccountNotVerified: 'アカウント未検証です'
 ErrAgentAccountModelsRequired: '少なくとも 1 つのモデルを設定してください'
-ErrAgentAccountSingleInitialModel: 'アカウント作成時に設定できる初期モデルは 1 つだけです'
+ErrAgentAccountSingleInitialModel: 'このプロバイダーで設定できるモデルは最大 1 つです'
 ErrAgentModelNotInAccount: '選択したモデルはこのアカウントに設定されていません'
 ErrAgentVerifyModelInUse: 'このモデルはアカウント検証に使用されています。削除する前に別の検証モデルを選択してください'
 ErrAgentFallbackModelDuplicate: 'フォールバックモデルは重複できません'
@@ -106,6 +106,7 @@ ErrBackupCheck: '接続テストに失敗しました: {{ .err }}'
 ErrBackupLocalDelete: 'ローカルバックアップは削除できません'
 ErrBackupLocalCreate: 'ローカルバックアップは作成できません'
 ErrAlertConfigInUse: 'アラート設定は使用中のため削除できません'
+ErrClusterBackupPlanAlertUnavailable: "マスターノードの通知チャネルにアクセスできません。Agent のバージョンと状態を確認してください。"
 ErrAlertConfigPhoneExist: '電話番号はすでに存在します'
 
 # アプリ
@@ -116,10 +117,12 @@ ErrPortInOtherApp: '{{ .port }} ポートは既にアプリケーション {{ .a
 ErrDbUserNotValid: '既存のデータベース、ユーザー名、およびパスワードが一致しません'
 ErrMysqlUserUsedByApps: 'このデータベースユーザーは【{{ .detail }}】で使用されているため、ホストの変更、削除、または権限の取り消しはできません'
 ErrUpdateBuWebsite: 'アプリケーションは正常に更新されましたが、Web サイト構成ファイルの変更に失敗しました。設定を確認してください'
+ErrWebsitePathAuthConfig: "Web サイトのパス認証設定を確認してください：{{ .detail }}"
 Err1PanelNetworkFailed: 'デフォルトのコンテナ ネットワークの作成に失敗しました。 {{ .detail }}'
 ErrFileParse: 'アプリケーションの docker-compose ファイルの解析に失敗しました'
 ErrInstallDirNotFound: 'インストール ディレクトリが存在しません。アンインストールする必要がある場合は、強制アンインストールを選択してください。'
 AppStoreIsUpToDate: 'アプリストアはすでに最新バージョンです'
+ErrOfflineAppStore: "このオフラインノードでカスタムアプリリポジトリを有効にしてください"
 LocalAppVersionNull: '{{ .name }} アプリケーションはバージョンに同期されていません。アプリリストに追加できません'
 LocalAppVersionErr: '{{ .name }} バージョン {{ .version }} の同期に失敗しました {{ .err }}'
 ErrFileNotFound: '{{ .name }} ファイルが存在しません'
@@ -132,14 +135,15 @@ ErrContainerMsg: '{{ .name }} コンテナが異常です。詳細について�
 ErrAppBackup: '{{ .name }} アプリケーションのバックアップに失敗しました。エラー {{ .err }}'
 ErrVersionTooLow: '現在の 1Panel のバージョンが低すぎるため、App Store を更新できません。操作する前にバージョンをアップグレードしてください。'
 ErrAppNameExist: 'アプリケーション名がすでに存在します'
+ErrClusterInstallNameInUse: "選択したサーバーではこの名前が既に使用されています。クラスターメンバーの名前を変更してください。"
 ErrAppInstallNameExist: 'アプリケーションインストール名 {{ .name }} はすでに存在します'
 AppStoreIsSyncing: 'App Store が同期中です。しばらくしてからもう一度お試しください'
 ErrGetCompose: 'docker-compose.yml ファイルの取得に失敗しました {{ .detail }}'
 ErrComposeProjectNameParse: 'Docker Compose 設定出力からプロジェクト名を解析できませんでした：{{ .detail }}'
 ErrComposeProjectNameEmpty: 'Docker Compose 設定またはファイルの親ディレクトリからプロジェクト名を推定できません。名前を入力して再試行してください。'
 ErrComposeNameInvalid: 'Compose プロジェクト名の形式が正しくありません。小文字または数字で始まり、小文字、数字、ハイフン、アンダースコアのみを使用した 1～256 文字にしてください。'
-ErrAppVersionUnavailable: '現在のアプリケーションバージョンはリモートサービスから削除されています。別のバージョンを選択して再試行してください。'
-ErrVllmGB10ProOnly: 'この vLLM バージョンは 1Panel プロフェッショナル版でのみ利用できます。'
+ErrAppVersionUnavailable: "このアプリケーションのバージョンは利用できません。別のバージョンを選択して再試行してください。"
+ErrInstalledVersionDetailMissing: "インストール済みバージョン {{ .name }} の詳細情報が見つからないため、アプリケーションのパラメーターフォームを読み込めません。"
 ErrAIGatewayDatabaseTypeMismatch: 'AI Gateway は同じデータベース種別（SQLite または PostgreSQL）間でのみアップグレードできます。'
 ErrAIGatewayRecoverDatabaseTypeMismatch: 'AI Gateway のバックアップと復元先アプリのデータベース種別（SQLite または PostgreSQL）は一致している必要があります。'
 ErrHermesUpgradeVersion: 'Hermes Agent は、認識可能でメジャーバージョン間のアップグレード設定に適合する新しいリリースにのみアップグレードできます。以前のバージョンに戻すには、バックアップから復元してください。'
@@ -160,7 +164,13 @@ PullImageTimeout: 'プル イメージのタイムアウトです。イメージ
 ErrAppIsDown: '{{ .name }} アプリケーションの状態が異常です。確認してください'
 ErrCustomApps: 'インストールされているアプリケーションがあります。まずアンインストールしてください'
 ErrCustomRuntimes: 'ランタイム環境がインストールされています。まずそれを削除してください'
+ErrAppStoreSwitchBlocked: "リポジトリを切り替える前に、このノードにインストールされているランタイム（{{.runtimes}} 件）とローカル以外のアプリ（{{.apps}} 件）を削除してください。"
 ErrAppVersionDeprecated: '{{ .name }} アプリケーションは現在の 1Panel バージョンと互換性がありません、スキップしました'
+ErrDockerDebugLocal: "ローカルの既定の Docker ソケットのみ対応しています。"
+ErrDockerLiveRestoreSwarm: "Live Restore を有効にするには Swarm が停止中であることを確認してください。"
+ErrDockerDebugLevel: "デバッグを有効にする前に log-level を info または debug に設定してください。"
+ErrDockerDebugRestored: "変更に失敗し、元の設定とデバッグ状態に戻しました。 {{ .detail }}"
+ErrDockerDebugRecovery: "復旧を確認できません。daemon.json と Docker の稼働状態を確認してください。 {{ .detail }}"
 ErrDockerFailed: 'Docker の状態が異常です。サービス状態を確認してください'
 ErrDockerComposeCmdNotFound: 'Docker Compose コマンドは存在しません。ホストマシンにこのコマンドを先にインストールしてください'
 UseExistImage: 'イメージは既に存在します。既存のイメージを使用します'
@@ -170,6 +180,10 @@ UpgradeWaitReady: 'アプリケーションの準備完了を待機'
 UpgradeBackupDisabled: 'アップグレードバックアップが無効なため、アップグレードスクリプトによるデータ変更を完全にはロールバックできません'
 UpgradeRollbackFailed: 'ロールバックに失敗しました'
 ErrDatabaseNotFound: 'データベース {{ .name }} は存在しません'
+
+# vLLM
+ErrVllmGB10ProOnly: 'この vLLM バージョンは 1Panel プロフェッショナル版でのみ利用できます。'
+ErrVllmGB10ModelUnsupported: 'このバージョンは DeepSeek-V4-Flash-0731 または DeepSeek-V4-Flash-Vision-Exp のみ対応しています。対応するモデルディレクトリを選択してください。'
 
 # SSH
 ExportIP: 'ログインIP'
@@ -186,11 +200,16 @@ ErrSensitiveFileRead: '機密ファイルの読み取りは許可されていま
 ErrFileToLarge: 'ファイルは 10M より大きいため開けません'
 ErrPathNotFound: 'ディレクトリが存在しません'
 ErrMovePathFailed: 'ターゲット パスに元のパスを含めることはできません'
+ErrFileSameTarget: "コピー元とコピー先が同じファイルまたはフォルダーです。"
 ErrLinkPathNotFound: 'ターゲット パスが存在しません'
+ErrFileBackupNotRegular: "通常のファイルのみバックアップできます。"
+ErrFileBackupSourceChanged: "バックアップ中に元のファイルが変更されました。再試行してください。"
 ErrFileIsExist: 'ファイルまたはフォルダーは既に存在します'
 ErrFileUpload: '{{ .name }} はファイル {{ .detail }} のアップロードに失敗しました'
 ErrFileDownloadDir: 'ダウンロード フォルダーはサポートされていません'
 ErrFileSharePath: '無効なパスか、対象がファイルではありません'
+ErrFileShareTargetConfirmation: "リンクを作成する前に現在の共有先ファイルを確認してください"
+ErrFileShareUnavailable: "共有ファイルは利用できません"
 ErrFileShareInvalid: '共有リンクが無効か期限切れです'
 ErrFileShareExpired: '共有リンクの有効期限が切れました'
 ErrFileSharePassword: '共有パスワードが正しくありません'
@@ -199,6 +218,7 @@ ErrFileSharePasswordPolicy: 'パスワードは4文字以上にしてくださ�
 ErrFileShareRateLimit: 'アクセスが多すぎます。しばらくしてから再試行してください'
 ErrCmdNotFound: '{{ .name }} コマンドが存在しません。まずこのコマンドをホストにインストールしてください'
 ErrSourcePathNotFound: 'ソース ディレクトリが存在しません'
+ErrFavoriteDeleteProtected: "この操作は保護されたお気に入りに影響します。先に該当する項目をお気に入りから外してください。"
 ErrFavoriteExist: 'このパスはすでにお気に入りに登録されています'
 ErrInvalidChar: '不正な文字は許可されません'
 ErrPathNotDelete: '選択されたディレクトリは削除できません'
@@ -206,6 +226,7 @@ ErrLogFileToLarge: 'ログファイルが500MBを超えており、開くこと�
 FileDropFailed: 'ファイル {{ .name }} のクリーンアップに失敗しました: {{ .err }}'
 FileDropSuccess: 'ファイル {{ .name }} のクリーンアップに成功しました、{{ .count }} ファイルを削除、{{ .size }} のディスク領域を解放'
 FileDropSum: 'ファイルのクリーンアップが完了しました、合計 {{ .count }} ファイルを削除、合計 {{ .size }} のディスク領域を解放'
+ErrArchivePasswordRequired: 'このアーカイブは暗号化されています。パスワードを入力してください。'
 ErrBadDecrypt: '圧縮パッケージの解凍パスワードが間違っています。解凍に失敗しました。確認後再試行！'
 
 # ウェブサイト
@@ -245,6 +266,8 @@ Set: '設定'
 # SSL証明書
 ErrSSLCannotDelete: '{{ .name }} 証明書は Web サイトで使用されているため、削除できません'
 ErrAccountCannotDelete: 'アカウントは証明書に関連付けられているため、削除できません'
+ErrDnsRecordUnsupported: 'このプロバイダーではDNSレコード管理はまだサポートされていません'
+ErrDnsAccountNotFound: 'DNSプロバイダーアカウントが見つかりません'
 ErrSSLApply: '証明書の更新は成功しましたが、openresty の再ロードに失敗しました。設定を確認してください。'
 ErrEmailIsExist: 'メールボックスは既に存在します'
 ErrSSLKeyNotFound: '秘密鍵ファイルが存在しません'
@@ -252,6 +275,7 @@ ErrSSLCertificateNotFound: '証明書ファイルが存在しません'
 ErrSSLKeyFormat: '秘密鍵ファイルの検証に失敗しました'
 ErrSSLCertificateFormat: '証明書ファイルの形式が正しくありません。pem 形式を使用してください'
 ErrEabKidOrEabHmacKeyCannotBlank: 'EabKid または EabHmacKey は空白にできません'
+ErrOpenrestyInstall: "先にアプリストアから OpenResty をインストールしてください"
 ErrOpenrestyNotFound: 'HTTP モードでは OpenResty が必要です'
 ApplySSLStart: '証明書の申請を開始します。ドメイン名 [{{ .domain }}] 申請方法 [{{ .type }}]'
 dnsAccount: 'DNS 自動'
@@ -287,6 +311,13 @@ ErrLocalExist: '名前はローカル データベースに既に存在します
 RemoteBackup: 'リモートデータベースをバックアップするには、まずイメージ {{ .name }} を使用してローカルコンテナデータベースサービスを起動する必要があります。しばらくお待ちください...'
 RemoteRecover: 'リモートデータベースを復元するには、まずイメージ {{ .name }} を使用してローカルコンテナデータベースサービスを起動する必要があります。しばらくお待ちください...'
 Arg: '引数'
+
+#PostgreSQL
+ErrPgUserProtected: "システムユーザーと現在の接続ユーザーは保護されているため、この操作は実行できません"
+ErrPgSuperUserGrant: "スーパーユーザーは全データベースにアクセスでき、個別の権限付与や取り消しは不要です"
+ErrPgUserUsed: "関連アプリまたはウェブサイトがこのユーザーを使用しています。先に接続アカウントを変更してください"
+ErrPgUserBound: "先にこのユーザーのデータベース権限を取り消してください"
+ErrPgUserPasswordSync: "ユーザーのパスワードは変更されましたが、次のアプリへのパスワード同期に失敗しました：{{ .detail }}"
 
 # Redis
 ErrTypeOfRedis: 'リカバリ ファイルの種類が現在の永続化方法と一致しません。変更して再試行してください'
@@ -340,6 +371,14 @@ ComposeRecoverCleanup: 'Compose 復元作業領域をクリーンアップ'
 # ランタイム
 ErrFileNotExist: '{{ .detail }} ファイルが存在しません。ソース ファイルの整合性を確認してください。'
 ErrImageBuildErr: 'イメージのビルドに失敗しました'
+PHPBuildImage: "PHP イメージをビルド中"
+PHPBuildBaseImage: "ベースイメージ {{ .name }} を取得中"
+PHPBuildStep: "PHP イメージをビルド中（ステップ {{ .name }}）"
+PHPBuildStartContainer: "PHP コンテナを起動中"
+PHPBuildInstallExtensions: "PHP 拡張機能をインストール中"
+PHPBuildCommitImage: "拡張機能を含む PHP イメージを保存中"
+PHPBuildApplyConfig: "設定を適用して PHP 実行環境を起動中"
+PHPBuildSeeLog: "詳細は build.log を確認してください"
 ErrImageExist: 'イメージはすでに存在します！イメージ名を変更してください。'
 ErrDelWithWebsite: 'オペレーティング環境は既に Web サイトに関連付けられているため、削除できません'
 ErrRuntimeStart: '起動に失敗しました'
@@ -478,6 +517,9 @@ AgentPluginUninstall: 'プラグインをアンインストール'
 TaskRestart: '再起動'
 TaskProtect: '保護'
 TaskBackup: 'バックアップ'
+ClusterBackupPlanAlertType: "クラスターのバックアップ"
+ClusterBackupPlanWarningTitle: "{{ .name }} は警告付きで完了しました"
+ClusterBackupPlanWarningAlert: "クラスターのバックアップ計画 {{ .name }} は {{ .node }} ({{ .ip }}) で警告付きで完了しました。計画のレポートを確認してください。"
 TaskRecover: '回復'
 TaskRollback: 'ロールバック'
 TaskPull: 'プル'
@@ -490,6 +532,7 @@ TaskImport: 'インポート'
 TaskExport: 'エクスポート'
 Website: 'ウェブサイト'
 App: 'アプリケーション'
+TaskClusterMemberOperation: "クラスターメンバー [{{ .name }}] を{{ .operation }}"
 Runtime: 'ランタイム環境'
 Database: 'データベース'
 ConfigFTP: 'FTP ユーザー {{ .name }} を作成します'
@@ -638,6 +681,8 @@ ErrWebhookTestFailed: 'Webhook の設定を確認してください。詳細は�
 
 # タスク - ランタイム
 ErrInstallExtension: 'インストールタスクが進行中です、タスクが終了するのを待ってください'
+PHPExtensionsInstallWarning: "一部の PHP 拡張機能をインストールできませんでした: {{ .name }}"
+PHPExtensionsInstallManually: "拡張機能の管理画面から再試行すると、インストールに成功した拡張機能がイメージに保存されます。手動で調査するには、Docker ホストで次のコマンドを実行してください:"
 
 # アラートメールテンプレート
 PanelAlertTitle: 'パネルアラート通知'
@@ -651,6 +696,7 @@ SSLAlert: 'あなたの {{ .node }}{{ .ip }} パネル、{{ .num }} 枚のSSL証
 DiskUsedAlert: 'あなたの {{ .node }}{{ .ip }} パネル、ディスク {{ .name }} の使用率が {{ .used }} に達しました。詳細はパネルにログインして'
 ResourceAlert: 'あなたの {{ .node }}{{ .ip }} パネル、過去 {{ .time }} 分間の {{ .name }} 平均使用率は {{ .used }} です。詳細はパネルにログインして'
 PanelVersionAlert: 'あなたの {{ .node }}{{ .ip }} パネル、最新バージョンがアップグレード可能です。詳細はパネルにログインして'
+AppUpdateAlert: "ノード {{ .node }}{{ .ip }} で {{ .num }} 件のアプリを更新できます。詳細は「アプリストア → 更新」で確認してください。"
 PanelPwdExpirationAlert: 'あなたの {{ .node }}{{ .ip }} パネル、パネルパスワードは {{ .day }} 日後に期限切れになります。詳細はパネルにログインして'
 CommonAlert: 'あなたの {{ .node }}{{ .ip }} パネル、{{ .msg }}。詳細はパネルにログインして'
 NodeExceptionAlert: 'あなたの {{ .node }}{{ .ip }} パネル、{{ .num }} 個のノードに異常が発生しています。詳細はパネルにログインして'
@@ -663,8 +709,23 @@ DeviceNotFound: 'デバイス {{ .name }} が見つかりません'
 DeviceIsMounted: 'デバイス {{ .name }} はマウントされています、まずアンマウントしてください'
 PartitionDiskErr: 'パーティションに失敗しました、{{ .err }}'
 FormatDiskErr: 'ディスクのフォーマットに失敗しました、{{ .err }}'
+DiskFilesystemUnknown: "ファイルシステムを識別できず、マウントに失敗しました。パーティションがフォーマット済みで、システムがその形式に対応しているか確認してください。"
+DiskFilesystemMountFailed: "{{ .name }} パーティションをマウントできません。ファイルシステムの整合性とドライバーの対応状況を確認してください。"
+DiskAutoMountConfigFailed: "ディスクはマウントされましたが、起動時の自動マウント設定を保存できませんでした。/etc/fstab を確認してください。"
 MountDiskErr: 'ディスクのマウントに失敗しました、{{ .err }}'
 XfsNotFound: 'xfs ファイルシステムが検出されませんでした、最初に xfsprogs をインストールしてください'
+
+# ネットワーク管理
+ErrNetworkPersistencePlatform: "ネットワーク設定の永続化は Linux ノードでのみサポートされます。"
+ErrNetworkPersistencePrivilege: "ネットワーク設定を永続化するには、1Panel Agent をネットワーク管理権限のある root として実行してください。"
+ErrNetworkIPRoute2: "iproute2 をインストールまたは更新し、ip コマンドを利用できることを確認してください。{{ if .detail }}: {{ .detail }}{{ end }}"
+ErrNetworkPrimaryAddress: "このプライマリ IP アドレスには、同じサブネット内にセカンダリアドレスがあります。先にセカンダリアドレスを削除するか、システムのネットワークツールで調整してから再試行してください。"
+ErrNetworkRouteReadOnly: "このルートは読み取り専用です。"
+ErrNetworkPersistenceConflict: "このアドレスまたは経路は既に存在するか、保存済みの設定と競合しています。{{ if .detail }}: {{ .detail }}{{ end }}"
+ErrNetworkLoopbackReadOnly: "ループバックインターフェースの設定は読み取り専用です。"
+ErrNetworkPersistentSourceMissing: "インターフェース {{ .name }} に対応するシステムの永続設定が見つかりません。読み取り専用です。"
+ErrNetworkVirtualBridgeReadOnly: "この仮想インターフェースは読み取り専用で、到達性チェックの対象外です。"
+ErrNetworkDefaultRouteUnsupported: "現在のシステムでは、このデフォルトルート設定はサポートされていません。"
 
 # ターミナル
 TerminalAIBlockedRiskyCommand: '危険なコマンドをブロックしました: {{ .command }}'
@@ -675,7 +736,7 @@ TerminalAIRequestFailed: 'AI リクエストに失敗しました: {{ .err }}'
 
 # AIゲートウェイ
 ErrAIProxyServiceNotInstalled: '{{ .name }} サービスはインストールされていません'
-ErrAIProxyModelAccountNotFound: 'モデルアカウント {{ .id }} が見つかりません'
+ErrAIProxyModelAccountNotFound: 'モデルサービス {{ .id }} が見つかりません'
 ErrAIProxyModelMapRequired: 'この項目は必須です。'
 ErrAIProxyModelMapInvalid: 'モデルマッピングは有効な JSON オブジェクトである必要があります: {{ .err }}'
 ErrAIProxyModelMapEmpty: 'モデルマッピングは空にできません'
@@ -686,6 +747,7 @@ AIProviderBailian: 'Alibaba Cloud Model Studio'
 AIProviderBailianCodingPlan: 'Alibaba Cloud Model Studio Coding Plan'
 AIProviderArk: 'Volcengine Ark'
 AIProviderArkCodingPlan: 'Volcengine Ark Coding Plan'
+AIProvider1PanelGateway: '1Panel AI ゲートウェイ'
 
 # Firewall
 ErrDockerIptablesChainUnavailable: 'Docker の DOCKER-USER チェーンが見つかりません。Docker を再起動してから再試行してください'
@@ -713,6 +775,9 @@ FirewallRestoreForwardingRulesStep: 'データベースのポート転送ルー�
 FirewallInspectDockerGuardStep: 'Docker ファイアウォールバックエンドと保護ポリシーを確認'
 FirewallInitializeDockerGuardStep: '{{ .name }} のポート保護チェーンを初期化してバインド'
 FirewallPersistDockerGuardStep: 'Docker ポート保護状態を保存'
+FileTaskBackup: "ファイルをバックアップ"
+FileTaskBackupDestination: "バックアップ先: {{ .path }}"
+FileTaskBackupWaiting: "ファイルのバックアップを待機中"
 FileTaskCopy: 'ファイルを {{ .dst }} にコピー'
 FileTaskMove: 'ファイルを {{ .dst }} に移動'
 FileTaskCompress: 'ファイルを {{ .dst }} に圧縮'
@@ -731,11 +796,12 @@ ErrIPv6RACheckFailed: "ネットワーク設定を確認できないため、IPv
 ErrSSHPublicKey: "有効な SSH 公開鍵を入力してください"
 ErrSSHPrivateKey: "SSH 秘密鍵の形式が無効か、パスフレーズが間違っています。暗号化された鍵には元のパスフレーズが必要です"
 ErrSSHKeyMismatch: "SSH 公開鍵と秘密鍵が一致しません"
+ErrSSHAuth: "SSH 認証に失敗しました。ユーザー名と、パスワードまたは SSH 鍵を確認し、接続先で選択した認証方式が許可されていることを確認してください。"
 
 # 仮想マシン
 ErrVMNotFound: "仮想マシンが存在しません"
 ErrVMAlreadyExists: "仮想マシンは既に存在します"
-ErrVMCountLimit: "Professional 版では最大 {{ .limit }} 台の仮想マシンを作成できます。既存の仮想マシンを削除するか、Enterprise 版にアップグレードしてから再試行してください。"
+ErrVMCountLimit: "現在のエディションでは最大 {{ .limit }} 台の仮想マシンを作成できます。 既存の仮想マシンを削除するか、上位エディションにアップグレードしてから再試行してください。"
 ErrVMImageAlreadyExists: "仮想マシンのイメージファイルは既に存在します: {{ .detail }}"
 ErrVMStoragePathInUse: "ストレージプールのパスは既に [{{ .name }}] で使用されています"
 ErrVMHelperNotFound: "1panel-kvm が見つかりません"
@@ -773,3 +839,204 @@ VMSnapshotRecoverTask: "仮想マシン [{{ .vm }}] のスナップショット 
 VMSnapshotRecoverStep: "仮想マシンのスナップショット [{{ .snapshot }}] を復元"
 VMSnapshotDeleteTask: "仮想マシン [{{ .vm }}] のスナップショット [{{ .snapshot }}] を削除"
 VMSnapshotDeleteStep: "仮想マシンのスナップショット [{{ .snapshot }}] を削除"
+
+ErrCAUpload: "Upload a ZIP (up to 10 MB) containing a valid self-signed CA certificate ca.crt and its matching private key ca.key, with a supported RSA or EC algorithm."
+
+ErrCAImport: "Provide a valid self-signed root CA certificate and matching private key (up to 1 MB each), using a supported RSA or EC algorithm."
+
+# Built-in Feishu
+ErrFeishuConfig: "続行前に互換性のない設定を修正してください：{{ .detail }}"
+ErrFeishuConfigChanged: "切り替え中に設定が変更されました。再読み込みして再試行してください。"
+ErrFeishuImageRequired: "Feishu を内蔵したイメージを使用してください。"
+ErrFeishuAlreadySwitched: "Feishu は組み込みプラグインに切り替え済みです。"
+ErrFeishuSwitchRequired: "先に Feishu チャネル画面で組み込みプラグインに切り替えてください。"
+ErrFeishuManaged: "Feishu はチャネル画面で管理してください。プラグインはイメージとともに更新されます。"
+ErrFeishuRestore: "Feishu 設定の復元に失敗しました：{{ .err }}"
+ErrFeishuActivation: "組み込み Feishu プラグインまたはゲートウェイを起動できませんでした。"
+AgentFeishuSwitch: "Feishu プラグインの切り替え"
+AgentFeishuBackup: "設定のバックアップ：{{ .name }}"
+AgentFeishuRestored: "以前の設定を復元しました。"
+AgentFeishuProbeWarning: "Feishu の接続確認に失敗しました。ネットワークと認証情報を確認してください。切り替え結果は保持しています。"
+AgentFeishuVerifyMessages: "ローカルの有効化が完了しました。Feishu でペアリング、個別・グループチャット、ボットルーティング、ストリーミングを確認してください。"
+
+ErrFeishuUpgradeConfirm: "更新画面で Feishu の切り替え設定を確認してください。"
+
+ErrFeishuUpgradeBackup: "Feishu 互換更新にはアプリ全体のバックアップが必要です。"
+
+ErrFeishuUpgradeMounts: "現在のマウントは完全なバックアップ・復元に対応しません。アプリディレクトリ内の標準データマウントを使用してください。"
+
+AgentFeishuRecoveryDisabled: "ゲートウェイを復旧しました。Feishu は無効のままで、元の設定のバックアップは保持しています。"
+
+ContainerUpgradeWaiting: "Waiting for a container upgrade execution slot"
+ContainerImageCheckUpdate: "イメージの更新を確認"
+ContainerImageCheckScope: "ページ分割やフィルターに関係なく、このノードの全 {{ .count }} コンテナを確認します"
+ContainerImageCheckItem: "コンテナ {{ .name }}、イメージ {{ .image }} を確認しています"
+ContainerImageCheckFailed: "コンテナ {{ .name }} の確認に失敗しました：{{ .error }}。現在のイメージに対応する前回の結果を保持します"
+ContainerImageCheckSkipped: "{{ .name }} をスキップ：タグ付きの Docker Hub イメージではないか、ローカルイメージまたは digest 固定のイメージです"
+ContainerImageCheckAvailable: "コンテナ {{ .name }} は更新可能です：{{ .image }} → {{ .target }}"
+ContainerImageCheckCurrent: "コンテナ {{ .name }} の更新は見つかりませんでした"
+ContainerImageCheckUsingMirror: "レジストリミラー {{ .mirror }} を使用します。"
+ContainerImageCheckMirrorDiffers: "コンテナ {{ .name }} の {{ .image }} はミラーの同じタグのイメージと異なります。上流のバージョンは未確認です。"
+ContainerImageCheckMirrorMatches: "コンテナ {{ .name }} の {{ .image }} はミラーの同じタグのイメージと一致します。上流のバージョンは未確認です。"
+ContainerImageCheckCurrentTagOnly: "コンテナ {{ .name }} では {{ .image }} の現在のタグのみ確認しました。他のバージョンは未確認です。"
+ContainerImageCheckChanged: "コンテナ {{ .name }} が削除されたか、イメージが変更されたため、結果は保存されませんでした"
+ContainerImageCheckSummary: "確認終了：成功 {{ .checked }}、更新可能 {{ .updates }}、失敗 {{ .failed }}、スキップ {{ .skipped }}"
+ContainerImageCheckFailures: "{{ .count }} コンテナの確認に失敗しました。タスクログを確認してください"
+
+ContainerImageCheckStopped: "チェックを停止しました。{{ .reason }} 未確認のコンテナ数は {{ .remaining }} です。"
+ErrImageCheckProxyInvalid: "パネルのプロキシ設定が無効です。"
+ErrImageCheckRateLimited: "Docker Hub のリクエスト制限に達しました（HTTP 429）。しばらくしてから再試行してください。"
+ErrImageCheckSourcesUnavailable: "Docker Hub と設定済みのレジストリミラーはすべて利用できません。"
+ErrImageCheckRegistryUnavailable: "Docker Hub は一時的に利用できません。しばらくしてからもう一度お試しください。"
+ErrImageCheckRegistryUnreachable: "このノードから Docker Hub に接続できません。ネットワークを確認するか、Docker のレジストリミラーまたはパネルのプロキシを設定して再試行してください。"
+
+ErrPHPExtensionsConflict: "同じ名前で内容が異なる PHP 拡張機能テンプレートが既に存在するため、上書きしませんでした"
+
+ErrModelTokenizerDirOverlap: "モデルとトークナイザーのディレクトリは別々にし、一方が他方を含まないようにしてください"
+ErrClusterDatabaseEnvironmentInvalid: "クラスターインスタンスに保存された環境設定を読み取れませんでした。"
+ErrClusterInstallDockerUnavailable: "Docker に接続できませんでした。サービスが実行中か確認してください。"
+ErrClusterInstallContainerInspect: "データベースコンテナー {{ .name }} の状態を取得できませんでした。"
+ErrClusterInstallDatabaseNotReady: "データベースの準備完了チェックに失敗しました。"
+ErrClusterInstallContainerStartup: "データベースコンテナー {{ .name }} は起動後に準備が完了しませんでした。コンテナーログを確認してください。"
+ErrClusterAppOnly: "このアプリのインストールとアップグレードは、アプリケーション高可用性から実行してください。"
+ErrPanelMCPAppOnly: "1Panel MCP のインストールまたはアップグレードは MCP の管理画面で行ってください。"
+ErrClusterUpgradeRequest: "クラスターのアップグレード要求が無効です。"
+ErrClusterUpgradeMember: "クラスターのメンバーをアップグレードするには、メンバーが稼働している必要があります。"
+ErrClusterUpgradeMultipleContainers: "複数のコンテナを含むクラスターメンバーのアップグレードには対応していません。"
+ErrClusterUpgradeRuntime: "稼働中のデータベースのバージョン、ロール、またはレプリケーション識別子を確認できませんでした。"
+ErrClusterUpgradeReplicaNotReady: "{{ .name }} のレプリケーションは準備中です。正常になってから再試行してください。"
+ErrClusterReplicaStatusRead: "データベースのレプリケーション状態を取得できませんでした。レプリカの稼働状態と接続設定を確認してください。"
+ErrClusterUpgradeLayout: "アップグレード設定が実行中のコンテナと一致しません。Compose ファイル、ポート、マウント、ネットワークを確認してください。"
+ErrClusterUpgradePersistence: "Redis プライマリのデータ永続化が正常ではありません。永続化の設定とディスクの状態を確認してから再試行してください。"
+ErrClusterUpgradeRecoveryRequired: "アップグレードに失敗したメンバーのデータが変更された可能性があります。サービスを再開する前に、検証済みのバックアップを新しいクラスターとして復元してください。"
+ErrClusterUpgradeTarget: "クラスターのメンバーのバージョンが変更されたか、対象バージョンにアップグレードできなくなりました。アップグレード計画を更新してください。"
+TaskClusterImageInUse: "イメージは使用中のため、削除をスキップしました。"
+ErrClusterUpgradeImageCleanup: "アップグレードは完了しましたが、古いイメージ {{ .name }} を削除できませんでした。"
+ErrClusterUpgradeImageProbe: "対象イメージ {{ .image }} の {{ .engine }} バージョンを確認できませんでした。イメージとアプリのテンプレートを確認してください。"
+ErrClusterUpgradeImageVersion: "対象イメージ {{ .image }} の {{ .engine }} バージョンは {{ .actual }} ですが、アップグレードには {{ .expected }} が必要です。アプリのテンプレートを確認してください。"
+ErrClusterUpgradeComposePullPolicy: "検証済みのローカルイメージだけでは、Docker Compose でクラスターメンバーを起動できません。Docker Compose を更新するか、固定のイメージタグを使用してください。"
+ErrClusterArchivePassphraseRequired: "バックアップパスワードを入力してください。"
+ErrClusterArchiveFormat: "このクラスターバックアップのファイル形式はサポートされていません。"
+ErrClusterArchiveTruncated: "クラスターバックアップファイルが不完全です。"
+ErrClusterArchiveAuthentication: "バックアップパスワードが正しくないか、クラスターバックアップファイルが破損しています。"
+ErrClusterArchiveEncryption: "クラスターバックアップを暗号化または復号できません。サーバーの OpenSSL を確認してください。"
+ErrClusterArchiveTrailingData: "クラスターバックアップファイルの末尾に余分なデータがあります。"
+ErrClusterArchiveManifest: "クラスターバックアップのメタデータが無効です。"
+ErrClusterArchiveManifestTooLarge: "クラスターバックアップのメタデータのサイズが大きすぎます。"
+ErrClusterArchiveInvalid: "クラスターバックアップファイルの構造が無効です。"
+ErrClusterArchivePayload: "バックアップデータがクラスターバックアップのメタデータと一致しません。"
+ErrClusterArchiveChecksum: "クラスターバックアップデータのチェックサムが一致しません。"
+ErrClusterArchiveImportHeader: "クラスターバックアップのインポートリクエストヘッダーが無効です。"
+ErrClusterBackupID: "クラスターバックアップの ID が無効です。"
+ErrClusterBackupEngineMismatch: "バックアップのデータベースエンジンが選択したデータベースの種類と一致しません。"
+ErrClusterBackupSelectFile: "クラスターバックアップファイル（.tar.gz）を選択してください。"
+ErrClusterBackupFileInaccessible: "クラスターバックアップファイルにアクセスできません。"
+ErrClusterBackupRegularFile: "クラスターバックアップには通常のファイルを指定してください。"
+ErrClusterBackupFileChanged: "クラスターバックアップファイルが変更されました。もう一度選択してください。"
+ErrClusterBackupNotPrimary: "選択したインスタンスは高可用性クラスターのプライマリインスタンスではありません。"
+ErrClusterBackupContainerUnavailable: "データベースコンテナーを利用できません。"
+ErrClusterBackupMySQLInnoDB: "MySQL のオンラインバックアップでは、すべてのユーザーテーブルで InnoDB を使用する必要があります。"
+ErrClusterBackupPostgresRecovery: "PostgreSQL インスタンスはリカバリーモードです。"
+ErrClusterBackupPostgresTablespaces: "PostgreSQL のクラスターバックアップでは、デフォルトのテーブルスペースのみ使用できます。"
+ErrClusterBackupPostgresReplicationCredentials: "PostgreSQL のレプリケーション認証情報を利用できません。"
+ErrClusterBackupRedisNotPrimary: "Redis インスタンスはプライマリインスタンスではありません。"
+ErrClusterBackupRedisVersion: "Redis のバージョンを取得できません。"
+ErrClusterBackupUnsupportedEngine: "このデータベースエンジンはクラスターバックアップに対応していません。"
+ErrClusterBackupStorageAccount: "共有バックアップアカウントが利用できないか、クラスターバックアップに対応していません。"
+ErrClusterBackupStorageLocation: "クラスターバックアップの保存先が無効か、変更されています。"
+ErrClusterBackupStorageUpload: "クラスターバックアップをアップロードできませんでした。"
+ErrClusterBackupStorageDownload: "ストレージからクラスターバックアップをダウンロードできませんでした。"
+ErrClusterBackupStorageDelete: "ストレージからクラスターバックアップを削除できませんでした。"
+ErrClusterCommandFailed: "{{ .name }} の実行に失敗しました"
+ErrClusterPasswordRequestInvalid: "クラスターパスワード変更リクエストが無効です。"
+ErrClusterPasswordMemberUnavailable: "データベースメンバーが変更されたか、コンテナーが実行されていません。"
+ErrClusterPasswordConfiguration: "起動設定が実行中のデータベースと一致することを確認できませんでした。"
+ErrClusterPasswordPortBindings: "実行中のコンテナの公開ポートが、保存済みの設定と一致しません。ポートマッピングを同期してから再試行してください。"
+ErrClusterPasswordSourceMismatch: "データベースメンバーのレプリケーション元が想定と異なります。"
+ErrClusterPasswordApply: "データベース認証情報の変更を適用または確認できませんでした。"
+ErrClusterPasswordUnconfirmed: "データベースのパスワード変更結果を確認できませんでした。対象インスタンスの状態を確認してください。"
+ErrClusterPasswordSave: "確認済みのデータベース認証情報を保存できませんでした。"
+ErrClusterPasswordAuthentication: "データベースメンバーの認証に失敗しました。"
+ErrClusterPasswordAuthenticationNotEnforced: "データベースのローカル接続でパスワード認証が必須になっていません。"
+ErrClusterPasswordReplicationUnhealthy: "認証情報を更新または修復する前に、レプリケーションが正常であることを確認してください。"
+ErrClusterPasswordReplicaSourceUnavailable: "レプリカの Redis プライマリに接続できません。レプリケーション元のアドレス、ポート、ネットワークを確認してください。"
+ErrClusterPasswordReplicaSourceAuthentication: "Redis プライマリがレプリケーションの認証情報を拒否しました。"
+ErrClusterPasswordMySQLAccounts: "MySQL の root アカウントが一致しないか、利用できません。"
+ErrClusterPasswordMySQLNotWritable: "MySQL プライマリは書き込み可能で、バイナリログが有効である必要があります。"
+ErrClusterPasswordRedisPersistence: "Redis の永続化設定を利用できないか、設定を安全に適用できません。"
+ErrClusterRestoreCatalogInstance: "新しいクラスターへの復元には、アプリケーションカタログのテンプレートから作成した新規インスタンスが必要です。"
+ErrClusterRestorePrimaryTemplate: "復元には、バックアップに記録されているプライマリインスタンスと同一のテンプレートが必要です。"
+ErrClusterRestoreUnsupportedEngine: "このデータベースエンジンはクラスターの復元に対応していません。"
+ErrClusterRestoreRedisSnapshot: "Redis スナップショットが無効です。"
+ErrClusterRestorePostgresMajorVersion: "PostgreSQL データのメジャーバージョンがバックアップと一致しません。"
+ErrClusterRestoreSingleContainer: "復元にはデータベースコンテナが 1 つのインスタンスが必要です。"
+ErrClusterRestoreCatalogDataMount: "復元には、アプリケーションカタログのテンプレートで定義されたデータマウントが必要です。"
+ErrClusterRestoreDataDirectoryNotEmpty: "復元先のデータディレクトリが空ではありません。"
+ErrClusterRestorePostgresUnsafePath: "PostgreSQL バックアップに安全ではないパスが含まれています。"
+ErrClusterRestorePostgresFileType: "PostgreSQL バックアップにサポートされていないリンクまたはファイルの種類が含まれています。"
+ErrClusterRestoreRedisCatalogPersistence: "Redis の復元には、アプリケーションカタログのテンプレートにある永続化設定が必要です。"
+ErrClusterRestoreRedisCatalogRDB: "Redis スナップショットの復元には、アプリケーションカタログのテンプレートにある RDB 設定が必要です。"
+ErrClusterRestoreMySQLCredentials: "復元後の MySQL 管理者の認証情報を確認できませんでした。バックアップ作成時の認証情報を使用してください。"
+ErrClusterRestoreCredentialsInvalid: "復元用の認証情報の設定が無効です。"
+ErrClusterRestoreIncomplete: "クラスターの復元が完了していません。復元タスクのログを確認してください。"
+ErrClusterRestoreReplicationCredentials: "レプリケーションの認証情報を適用または確認できませんでした。"
+ErrClusterRestoreEngineVersion: "データベースエンジンのバージョン {{ .current }} がバックアップのバージョン {{ .expected }} と一致しません。"
+ErrClusterRestoreDatabaseNotReady: "復元したデータベースの準備が完了しませんでした"
+ErrClusterRestoreOriginalRequest: "元のクラスターへの復元リクエストが無効です。"
+ErrClusterRestoreMemberVersionChanged: "復元前にクラスターのメンバーのバージョンが変更されました。"
+ErrClusterRestoreMemberChanged: "復元前にクラスターのメンバーが変更されました。"
+ErrClusterRestoreMemberBusy: "このクラスターのメンバーは別の復元タスクで使用されています。"
+ErrClusterRestoreMemberState: "クラスターのメンバーの現在の復元状態では、この操作を実行できません。"
+ErrClusterRestoreRollbackRequiresReview: "復元後のデータに書き込みが行われた可能性があります。自動ロールバックは実行できません。復元前のデータは保持されています。"
+ErrClusterRestoreOriginalAction: "元のクラスターへの復元操作が無効です。"
+ErrClusterRestoreDataMountDirectory: "クラスターのデータのマウント先はディレクトリである必要があります。"
+ErrClusterRestoreMemberRoleMismatch: "データベースコンテナのレプリケーションロールが、このメンバーに登録されたロールと一致しません。"
+ErrClusterRestoreOriginalCatalogMounts: "元のクラスターへ復元するには、アプリケーションテンプレートで定義されたデータベースのマウント構成が必要です。"
+ErrClusterRestoreDataMountUnavailable: "データベースのデータマウントが存在しないか、書き込みできません。"
+ErrClusterRestoreOriginalTemplateVersion: "バックアップが元のクラスターのアプリケーションテンプレートまたはデータベースエンジンのバージョンと一致しません。"
+ErrClusterRestoreValidationContainer: "復元の検証に使用するコンテナが現在の復元タスクと一致しません。"
+ErrClusterRestoreDataOwnership: "データベースデータの所有者とグループを取得できません。"
+ErrClusterRestoreConfigFileType: "データベースの設定にリンクまたは特殊ファイルが含まれています。"
+ErrClusterRestoreRedisActiveRDB: "Redis のスナップショットを復元するには、稼働中のインスタンスが互換性のある RDB 設定を使用している必要があります。"
+ErrClusterRestoreDataDirectoryMismatch: "稼働中のデータベースがアプリケーションテンプレートで指定されたデータディレクトリを使用していません。"
+ErrClusterRestoreReplicaNotReady: "復元したレプリカが準備完了になりませんでした"
+ErrClusterRestoreDataPathDirectory: "復元データのパスはディレクトリである必要があります。"
+ErrClusterRestoreOriginalDataUnavailable: "元のクラスターのデータディレクトリが見つかりません。"
+ErrClusterRestoreDataDirectoryChanged: "復元中にクラスターのデータディレクトリが変更されました。"
+ErrClusterRestoreDataReplacementIncomplete: "クラスターのデータの置き換えが完了しませんでした。"
+ErrClusterRestoreRollbackDirectoryChanged: "復元のロールバック中にクラスターのデータディレクトリが変更されました。"
+TaskClusterRestoreCredentials: "復元用の認証情報を設定"
+ErrRedisAOFRestoreUnavailable: "この Redis バージョンでは AOF を復元できません。"
+
+# Scheduled task website selection
+ErrCronjobWebsiteSelection: "無効なサイト選択：{{ .value }}"
+ErrCronjobWebsiteGroup: "サイトグループ {{ .id }} にアクセスできません"
+ErrCronjobWebsiteExportEmpty: "{{ .name }}：選択したサイトはすべて存在しません"
+ErrCronjobWebsiteVersion: "未対応のサイト選択バージョン：{{ .version }}"
+ErrCronjobWebsiteAllConflict: "「すべてのサイト」と個別のサイトまたはグループは同時に選択できません"
+ErrCronjobWebsiteGroupName: "サイトグループ名は空にできません"
+ErrCronjobWebsiteGroupMissing: "サイトグループ「{{ .group }}」が存在せず、保存された一覧に一致するサイトも見つかりませんでした"
+CronjobWebsiteGroupFallback: "{{ .name }}：サイトグループ「{{ .group }}」が存在しないため、固定のサイトリストとしてインポートしました。今後はグループの変更に追従しません"
+CronjobWebsiteMissing: "{{ .name }}：次のサイトが見つかりません：{{ .website }}"
+ErrCronjobWebsiteImportEmpty: "選択したサイトグループまたはサイトに一致するものが見つかりませんでした"
+
+ProxyCacheClear: "リバースプロキシキャッシュを消去"
+ProxyCacheEmpty: "消去するキャッシュはありません"
+ProxyCacheSummary: "消去済み {{ .cleared }} 件、消去不要 {{ .skipped }} 件、失敗 {{ .failed }} 件"
+ProxyCacheReloadFailed: "キャッシュは消去されましたが、OpenResty の再読み込みに失敗しました"
+
+PartedNotFound: 'parted または partprobe が見つかりません。先に parted パッケージをインストールしてください'
+
+ErrDiagnosticTarget: "検査対象の形式が無効です"
+ErrDiagnosticBusy: "検査が混み合っています。後でもう一度お試しください"
+ErrDiagnosticNXDomain: "ドメインが存在しません"
+ErrDiagnosticNoRecord: "指定した種類のレコードがありません"
+ErrDiagnosticFailed: "検査に失敗しました: {{ .detail }}"
+
+# Server language
+ErrLocaleOperation: 'サーバー言語の操作に失敗しました。'
+ErrLocaleReview: '復元を確認できません。システムのロケール設定を確認してください。'
+ErrLocaleTransaction: 'インストール計画を検証できないか、他のパッケージに影響します。依存関係を確認してください。'
+ErrLocaleBusy: '別の言語操作が進行中です。'
+ErrLocaleConflict: 'ロケール設定が変更されたか競合しています。確認して設定を開き直してください。'
+ErrLocaleInvalid: 'ロケールが無効か、この操作には使用できません。'

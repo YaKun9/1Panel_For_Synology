@@ -54,11 +54,16 @@ const fileHistorySnapshotMaxSize = 10 * 1024 * 1024
 
 var fileTransferLocks = newFileTransferLocks()
 
+var fileListSlots = make(chan struct{}, 2)
+
 type IFileService interface {
 	GetFileList(op request.FileOption) (response.FileInfo, error)
+	GetFileListWithContext(ctx context.Context, op request.FileOption) (response.FileInfo, error)
 	SearchUploadWithPage(req request.SearchUploadWithPage) (int64, interface{}, error)
 	GetFileTree(op request.FileOption) ([]response.FileTree, error)
 	Create(op request.FileCreate) error
+	StartFileBackup(source string) (string, error)
+	CheckDelete(paths ...string) error
 	Delete(op request.FileDelete) error
 	BatchDelete(op request.FileBatchDelete) error
 	Compress(c request.FileCompress) error
@@ -100,19 +105,53 @@ func NewIFileService() IFileService {
 }
 
 func (f *FileService) GetFileList(op request.FileOption) (response.FileInfo, error) {
+	return f.GetFileListWithContext(context.Background(), op)
+}
+
+func acquireFileListSlot(ctx context.Context) (func(), error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	select {
+	case fileListSlots <- struct{}{}:
+		if err := ctx.Err(); err != nil {
+			<-fileListSlots
+			return nil, err
+		}
+		return func() { <-fileListSlots }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func (f *FileService) GetFileListWithContext(ctx context.Context, op request.FileOption) (response.FileInfo, error) {
 	var fileInfo response.FileInfo
+	release, err := acquireFileListSlot(ctx)
+	if err != nil {
+		return fileInfo, err
+	}
+	defer release()
+
 	data, err := os.Stat(op.Path)
-	if err != nil && os.IsNotExist(err) {
-		return fileInfo, nil
+	if err != nil {
+		if os.IsNotExist(err) {
+			return fileInfo, nil
+		}
+		return fileInfo, err
 	}
 	if !data.IsDir() {
 		op.FileOption.Path = filepath.Dir(op.FileOption.Path)
 	}
-	info, err := files.NewFileInfo(op.FileOption)
+	info, err := files.NewFileInfoWithContext(ctx, op.FileOption)
 	if err != nil {
 		return fileInfo, err
 	}
-	shareMap, err := NewIFileShareService().SharePathCodeMap()
+	paths := make([]string, 0, len(info.Items)+1)
+	paths = append(paths, info.Path)
+	for _, item := range info.Items {
+		paths = append(paths, item.Path)
+	}
+	shareMap, err := NewIFileShareService().SharePathCodeMapForPaths(ctx, paths)
 	if err != nil {
 		return fileInfo, err
 	}
@@ -286,12 +325,16 @@ func (f *FileService) Create(op request.FileCreate) error {
 	return nil
 }
 
+func (f *FileService) CheckDelete(paths ...string) error {
+	if err := files.CheckFileDeletePaths(paths...); err != nil {
+		return err
+	}
+	return checkFavoriteFileDelete(paths...)
+}
+
 func (f *FileService) Delete(op request.FileDelete) error {
-	if op.IsDir {
-		excludeDir := global.Dir.DataDir
-		if path.Base(op.Path) == ".1panel_clash" || op.Path == excludeDir {
-			return buserr.New("ErrPathNotDelete")
-		}
+	if err := f.CheckDelete(op.Path); err != nil {
+		return err
 	}
 	fo := files.NewFileOp()
 	recycleBinStatus, _ := settingRepo.Get(settingRepo.WithByKey("FileRecycleBin"))
@@ -307,6 +350,9 @@ func (f *FileService) Delete(op request.FileDelete) error {
 		}
 	}
 	if op.ForceDelete {
+		if err := files.CheckFileDeletePaths(op.Path); err != nil {
+			return err
+		}
 		var err error
 		if op.IsDir {
 			err = fo.DeleteDir(op.Path)
@@ -324,6 +370,9 @@ func (f *FileService) Delete(op request.FileDelete) error {
 	}
 	info, _ := fo.Fs.Stat(op.Path)
 	if info == nil || files.IsSymlink(info.Mode()) {
+		if err := files.CheckFileDeletePaths(op.Path); err != nil {
+			return err
+		}
 		if err := os.Remove(op.Path); err != nil {
 			return err
 		}
@@ -331,6 +380,9 @@ func (f *FileService) Delete(op request.FileDelete) error {
 		return nil
 	}
 
+	if err := files.CheckFileDeletePaths(op.Path); err != nil {
+		return err
+	}
 	if err := NewIRecycleBinService().Create(request.RecycleBinCreate{SourcePath: op.Path}); err != nil {
 		return err
 	}
@@ -338,33 +390,117 @@ func (f *FileService) Delete(op request.FileDelete) error {
 }
 
 func (f *FileService) BatchDelete(op request.FileBatchDelete) error {
+	plans, err := f.prepareBatchFileDelete(op)
+	if err != nil {
+		return err
+	}
 	fo := files.NewFileOp()
-	if op.IsDir {
-		for _, file := range op.Paths {
-			targets, err := f.collectPermanentDeleteTargets(file, true)
-			if err != nil {
-				return err
-			}
-			if err := fo.DeleteDir(file); err != nil {
-				return err
-			}
-			if err := cleanupTrashInfoByEntryPath(file); err != nil {
-				global.LOG.Warnf("cleanup trashinfo failed for %s: %v", file, err)
-			}
-			f.cleanupPermanentDeleteHistory(targets)
+	for _, plan := range plans {
+		if err := files.CheckFileDeletePaths(plan.path); err != nil {
+			return err
 		}
-	} else {
-		for _, file := range op.Paths {
-			if err := fo.DeleteFile(file); err != nil {
-				return err
-			}
-			if err := cleanupTrashInfoByEntryPath(file); err != nil {
-				global.LOG.Warnf("cleanup trashinfo failed for %s: %v", file, err)
-			}
-			f.cleanupPermanentDeleteHistory([]string{file})
+		if op.IsDir {
+			err = fo.DeleteDir(plan.path)
+		} else {
+			err = fo.DeleteFile(plan.path)
 		}
+		if err != nil {
+			return err
+		}
+		if err := cleanupTrashInfoByEntryPath(plan.path); err != nil {
+			global.LOG.Warnf("cleanup trashinfo failed for %s: %v", plan.path, err)
+		}
+		f.cleanupPermanentDeleteHistory(plan.historyTargets)
 	}
 	return nil
+}
+
+type batchFileDeletePlan struct {
+	path           string
+	historyTargets []string
+	absolute       string
+	physical       string
+	info           os.FileInfo
+}
+
+func (f *FileService) prepareBatchFileDelete(op request.FileBatchDelete) ([]batchFileDeletePlan, error) {
+	if err := f.CheckDelete(op.Paths...); err != nil {
+		return nil, err
+	}
+	plans := make([]batchFileDeletePlan, 0, len(op.Paths))
+	for _, target := range op.Paths {
+		info, err := os.Lstat(target)
+		if err != nil {
+			return nil, err
+		}
+		absolute, err := filepath.Abs(target)
+		if err != nil {
+			return nil, err
+		}
+		physicalInput := target
+		if !filepath.IsAbs(physicalInput) {
+			cwd, err := os.Getwd()
+			if err != nil {
+				return nil, err
+			}
+			physicalInput = cwd + string(filepath.Separator) + physicalInput
+		}
+		physical, resolveErr := filepath.EvalSymlinks(physicalInput)
+		if resolveErr != nil && !os.IsNotExist(resolveErr) {
+			return nil, resolveErr
+		}
+		if resolveErr == nil {
+			physical, err = filepath.Abs(physical)
+			if err != nil {
+				return nil, err
+			}
+		}
+		plan := batchFileDeletePlan{path: target, absolute: absolute, physical: physical, info: info}
+		for _, previous := range plans {
+			if fileDeletePlansOverlap(previous, plan) {
+				return nil, buserr.New("ErrInvalidParams")
+			}
+		}
+		// Keep isDir=false as Remove, rather than silently upgrading to recursion.
+		if !op.IsDir && info.IsDir() {
+			entries, err := os.ReadDir(target)
+			if err != nil {
+				return nil, err
+			}
+			if len(entries) > 0 {
+				return nil, &os.PathError{Op: "remove", Path: target, Err: syscall.ENOTEMPTY}
+			}
+		}
+		historyTargets, err := f.collectPermanentDeleteTargets(target, op.IsDir)
+		if err != nil {
+			return nil, err
+		}
+		plan.historyTargets = historyTargets
+		plans = append(plans, plan)
+	}
+	return plans, nil
+}
+
+func fileDeletePlansOverlap(a, b batchFileDeletePlan) bool {
+	contains := func(parent, child string) bool {
+		if parent == "" || child == "" {
+			return false
+		}
+		relative, err := filepath.Rel(parent, child)
+		return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
+	}
+	if contains(a.absolute, b.absolute) || contains(b.absolute, a.absolute) {
+		return true
+	}
+	if a.info.IsDir() && contains(a.physical, b.physical) || b.info.IsDir() && contains(b.physical, a.physical) {
+		return true
+	}
+	if os.SameFile(a.info, b.info) && strings.EqualFold(filepath.Base(a.absolute), filepath.Base(b.absolute)) {
+		parentA, errA := os.Stat(filepath.Dir(a.absolute))
+		parentB, errB := os.Stat(filepath.Dir(b.absolute))
+		return errA == nil && errB == nil && os.SameFile(parentA, parentB)
+	}
+	return false
 }
 
 func (f *FileService) ChangeMode(op request.FileCreate) error {
@@ -512,6 +648,7 @@ func (f *FileService) StopDeCompress(taskID string) error {
 
 func (f *FileService) DeCompress(c request.FileDeCompress) error {
 	fo := files.NewFileOp()
+	overwrite := c.Overwrite == nil || *c.Overwrite
 	if c.Type == "tar" && len(c.Secret) != 0 {
 		c.Type = "tar.gz"
 	}
@@ -541,7 +678,7 @@ func (f *FileService) DeCompress(c request.FileDeCompress) error {
 			success := false
 			defer func() {
 				_ = os.RemoveAll(tempDst)
-				if !success && !dstExisted {
+				if !success && !dstExisted && overwrite {
 					_ = os.RemoveAll(c.Dst)
 				}
 			}()
@@ -551,10 +688,12 @@ func (f *FileService) DeCompress(c request.FileDeCompress) error {
 			}); err != nil {
 				return err
 			}
-			if err := fo.CreateDir(c.Dst, constant.DirPerm); err != nil {
-				return err
+			if overwrite {
+				if err := fo.CreateDir(c.Dst, constant.DirPerm); err != nil {
+					return err
+				}
 			}
-			if err := copyDecompressTree(t.TaskCtx, tempDst, c.Dst); err != nil {
+			if err := copyDecompressTree(t.TaskCtx, tempDst, c.Dst, overwrite); err != nil {
 				return err
 			}
 			success = true
@@ -565,7 +704,13 @@ func (f *FileService) DeCompress(c request.FileDeCompress) error {
 	return nil
 }
 
-func copyDecompressTree(ctx context.Context, srcDir, dstDir string) error {
+func copyDecompressTree(ctx context.Context, srcDir, dstDir string, overwrite ...bool) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if len(overwrite) > 0 && !overwrite[0] {
+		return copyDecompressTreeKeep(ctx, srcDir, dstDir)
+	}
 	state := decompressCopyState{hardlinks: make(map[decompressFileIdentity]string)}
 	entries, err := os.ReadDir(srcDir)
 	if err != nil {
@@ -596,7 +741,10 @@ func decompressHardlinkIdentity(info os.FileInfo) (decompressFileIdentity, bool)
 	return decompressFileIdentity{device: uint64(stat.Dev), inode: uint64(stat.Ino)}, true
 }
 
-func copyDecompressEntry(ctx context.Context, srcPath, dstPath string) (retErr error) {
+func copyDecompressEntry(ctx context.Context, srcPath, dstPath string, overwrite ...bool) (retErr error) {
+	if len(overwrite) > 0 && !overwrite[0] {
+		return copyDecompressEntryKeep(ctx, srcPath, dstPath)
+	}
 	state := decompressCopyState{hardlinks: make(map[decompressFileIdentity]string)}
 	return copyDecompressEntryWithState(ctx, srcPath, dstPath, &state)
 }
@@ -734,12 +882,9 @@ func applyDecompressOwnership(srcPath, dstPath string) error {
 }
 
 func (f *FileService) GetContent(op request.FileContentReq) (response.FileInfo, error) {
-	if files.ShouldDenySensitiveFileRead(op.Path) {
-		return response.FileInfo{}, buserr.New("ErrSensitiveFileRead")
-	}
 	info, err := files.NewFileInfo(files.FileOption{
 		Path:     op.Path,
-		Expand:   true,
+		Expand:   !op.IsDetail,
 		IsDetail: op.IsDetail,
 	})
 	if err != nil {
@@ -773,9 +918,6 @@ func (f *FileService) GetContent(op request.FileContentReq) (response.FileInfo, 
 }
 
 func (f *FileService) GetPreviewContent(op request.FileContentReq) (response.FileInfo, error) {
-	if files.ShouldDenySensitiveFileRead(op.Path) {
-		return response.FileInfo{}, buserr.New("ErrSensitiveFileRead")
-	}
 	info, err := files.NewFileInfo(files.FileOption{
 		Path:     op.Path,
 		Expand:   false,
@@ -879,11 +1021,27 @@ func (f *FileService) SaveContent(edit request.FileEdit) error {
 }
 
 func (f *FileService) ChangeName(req request.FileRename) error {
+	if err := files.CheckFileDeletePaths(req.OldName, req.NewName); err != nil {
+		return err
+	}
 	if hasInvalidFileName(req.NewName) {
 		return buserr.New("ErrInvalidChar")
 	}
+	if req.OldName == req.NewName {
+		return nil
+	}
+	// os.Rename silently replaces an existing target on Linux, so reject the
+	// rename here to avoid losing the target file without confirmation.
+	if _, err := os.Lstat(req.NewName); err == nil {
+		return buserr.New("ErrFileIsExist")
+	} else if !os.IsNotExist(err) {
+		return err
+	}
 	fo := files.NewFileOp()
 	content, mode, shouldRecordHistory := readEditableFileHistoryContent(req.OldName)
+	if err := files.CheckFileDeletePaths(req.OldName, req.NewName); err != nil {
+		return err
+	}
 	if err := fo.Rename(req.OldName, req.NewName); err != nil {
 		return err
 	}
@@ -897,6 +1055,10 @@ func (f *FileService) ChangeName(req request.FileRename) error {
 
 func (f *FileService) Wget(w request.FileWget) (string, error) {
 	fo := files.NewFileOp()
+	destination, err := files.ResolveDownloadDestination(w.Path, w.Name)
+	if err != nil {
+		return "", err
+	}
 	key := "file-wget-" + common.GetUuid()
 	options := files.DownloadOptions{
 		IgnoreCertificate: w.IgnoreCertificate,
@@ -915,7 +1077,7 @@ func (f *FileService) Wget(w request.FileWget) (string, error) {
 			Password: systemProxy.Password,
 		}
 	}
-	return key, fo.DownloadFileWithProcess(w.Url, filepath.Join(w.Path, w.Name), key, options)
+	return key, fo.DownloadFileWithProcess(w.Url, destination, key, options)
 }
 
 func logFileTaskSources(t *task.Task, sources []string) {
@@ -973,6 +1135,9 @@ func (f *FileService) StopMvFile(taskID string) error {
 }
 
 func validateFileMove(fo files.FileOp, m request.FileMove) error {
+	if err := checkFileMovePaths(m); err != nil {
+		return err
+	}
 	if !fo.Stat(m.NewPath) {
 		return buserr.New("ErrPathNotFound")
 	}
@@ -990,6 +1155,9 @@ func validateFileMove(fo files.FileOp, m request.FileMove) error {
 }
 
 func (f *FileService) moveFileWithContext(ctx context.Context, m request.FileMove) error {
+	if err := checkFileMovePaths(m); err != nil {
+		return err
+	}
 	fo := files.NewFileOp()
 	type moveSnapshot struct {
 		path    string
@@ -1009,12 +1177,18 @@ func (f *FileService) moveFileWithContext(ctx context.Context, m request.FileMov
 				if err := ctx.Err(); err != nil {
 					return err
 				}
+				if err := checkFileMovePaths(request.FileMove{Type: "cut", CoverPaths: []string{src}, NewPath: m.NewPath}); err != nil {
+					return err
+				}
 				if err := fo.CopyAndReNameWithContext(ctx, src, m.NewPath, "", true); err != nil {
 					errs = append(errs, err)
 					global.LOG.Errorf("cut copy file [%s] to [%s] failed, err: %s", src, m.NewPath, err.Error())
 					continue
 				}
 				if err := ctx.Err(); err != nil {
+					return err
+				}
+				if err := files.CheckFileDeletePaths(src); err != nil {
 					return err
 				}
 				if err := fo.DeleteDir(src); err != nil {
@@ -1024,7 +1198,14 @@ func (f *FileService) moveFileWithContext(ctx context.Context, m request.FileMov
 				}
 			}
 		}
-		if err := fo.CutWithContext(ctx, m.OldPaths, m.NewPath, m.Name, m.Cover); err != nil {
+		cutSources, cutDestination, err := absoluteFileCutOperands(m.OldPaths, m.NewPath)
+		if err != nil {
+			return err
+		}
+		if err := checkFileMovePaths(request.FileMove{Type: "cut", OldPaths: cutSources, NewPath: cutDestination, Name: m.Name, Cover: m.Cover}); err != nil {
+			return err
+		}
+		if err := fo.CutWithContext(ctx, cutSources, cutDestination, m.Name, m.Cover); err != nil {
 			return err
 		}
 		for _, snapshot := range snapshots {
@@ -1039,6 +1220,9 @@ func (f *FileService) moveFileWithContext(ctx context.Context, m request.FileMov
 	}
 	if m.Type == "copy" {
 		for _, src := range m.OldPaths {
+			if err := checkFileMovePaths(request.FileMove{Type: "copy", OldPaths: []string{src}, NewPath: m.NewPath, Name: m.Name, Cover: m.Cover}); err != nil {
+				return err
+			}
 			if err := fo.CopyAndReNameWithContext(ctx, src, m.NewPath, m.Name, m.Cover); err != nil {
 				errs = append(errs, err)
 				global.LOG.Errorf("copy file [%s] to [%s] failed, err: %s", src, m.NewPath, err.Error())
@@ -1046,6 +1230,9 @@ func (f *FileService) moveFileWithContext(ctx context.Context, m request.FileMov
 		}
 		if len(m.CoverPaths) > 0 {
 			for _, src := range m.CoverPaths {
+				if err := checkFileMovePaths(request.FileMove{Type: "copy", CoverPaths: []string{src}, NewPath: m.NewPath}); err != nil {
+					return err
+				}
 				if err := fo.CopyAndReNameWithContext(ctx, src, m.NewPath, "", true); err != nil {
 					errs = append(errs, err)
 					global.LOG.Errorf("copy file [%s] to [%s] failed, err: %s", src, m.NewPath, err.Error())
@@ -1055,6 +1242,112 @@ func (f *FileService) moveFileWithContext(ctx context.Context, m request.FileMov
 	}
 
 	return aggregateFileMoveErrors(errs)
+}
+
+func absoluteFileCutOperands(sources []string, destination string) ([]string, string, error) {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return nil, "", err
+	}
+	absolute := func(value string) string {
+		if filepath.IsAbs(value) {
+			return value
+		}
+		return cwd + string(filepath.Separator) + value
+	}
+	result := make([]string, len(sources))
+	for i, source := range sources {
+		result[i] = absolute(source)
+	}
+	return result, absolute(destination), nil
+}
+
+func checkFileMovePaths(m request.FileMove) error {
+	if m.Type != "cut" && m.Type != "copy" {
+		return nil
+	}
+	if m.Type == "cut" {
+		if err := files.CheckFileDeletePaths(append(append([]string{}, m.OldPaths...), m.CoverPaths...)...); err != nil {
+			return err
+		}
+	}
+	var destinations []string
+	addDestination := func(source, operand string, stat func(string) (os.FileInfo, error)) error {
+		info, err := os.Stat(operand)
+		if err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		target := operand
+		if err == nil && info.IsDir() {
+			target += string(filepath.Separator) + filepath.Base(filepath.Clean(source))
+		}
+		if err := checkFileMoveIdentity(source, target, stat); err != nil {
+			return err
+		}
+		destinations = append(destinations, target)
+		return nil
+	}
+	addCopyDestination := func(source, name string, cover bool) error {
+		source = path.Clean("/" + source)
+		if _, err := os.Stat(source); err != nil {
+			return err
+		}
+		operand := path.Clean("/" + m.NewPath)
+		if name != "" && !cover {
+			operand = filepath.Join(operand, name)
+		}
+		return addDestination(source, operand, os.Stat)
+	}
+	if m.Type == "cut" && len(m.OldPaths) > 0 {
+		operand := m.NewPath
+		if m.Name != "" {
+			operand = filepath.Join(m.NewPath, m.Name)
+			if _, err := os.Stat(operand); err == nil {
+				operand = m.NewPath
+			} else if !os.IsNotExist(err) {
+				return err
+			}
+		}
+		for _, source := range m.OldPaths {
+			// A move acts on the directory entry, including when it is a symlink.
+			if err := addDestination(source, operand, os.Lstat); err != nil {
+				return err
+			}
+		}
+	} else if m.Type == "copy" {
+		for _, source := range m.OldPaths {
+			if err := addCopyDestination(source, m.Name, m.Cover); err != nil {
+				return err
+			}
+		}
+	}
+	for _, source := range m.CoverPaths {
+		if err := addCopyDestination(source, "", true); err != nil {
+			return err
+		}
+	}
+	return files.CheckFileDeletePaths(destinations...)
+}
+
+func checkFileMoveIdentity(source, target string, stat func(string) (os.FileInfo, error)) error {
+	if source == target {
+		return buserr.New("ErrFileSameTarget")
+	}
+	targetInfo, err := stat(target)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	sourceInfo, err := stat(source)
+	if err != nil {
+		return err
+	}
+	if os.SameFile(sourceInfo, targetInfo) {
+		return buserr.New("ErrFileSameTarget")
+	}
+	return nil
 }
 
 func readEditableFileHistoryContent(filePath string) ([]byte, os.FileMode, bool) {
@@ -1104,11 +1397,6 @@ func buildHistoryMoveTargetPath(dst, name, sourcePath string, sourceCount int) s
 }
 
 func (f *FileService) FileDownload(d request.FileDownload) (string, error) {
-	for _, p := range d.Paths {
-		if files.ShouldDenySensitiveFileRead(p) {
-			return "", buserr.New("ErrSensitiveFileRead")
-		}
-	}
 	filePath := d.Paths[0]
 	if d.Compress {
 		tempPath := filepath.Join(os.TempDir(), fmt.Sprintf("%d", time.Now().UnixNano()))

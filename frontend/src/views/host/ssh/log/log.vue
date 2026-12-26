@@ -2,11 +2,18 @@
     <div>
         <LayoutContent v-loading="loading" :title="$t('ssh.loginLogs', 2)">
             <template #prompt>
-                <el-alert type="info" :title="$t('ssh.sshAlert2')" :closable="false" />
+                <el-alert v-if="supports('hostFirewall')" type="info" :title="$t('ssh.sshAlert2')" :closable="false" />
                 <div class="mt-2"><el-alert type="info" :title="$t('ssh.sshAlert')" :closable="false" /></div>
             </template>
             <template #leftToolBar>
-                <el-button v-permission v-node-admin type="primary" plain @click="onClean">
+                <el-button
+                    v-if="supports('sshSettings')"
+                    v-permission
+                    v-node-admin
+                    type="primary"
+                    plain
+                    @click="onClean"
+                >
                     {{ $t('logs.deleteLogs') }}
                 </el-button>
                 <el-button v-permission v-node-admin type="primary" @click="onExport">
@@ -26,7 +33,13 @@
             </template>
 
             <template #main>
-                <ComplexTable :pagination-config="paginationConfig" :data="data" @search="search" :heightDiff="400">
+                <ComplexTable
+                    :cache-pagination="false"
+                    :pagination-config="paginationConfig"
+                    :data="data"
+                    @search="search"
+                    :heightDiff="400"
+                >
                     <el-table-column min-width="80" :label="$t('logs.loginIP')" prop="address" />
                     <el-table-column min-width="60" :label="$t('ssh.belong')" prop="area" />
                     <el-table-column min-width="60" :label="$t('commons.table.port')" prop="port" />
@@ -42,7 +55,12 @@
                                 <el-tag type="success">{{ $t('commons.status.success') }}</el-tag>
                             </div>
                             <div v-else>
-                                <el-tooltip class="box-item" effect="dark" :content="row.message" placement="top-start">
+                                <el-tooltip
+                                    class="box-item"
+                                    effect="dark"
+                                    :content="row.message"
+                                    v-bind="TABLE_TOOLTIP_OPTIONS"
+                                >
                                     <el-tag type="danger">{{ $t('commons.status.failed') }}</el-tag>
                                 </el-tooltip>
                             </div>
@@ -93,6 +111,7 @@
 </template>
 
 <script setup lang="ts">
+import { TABLE_TOOLTIP_OPTIONS } from '@/components/table/shared';
 import { useSearchState } from '@/utils/search-reset';
 import ConfirmDialog from '@/components/confirm-dialog/index.vue';
 import { dateFormatServerTimezone } from '@/utils/date';
@@ -100,9 +119,11 @@ import { downloadFile } from '@/utils/file';
 import { toRef, onMounted, reactive, ref } from 'vue';
 import { cleanSSHLogs, exportSSHLogs, loadSSHLogs } from '@/api/modules/host';
 import { useGlobalStore } from '@/composables/useGlobalStore';
+import { usePlatform } from '@/composables/usePlatform';
 import i18n from '@/lang';
 import { MsgSuccess } from '@/utils/message';
 const { currentNode } = useGlobalStore();
+const { supports } = usePlatform();
 
 const loading = ref();
 const data = ref();

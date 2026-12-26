@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/1Panel-dev/1Panel/agent/app/dto"
@@ -57,14 +58,14 @@ func (u *DBCommonService) LoadDatabaseFile(req dto.OperationWithNameAndType) (st
 		filePath = path.Join(global.Dir.DataDir, fmt.Sprintf("apps/mysql/%s/conf/my.cnf", req.Name))
 	case "mariadb-conf":
 		filePath = path.Join(global.Dir.DataDir, fmt.Sprintf("apps/mariadb/%s/conf/my.cnf", req.Name))
-	case "postgresql-conf":
+	case "postgresql-conf", "pgvector-conf":
 		database, err := databaseRepo.Get(repo.WithByName(req.Name))
 		if err != nil {
 			return "", err
 		}
-		filePath = path.Join(global.Dir.DataDir, fmt.Sprintf("apps/postgresql/%s/data/postgresql.conf", req.Name))
-		if strings.HasPrefix(database.Version, "18.") {
-			filePath = path.Join(global.Dir.DataDir, fmt.Sprintf("apps/postgresql/%s/data/18/docker/postgresql.conf", req.Name))
+		filePath = path.Join(global.Dir.DataDir, fmt.Sprintf("apps/%s/%s/data/postgresql.conf", strings.TrimSuffix(req.Type, "-conf"), req.Name))
+		if majorVersion, err := postgresqlMajorVersion(database.Type, database.Version); err == nil && majorVersion >= 18 {
+			filePath = path.Join(global.Dir.DataDir, fmt.Sprintf("apps/%s/%s/data/%d/docker/postgresql.conf", strings.TrimSuffix(req.Type, "-conf"), req.Name, majorVersion))
 		}
 	case "redis-conf":
 		filePath = path.Join(global.Dir.DataDir, fmt.Sprintf("apps/redis/%s/conf/redis.conf", req.Name))
@@ -92,10 +93,10 @@ func (u *DBCommonService) UpdateConfByFile(req dto.DBConfUpdateByFile) error {
 		path = fmt.Sprintf("%s/%s/%s/conf/my.cnf", global.Dir.AppInstallDir, req.Type, app.Name)
 	case constant.AppPostgresqlCluster:
 		path = fmt.Sprintf("%s/%s/%s/data/postgresql.conf", global.Dir.AppInstallDir, req.Type, app.Name)
-	case constant.AppPostgresql:
+	case constant.AppPostgresql, constant.AppPgvector:
 		path = fmt.Sprintf("%s/%s/%s/data/postgresql.conf", global.Dir.AppInstallDir, req.Type, app.Name)
-		if strings.HasPrefix(app.Version, "18.") {
-			path = fmt.Sprintf("%s/%s/%s/data/18/docker/postgresql.conf", global.Dir.AppInstallDir, req.Type, app.Name)
+		if majorVersion, err := postgresqlMajorVersion(req.Type, app.Version); err == nil && majorVersion >= 18 {
+			path = fmt.Sprintf("%s/%s/%s/data/%d/docker/postgresql.conf", global.Dir.AppInstallDir, req.Type, app.Name, majorVersion)
 		}
 	case constant.AppRedis, constant.AppRedisCluster:
 		path = fmt.Sprintf("%s/%s/%s/conf/redis.conf", global.Dir.AppInstallDir, req.Type, app.Name)
@@ -112,4 +113,15 @@ func (u *DBCommonService) UpdateConfByFile(req dto.DBConfUpdateByFile) error {
 		return err
 	}
 	return nil
+}
+
+func postgresqlMajorVersion(appType, version string) (int, error) {
+	if appType == constant.AppPgvector {
+		_, pgVersion, ok := strings.Cut(version, "-pg")
+		if !ok {
+			return 0, fmt.Errorf("invalid pgvector version %q", version)
+		}
+		version = pgVersion
+	}
+	return strconv.Atoi(strings.SplitN(version, ".", 2)[0])
 }

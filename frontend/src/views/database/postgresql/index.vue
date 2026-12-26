@@ -37,6 +37,15 @@
                 <el-button
                     v-if="currentDB && (currentDB.from !== 'local' || postgresqlStatus === 'Running')"
                     v-permission
+                    type="primary"
+                    plain
+                    @click="usersRef.acceptParams({ database: currentDBName })"
+                >
+                    {{ $t('commons.table.user') }}
+                </el-button>
+                <el-button
+                    v-if="currentDB && (currentDB.from !== 'local' || postgresqlStatus === 'Running')"
+                    v-permission
                     @click="loadDB"
                     type="primary"
                     plain
@@ -54,7 +63,7 @@
                 >
                     {{ $t('menu.terminal') }}
                 </el-button>
-                <el-button @click="goDashboard()" type="primary" plain>PGAdmin4</el-button>
+                <AppDashboard app-key="pgadmin4" @not-installed="goDashboard">PGAdmin4</AppDashboard>
             </template>
             <template #rightToolBar>
                 <el-select v-model="currentDBName" @change="changeDatabase()" class="p-w-200" v-if="currentDB">
@@ -86,13 +95,19 @@
                         </el-button>
                     </el-option-group>
                 </el-select>
-                <TableSearch @search="search()" v-model:searchName="searchName" />
+                <TableSearch
+                    :placeholder="$t('commons.search.nameOrDescription')"
+                    @search="search()"
+                    v-model:searchName="searchName"
+                />
                 <TableRefresh @search="search()" />
             </template>
             <template #main>
                 <ComplexTable
                     v-if="currentDB"
                     :class="{ mask: maskShow }"
+                    :cache-pagination="false"
+                    :selection-context="() => [searchName]"
                     :pagination-config="paginationConfig"
                     @sort-change="search"
                     @search="search"
@@ -104,63 +119,24 @@
                             <Tooltip v-if="!row.isDelete" :islink="false" :text="row.name" />
                             <div v-else>
                                 <span v-if="row.name.length < 15">{{ row.name }}</span>
-                                <el-tooltip v-else :content="row.name">{{ row.name.substring(0, 10) }}...</el-tooltip>
+                                <el-tooltip v-else :content="row.name" v-bind="TABLE_TOOLTIP_OPTIONS">
+                                    {{ row.name.substring(0, 10) }}...
+                                </el-tooltip>
                                 <el-tag round type="info" class="ml-1" size="small">
                                     {{ $t('database.isDelete') }}
                                 </el-tag>
                             </div>
                         </template>
                     </el-table-column>
-                    <el-table-column :label="$t('commons.login.username')" prop="username">
+                    <el-table-column :label="$t('database.authorizedUsers')" min-width="130">
                         <template #default="{ row }">
-                            <div class="flex items-center" v-if="row.username">
-                                <span>
-                                    {{ row.username }}
-                                </span>
-                            </div>
-                            <div v-else>
-                                <el-button
-                                    :disabled="row.isDelete"
-                                    style="margin-left: -3px"
-                                    type="primary"
-                                    link
-                                    @click="onBind(row)"
-                                >
-                                    {{ $t('database.userBind') }}
-                                </el-button>
-                            </div>
-                        </template>
-                    </el-table-column>
-                    <el-table-column :label="$t('commons.login.password')" prop="password">
-                        <template #default="{ row }">
-                            <span v-if="row.username === '' || row.password === ''">-</span>
-                            <div class="flex items-center flex-wrap" v-else>
-                                <div class="star-center" v-if="!row.showPassword">
-                                    <span>**********</span>
-                                </div>
-                                <div>
-                                    <span v-if="row.showPassword">
-                                        {{ row.password }}
-                                    </span>
-                                </div>
-                                <el-button
-                                    v-if="!row.showPassword"
-                                    link
-                                    @click="row.showPassword = true"
-                                    icon="View"
-                                    class="ml-1.5"
-                                ></el-button>
-                                <el-button
-                                    v-if="row.showPassword"
-                                    link
-                                    @click="row.showPassword = false"
-                                    icon="Hide"
-                                    class="ml-1.5"
-                                ></el-button>
-                                <div>
-                                    <CopyButton :content="row.password" />
-                                </div>
-                            </div>
+                            <el-button link type="primary" :disabled="row.isDelete" @click="onBind(row)">
+                                {{
+                                    row.authorizedUserCount === undefined
+                                        ? '-'
+                                        : $t('database.authorizedUserCount', [row.authorizedUserCount])
+                                }}
+                            </el-button>
                         </template>
                     </el-table-column>
                     <el-table-column :label="$t('commons.table.description')" prop="description" show-overflow-tooltip>
@@ -224,9 +200,7 @@
             </template>
         </DialogPro>
 
-        <PrivilegesDialog ref="privilegesRef" @search="search" />
-        <BindDialog ref="bindRef" @search="search" />
-        <PasswordDialog ref="passwordRef" @search="search" />
+        <UserDialog ref="usersRef" @search="search" />
         <RootPasswordDialog ref="connRef" />
         <UploadDialog ref="uploadRef" />
         <OperateDialog @search="search" ref="dialogRef" />
@@ -235,25 +209,23 @@
         <AppResources ref="checkRef"></AppResources>
         <DeleteDialog ref="deleteRef" @search="search" />
 
-        <PortJumpDialog ref="dialogPortJumpRef" />
         <TerminalDialog ref="dialogTerminalRef" />
     </div>
 </template>
 
 <script lang="ts" setup>
+import { TABLE_TOOLTIP_OPTIONS } from '@/components/table/shared';
 import { useSearchState } from '@/utils/search-reset';
-import BindDialog from '@/views/database/postgresql/bind/index.vue';
+import UserDialog from '@/views/database/postgresql/user/index.vue';
 import OperateDialog from '@/views/database/postgresql/create/index.vue';
 import DeleteDialog from '@/views/database/postgresql/delete/index.vue';
-import PasswordDialog from '@/views/database/postgresql/password/index.vue';
 import TerminalDialog from '@/components/terminal/database.vue';
-import PrivilegesDialog from '@/views/database/postgresql/privileges/index.vue';
 import RootPasswordDialog from '@/views/database/postgresql/conn/index.vue';
 import AppResources from '@/views/database/postgresql/check/index.vue';
 import AppStatus from '@/components/app-status/index.vue';
 import Backups from '@/components/backup/index.vue';
 import UploadDialog from '@/components/upload/index.vue';
-import PortJumpDialog from '@/components/port-jump/index.vue';
+import AppDashboard from '@/components/app-dashboard/index.vue';
 import Tooltip from '@/components/tooltip/index.vue';
 import { dateFormat } from '@/utils/date';
 import { toRef, onMounted, reactive, ref } from 'vue';
@@ -262,12 +234,12 @@ import {
     listDatabases,
     loadPgFromRemote,
     searchPostgresqlDBs,
+    searchPostgresqlUsers,
     updatePostgresqlDescription,
 } from '@/api/modules/database';
 import i18n from '@/lang';
 import { Database } from '@/api/interface/database';
 import { App } from '@/api/interface/app';
-import { getAppPort } from '@/api/modules/app';
 import { MsgSuccess } from '@/utils/message';
 import { useGlobalStore } from '@/composables/useGlobalStore';
 import { useOperateNodeContext } from '@/composables/useOperateNodeContext';
@@ -290,20 +262,17 @@ const currentDBName = ref();
 
 const checkRef = ref();
 const deleteRef = ref();
-const bindRef = ref();
-const privilegesRef = ref();
+const usersRef = ref();
 const dialogTerminalRef = ref();
 
-const pgadminPort = ref();
 const dashboardName = ref();
 const dashboardKey = ref();
 const open = ref(false);
 
 const appStatusRef = ref();
 
-const dialogPortJumpRef = ref();
-
-const data = ref();
+const data = ref<Array<Database.PostgresqlDBInfo & { authorizedUserCount?: number }>>([]);
+let grantSummaryRequestID = 0;
 const paginationConfig = reactive({
     currentPage: 1,
     pageSize: 20,
@@ -356,8 +325,6 @@ const goTerminal = () => {
     dialogTerminalRef.value.acceptParams({ databaseType: currentDB.value.type, database: currentDB.value.database });
 };
 
-const passwordRef = ref();
-
 const onSetting = async () => {
     if (currentDB.value) {
         currentPgDB.value = currentDB.value.database;
@@ -389,6 +356,8 @@ const changeDatabase = async () => {
 };
 
 const search = async (column?: any) => {
+    if (!currentDB.value?.database) return;
+    const requestID = ++grantSummaryRequestID;
     paginationConfig.orderBy = column?.order ? column.prop : paginationConfig.orderBy;
     paginationConfig.order = column?.order ? column.order : paginationConfig.order;
     let params = {
@@ -400,8 +369,22 @@ const search = async (column?: any) => {
         order: paginationConfig.order,
     };
     const res = await searchPostgresqlDBs(params);
+    if (requestID !== grantSummaryRequestID) return;
     data.value = res.data.items || [];
     paginationConfig.total = res.data.total;
+    if (!data.value.length) return;
+    try {
+        const userRes = await searchPostgresqlUsers(params.database);
+        if (requestID !== grantSummaryRequestID) return;
+        const users = userRes.data || [];
+        for (const item of data.value) {
+            item.authorizedUserCount = users.filter(
+                (user) => user.superUser || user.databases.includes(item.name),
+            ).length;
+        }
+    } catch {
+        return;
+    }
 };
 
 const onBind = async (row: Database.PostgresqlDBInfo) => {
@@ -409,7 +392,7 @@ const onBind = async (row: Database.PostgresqlDBInfo) => {
         name: row.name,
         database: currentDBName.value,
     };
-    bindRef.value.acceptParams(param);
+    usersRef.value.acceptParams(param);
 };
 
 const loadDB = async () => {
@@ -443,24 +426,14 @@ const onChange = async (info: any) => {
     MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));
 };
 
-const goDashboard = async () => {
-    if (pgadminPort.value === 0) {
-        dashboardName.value = 'PGAdmin4';
-        dashboardKey.value = 'pgadmin4';
-        open.value = true;
-        return;
-    }
-    dialogPortJumpRef.value.acceptParams({ port: pgadminPort.value });
-    return;
+const goDashboard = () => {
+    dashboardName.value = 'PGAdmin4';
+    dashboardKey.value = 'pgadmin4';
+    open.value = true;
 };
 
 const getAppDetail = () => {
     routerToNameWithQuery('AppAll', { install: dashboardKey.value });
-};
-
-const loadPGAdminPort = async () => {
-    const res = await getAppPort('pgadmin4', '');
-    pgadminPort.value = res.data;
 };
 
 const checkExist = (data: App.CheckInstalled) => {
@@ -471,7 +444,7 @@ const checkExist = (data: App.CheckInstalled) => {
 
 const loadDBOptions = async () => {
     try {
-        const res = await listDatabases('postgresql,postgresql-cluster');
+        const res = await listDatabases('postgresql,pgvector,postgresql-cluster');
         let datas = res.data || [];
         dbOptionsLocal.value = [];
         dbOptionsRemote.value = [];
@@ -536,47 +509,7 @@ const onDelete = async (row: Database.PostgresqlDBInfo) => {
     }
 };
 
-const onChangePassword = async (row: Database.PostgresqlDBInfo) => {
-    let param = {
-        id: row.id,
-        from: row.from,
-        type: currentDB.value.type,
-        database: currentDBName.value,
-        postgresqlName: row.name,
-        operation: 'password',
-        username: row.username,
-        password: row.password,
-    };
-    passwordRef.value.acceptParams(param);
-};
-
 const buttons = [
-    {
-        label: i18n.global.t('database.changePassword'),
-        permission: true,
-        disabled: (row: Database.PostgresqlDBInfo) => {
-            return !row.username || row.isDelete;
-        },
-        click: (row: Database.PostgresqlDBInfo) => {
-            onChangePassword(row);
-        },
-    },
-    {
-        label: i18n.global.t('database.permission'),
-        permission: true,
-        disabled: (row: Database.PostgresqlDBInfo) => {
-            return !row.username || row.isDelete;
-        },
-        click: (row: Database.PostgresqlDBInfo) => {
-            let param = {
-                database: currentDBName.value,
-                name: row.name,
-                username: row.username,
-                superUser: row.superUser,
-            };
-            privilegesRef.value.acceptParams(param);
-        },
-    },
     {
         label: i18n.global.t('database.backupList'),
         permission: true,
@@ -619,7 +552,6 @@ const buttons = [
 
 onMounted(() => {
     loadDBOptions();
-    loadPGAdminPort();
 });
 </script>
 

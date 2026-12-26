@@ -4,12 +4,12 @@ import (
 	"embed"
 	"fmt"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	"github.com/1Panel-dev/1Panel/core/app/repo"
 	"github.com/1Panel-dev/1Panel/core/global"
 	"github.com/1Panel-dev/1Panel/core/utils/ctl_conf"
-	"github.com/1Panel-dev/1Panel/platform"
 	"github.com/gin-gonic/gin"
 	"github.com/nicksnyder/go-i18n/v2/i18n"
 	"golang.org/x/text/language"
@@ -158,8 +158,9 @@ func UseI18nForCmd(lang string) {
 		initBundle()
 	}
 	if lang == "" {
-		langFrom1pctl := getLanguageFrom1pctl()
-		if langFrom1pctl == "" {
+		// Cobra builds command descriptions before the installed panel is loaded.
+		langFrom1pctl := ctl_conf.LoadWithoutPanic("LANGUAGE")
+		if langFrom1pctl == "" || langFrom1pctl == `""` {
 			lang = defaultLang
 		} else {
 			lang = langFrom1pctl
@@ -211,16 +212,6 @@ func getLanguageFromDBInternal() string {
 	}
 	return lang
 }
-func getLanguageFrom1pctl() string {
-	info, err := ctl_conf.LoadFromFile(platform.ControlFile(), "LANGUAGE")
-	if err != nil {
-		panic(err)
-	}
-	if len(info) == 0 || info == `""` {
-		panic(fmt.Sprintf("error `LANGUAGE` find in %s", platform.ControlFile()))
-	}
-	return info
-}
 
 var cachedDBLang atomic.Value
 
@@ -253,4 +244,31 @@ func initBundle() {
 	if !isSuccess {
 		panic("[i18n] failed to init language files, See log above for details")
 	}
+}
+
+var (
+	mcpDocumentBundleOnce sync.Once
+	mcpDocumentBundle     *i18n.Bundle
+	mcpDocumentBundleErr  error
+)
+
+func NewMCPDocumentLocalizer(lang string) (*i18n.Localizer, error) {
+	mcpDocumentBundleOnce.Do(func() {
+		documentBundle := i18n.NewBundle(language.English)
+		documentBundle.RegisterUnmarshalFunc("yaml", yaml.Unmarshal)
+		for _, file := range langFiles {
+			if _, err := documentBundle.LoadMessageFileFS(fs, file); err != nil {
+				mcpDocumentBundleErr = fmt.Errorf("load MCP document language %s: %w", file, err)
+				return
+			}
+		}
+		mcpDocumentBundle = documentBundle
+	})
+	if mcpDocumentBundleErr != nil {
+		return nil, mcpDocumentBundleErr
+	}
+	if strings.TrimSpace(lang) == "" {
+		lang = GetLanguage()
+	}
+	return i18n.NewLocalizer(mcpDocumentBundle, lang, language.English.String()), nil
 }

@@ -1,13 +1,23 @@
 package ntp
 
-import "testing"
+import (
+	"testing"
+	"time"
+
+	"github.com/1Panel-dev/1Panel/platform"
+)
 
 func TestDSMDoesNotWriteHostClock(t *testing.T) {
 	t.Setenv("ONEPANEL_PLATFORM", "synology")
-	if UpdateSystemTime("2026-01-01 00:00:00") == nil {
-		t.Fatal("clock update allowed")
+	t.Setenv("PATH", "")
+	want := platform.Require(platform.HostSettings)
+	if want == nil {
+		t.Fatal("DSM host settings enabled")
 	}
-	if UpdateSystemTimeZone("UTC") == nil {
-		t.Fatal("timezone update allowed")
+	if err := UpdateSystemTime(time.Time{}); err == nil || err.Error() != want.Error() {
+		t.Errorf("set clock: got %v, want %v", err, want)
+	}
+	if err := UpdateSystemTimeZone("UTC"); err == nil || err.Error() != want.Error() {
+		t.Errorf("set timezone: got %v, want %v", err, want)
 	}
 }

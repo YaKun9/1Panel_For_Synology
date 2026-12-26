@@ -4,6 +4,9 @@ import { Host } from '../interface/host';
 import { TerminalSession } from '../interface/terminal';
 import { encodeBase64Fields } from '@/utils/base64';
 import { deepCopy } from '@/utils/misc';
+export const getHostUsers = () => {
+    return http.postLocalNode<string[]>(`/hosts/users`, {});
+};
 export const searchHosts = (params: Host.SearchWithPage) => {
     return http.postLocalNode<ResPage<Host.Host>>(`/hosts/search`, params);
 };
@@ -22,7 +25,7 @@ export const addHost = (params: Host.HostOperate, nodeName?: string) => {
     if (params.isLocal) {
         return http.post(`/settings/ssh`, request, undefined, nodeName ? { CurrentNode: nodeName } : undefined);
     }
-    return http.postLocalNode<Host.HostOperate>(`/hosts`, request);
+    return http.postLocalNode<Host.HostOperate>(`/hosts`, request, params.configurePasswordless ? 60000 : undefined);
 };
 export const testByInfo = (params: Host.HostConnTest | Host.HostOperate, nodeName?: string) => {
     let request = deepCopy(params) as Host.HostOperate;
@@ -35,7 +38,7 @@ export const testByInfo = (params: Host.HostConnTest | Host.HostOperate, nodeNam
             nodeName ? { CurrentNode: nodeName } : undefined,
         );
     }
-    return http.postLocalNode<boolean>(`/hosts/test/byinfo`, request);
+    return http.postLocalNode<boolean>(`/hosts/test/byinfo`, request, 60000);
 };
 export const testByID = (id: number) => {
     return http.postLocalNode<boolean>(`/hosts/test/byid`, { id: id });
@@ -43,10 +46,13 @@ export const testByID = (id: number) => {
 export const editHost = (params: Host.HostOperate) => {
     let request = deepCopy(params) as Host.HostOperate;
     encodeBase64Fields(request, ['password', 'privateKey']);
-    return http.postLocalNode(`/hosts/update`, request);
+    return http.postLocalNode(`/hosts/update`, request, params.configurePasswordless ? 60000 : undefined);
 };
 export const editHostGroup = (params: Host.GroupChange) => {
     return http.postLocalNode(`/hosts/update/group`, params);
+};
+export const batchUpdateHostGroup = (params: { ids: number[]; groupID: number }) => {
+    return http.postLocalNode(`/hosts/batch/group`, params);
 };
 export const deleteHost = (params: { ids: number[] }) => {
     return http.postLocalNode(`/hosts/del`, params);

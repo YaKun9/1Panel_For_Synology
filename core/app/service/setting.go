@@ -38,6 +38,7 @@ import (
 	"github.com/1Panel-dev/1Panel/core/utils/passkey"
 	"github.com/1Panel-dev/1Panel/core/utils/req_helper/proxy_local"
 	"github.com/1Panel-dev/1Panel/core/utils/xpack"
+	"github.com/1Panel-dev/1Panel/platform"
 	"github.com/gin-gonic/gin"
 	"golang.org/x/net/proxy"
 	"gorm.io/gorm"
@@ -178,6 +179,10 @@ func (u *SettingService) GetSettingBaseInfo() (*dto.SettingBaseInfo, error) {
 		info.MenuAccordion = constant.StatusDisable
 		_ = settingRepo.UpdateOrCreate("MenuAccordion", info.MenuAccordion)
 	}
+
+	info.ProxyEnabled = info.ProxyType == "http" || info.ProxyType == "https" || info.ProxyType == "socks5"
+	// Updates target Core, independently of the selected Agent.
+	info.PanelUpdateSupported = platform.Require(platform.PanelUpdate) == nil
 
 	return &info, err
 }
@@ -469,10 +474,8 @@ func (u *SettingService) UpdateSSL(c *gin.Context, req dto.SSLUpdate) error {
 			return err
 		}
 	}
-	if err := settingRepo.Update("SSLType", req.SSLType); err != nil {
-		return err
-	}
 	var (
+		sslID  uint
 		secret string
 		key    string
 	)
@@ -499,9 +502,7 @@ func (u *SettingService) UpdateSSL(c *gin.Context, req dto.SSLUpdate) error {
 		}
 		secret = ssl.Pem
 		key = ssl.PrivateKey
-		if err := settingRepo.Update("SSLID", strconv.Itoa(int(req.SSLID))); err != nil {
-			return err
-		}
+		sslID = req.SSLID
 	case "self":
 		ca, err := agentRepo.GetCA(repo.WithByName("1Panel"))
 		if err != nil {
@@ -531,9 +532,7 @@ func (u *SettingService) UpdateSSL(c *gin.Context, req dto.SSLUpdate) error {
 		}
 		secret = ssl.Pem
 		key = ssl.PrivateKey
-		if err := settingRepo.Update("SSLID", strconv.Itoa(int(ssl.ID))); err != nil {
-			return err
-		}
+		sslID = ssl.ID
 	}
 
 	if err := os.WriteFile(path.Join(secretDir, "server.crt.tmp"), []byte(secret), 0600); err != nil {
@@ -543,6 +542,12 @@ func (u *SettingService) UpdateSSL(c *gin.Context, req dto.SSLUpdate) error {
 		return err
 	}
 	if err := checkCertValid(); err != nil {
+		return err
+	}
+	if err := settingRepo.Update("SSLID", strconv.FormatUint(uint64(sslID), 10)); err != nil {
+		return err
+	}
+	if err := settingRepo.Update("SSLType", req.SSLType); err != nil {
 		return err
 	}
 	if err := os.Rename(path.Join(secretDir, "server.crt.tmp"), path.Join(secretDir, "server.crt")); err != nil {

@@ -88,6 +88,9 @@ func (u *LogService) PageOperationLog(req dto.SearchOpLogWithPage) (int64, inter
 	if len(req.Source) != 0 {
 		options = append(options, logRepo.WithBySource(req.Source))
 	}
+	if req.Resource != "" {
+		options = append(options, repo.WithOperationLogResource(req.Resource))
+	}
 	if len(req.Status) != 0 {
 		options = append(options, repo.WithByStatus(req.Status))
 	}

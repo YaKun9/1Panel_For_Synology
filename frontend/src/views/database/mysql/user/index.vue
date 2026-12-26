@@ -1,17 +1,19 @@
 <template>
-    <DrawerPro v-model="drawerVisible" :header="$t('commons.table.user')" size="60%">
+    <DrawerPro v-model="drawerVisible" :header="$t('commons.table.user')" size="50%">
         <div class="drawer-toolbar">
+            <TableSearch v-model:searchName="searchName" :placeholder="$t('commons.search.userOrDescription')" />
             <el-button type="primary" @click="openUserDialog()">
                 {{ $t('commons.button.create') }}
             </el-button>
         </div>
-        <ComplexTable :data="users" :heightDiff="260">
-            <el-table-column :label="$t('commons.table.user')" show-overflow-tooltip prop="username" min-width="180">
+        <ComplexTable :data="filteredUsers" :heightDiff="260">
+            <el-table-column :label="$t('commons.table.user')" prop="username" min-width="180">
                 <template #default="{ row }">
-                    <span>{{ row.username }}@{{ row.host }}</span>
-                    <el-tag v-if="row.isDelete" round type="info" class="ml-1" size="small">
-                        {{ $t('database.isDelete') }}
-                    </el-tag>
+                    <MysqlUserInfo :username="row.username" :host="row.host">
+                        <el-tag v-if="row.isDelete" round type="info" class="ml-1" size="small">
+                            {{ $t('database.isDelete') }}
+                        </el-tag>
+                    </MysqlUserInfo>
                 </template>
             </el-table-column>
             <el-table-column :label="$t('commons.login.password')" prop="password" min-width="120">
@@ -51,7 +53,7 @@
                             v-for="item in userDatabases(row).slice(0, 1)"
                             :key="row.username + '@' + row.host + item"
                             :content="item"
-                            placement="top"
+                            v-bind="TABLE_TOOLTIP_OPTIONS"
                         >
                             <el-tag size="small">{{ item }}</el-tag>
                         </el-tooltip>
@@ -66,7 +68,7 @@
                                     v-for="item in userDatabases(row)"
                                     :key="row.username + '@' + row.host + item"
                                     :content="item"
-                                    placement="top"
+                                    v-bind="TABLE_TOOLTIP_OPTIONS"
                                 >
                                     <el-tag size="small">{{ item }}</el-tag>
                                 </el-tooltip>
@@ -110,6 +112,7 @@
             </el-form-item>
             <el-form-item :label="$t('commons.login.password')" prop="password" :required="userDialogMode === 'create'">
                 <el-input type="password" clearable show-password v-model.trim="userForm.password" />
+                <span class="input-help">{{ $t('commons.rule.illegalChar') }}</span>
                 <span v-if="userDialogMode === 'edit'" class="input-help">
                     {{ $t('setting.passwordEmptyTip') }}
                 </span>
@@ -142,10 +145,11 @@
             v-loading="loading"
         >
             <el-form-item :label="$t('commons.login.username')">
-                <el-input :model-value="`${supplementForm.username}@${supplementForm.host}`" disabled />
+                <MysqlUserInfo :username="supplementForm.username" :host="supplementForm.host" />
             </el-form-item>
             <el-form-item :label="$t('commons.login.password')" prop="password">
                 <el-input type="password" clearable show-password v-model.trim="supplementForm.password" />
+                <span class="input-help">{{ $t('commons.rule.illegalChar') }}</span>
                 <span class="input-help">{{ $t('database.supplementPasswordHelper') }}</span>
             </el-form-item>
         </el-form>
@@ -159,13 +163,10 @@
         </template>
     </DialogPro>
 
-    <DialogPro
-        v-model="deleteDialogVisible"
-        :title="$t('commons.button.delete') + ' - ' + deleteUserIdentity"
-        size="small"
-    >
+    <DialogPro v-model="deleteDialogVisible" :title="$t('commons.button.delete')" size="small">
         <div v-loading="loading">
-            <div class="delete-user-title">{{ deleteUserIdentity }} {{ $t('database.userBoundDatabases') }}</div>
+            <MysqlUserInfo :username="deleteUser.username" :host="deleteUser.host" />
+            <div class="delete-user-section">{{ $t('database.userBoundDatabases') }}</div>
             <div class="delete-user-section">
                 <div v-if="deleteUserDbs.length === 0" class="delete-user-empty">-</div>
                 <div v-else class="bind-db-list delete-user-dbs">
@@ -182,7 +183,15 @@
                     </span>
                     <span style="font-size: 12px">{{ $t('database.deleteUserHelper') }}</span>
                 </div>
-                <el-input v-model="deleteConfirmInput" :placeholder="deleteUserIdentity" />
+                <el-input v-model="deleteConfirmInput" :placeholder="deleteUserIdentity">
+                    <template #append>
+                        <AutoFillButton
+                            v-model="deleteConfirmInput"
+                            :confirmation-text="deleteUserIdentity"
+                            :disabled="loading"
+                        />
+                    </template>
+                </el-input>
             </div>
         </div>
         <template #footer>
@@ -201,14 +210,19 @@
 </template>
 
 <script lang="ts" setup>
+import { TABLE_TOOLTIP_OPTIONS } from '@/components/table/shared';
 import { computed, reactive, ref } from 'vue';
+import AutoFillButton from '@/components/auto-fill-button/index.vue';
+import { ElMessageBox } from 'element-plus';
 import Tooltip from '@/components/tooltip/index.vue';
+import MysqlUserInfo from '../components/user-info.vue';
 import i18n from '@/lang';
 import { Rules } from '@/global/form-rules';
 import { MsgSuccess } from '@/utils/message';
 import { Database } from '@/api/interface/database';
 import {
     createMysqlUser,
+    checkMysqlUserPassword,
     deleteMysqlUser,
     grantMysqlUser,
     revokeMysqlGrant,
@@ -263,27 +277,8 @@ const supplementForm = reactive({
     password: '',
 });
 const supplementRules = reactive({
-    password: [Rules.requiredInput, Rules.noSpace, Rules.illegal],
+    password: [Rules.requiredInput, Rules.databasePassword],
 });
-const checkPassword = (_rule: unknown, value: string, callback: (error?: Error) => void) => {
-    if (!value && userDialogMode.value === 'edit') {
-        callback();
-        return;
-    }
-    if (!value) {
-        callback(new Error(i18n.global.t('commons.rule.requiredInput')));
-        return;
-    }
-    if (value.indexOf(' ') !== -1) {
-        callback(new Error(i18n.global.t('setting.noSpace')));
-        return;
-    }
-    if (/[&|;'`$()><]/.test(value)) {
-        callback(new Error(i18n.global.t('commons.rule.illegalInput')));
-        return;
-    }
-    callback();
-};
 const checkUserHosts = (_rule: unknown, value: string, callback: (error?: Error) => void) => {
     const hosts = value.split(',').map((item) => item.trim());
     if (hosts.length === 0 || hosts.some((item) => !item)) {
@@ -296,18 +291,29 @@ const checkUserHosts = (_rule: unknown, value: string, callback: (error?: Error)
     }
     callback();
 };
-const userRules = reactive({
+const userRules = computed(() => ({
     username: [Rules.requiredInput, Rules.name],
     permission: [Rules.requiredSelect],
     host: [Rules.requiredInput, Rules.noSpace, Rules.illegal, { validator: checkUserHosts, trigger: 'blur' }],
-    password: [{ validator: checkPassword, trigger: 'blur' }],
-});
+    password:
+        userDialogMode.value === 'create' ? [Rules.requiredInput, Rules.databasePassword] : [Rules.databasePassword],
+}));
 
 interface DialogProps {
     database: string;
 }
 
+const searchName = ref('');
+const filteredUsers = computed(() => {
+    const keyword = searchName.value.trim().toLowerCase();
+    if (!keyword) return users.value;
+    return users.value.filter(
+        (user) => user.username.toLowerCase().includes(keyword) || user.description?.toLowerCase().includes(keyword),
+    );
+});
+
 const acceptParams = async (params: DialogProps) => {
+    searchName.value = '';
     if (!params.database) {
         return;
     }
@@ -459,6 +465,28 @@ const submitUser = async () => {
         loading.value = true;
         if (userDialogMode.value === 'edit') {
             try {
+                if (userForm.password) {
+                    const result = await checkMysqlUserPassword({
+                        database: database.value,
+                        username: userForm.username,
+                        host: originalHost.value,
+                        newHost: userForm.host,
+                    });
+                    if (result.data?.length) {
+                        const confirmed = await ElMessageBox.confirm(
+                            i18n.global.t('database.changePasswordHelper') + '\n' + result.data.join(', '),
+                            i18n.global.t('database.changePassword'),
+                            {
+                                confirmButtonText: i18n.global.t('database.restartNow'),
+                                cancelButtonText: i18n.global.t('commons.button.cancel'),
+                                type: 'warning',
+                            },
+                        )
+                            .then(() => true)
+                            .catch(() => false);
+                        if (!confirmed) return;
+                    }
+                }
                 const selectedDbs = userForm.dbs || [];
                 const addDbs = selectedDbs.filter((item) => !originalDbs.value.includes(item));
                 const removeDbs = originalDbs.value.filter((item) => !selectedDbs.includes(item));
@@ -606,12 +634,6 @@ defineExpose({
         text-overflow: ellipsis;
         white-space: nowrap;
     }
-}
-.delete-user-title {
-    margin-bottom: 12px;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 20px;
 }
 .delete-user-section {
     margin-top: 12px;

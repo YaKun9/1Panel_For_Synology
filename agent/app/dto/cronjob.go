@@ -1,6 +1,9 @@
 package dto
 
 import (
+	"bytes"
+	"encoding/json"
+	"fmt"
 	"time"
 )
 
@@ -14,6 +17,35 @@ type PageCronjob struct {
 
 type CronjobSpec struct {
 	Spec string `json:"spec" validate:"required"`
+}
+
+// CronjobURL pairs a URL with its optional User-Agent value.
+type CronjobURL struct {
+	URL    string `json:"url"`
+	Header string `json:"header"`
+}
+
+// UnmarshalJSON accepts URL strings submitted by older frontends.
+func (item *CronjobURL) UnmarshalJSON(data []byte) error {
+	data = bytes.TrimSpace(data)
+	if bytes.Equal(data, []byte("null")) {
+		return fmt.Errorf("URL group must not be null")
+	}
+	if len(data) > 0 && data[0] == '"' {
+		var url string
+		if err := json.Unmarshal(data, &url); err != nil {
+			return err
+		}
+		*item = CronjobURL{URL: url}
+		return nil
+	}
+	type plain CronjobURL
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	*item = CronjobURL(decoded)
+	return nil
 }
 
 type CronjobOperate struct {
@@ -38,6 +70,7 @@ type CronjobOperate struct {
 	DBType         string       `json:"dbType"`
 	DBName         string       `json:"dbName"`
 	URL            string       `json:"url"`
+	URLItems       []CronjobURL `json:"urlItems"`
 	IsDir          bool         `json:"isDir"`
 	SourceDir      string       `json:"sourceDir"`
 	SnapshotRule   SnapshotRule `json:"snapshotRule"`
@@ -48,6 +81,7 @@ type CronjobOperate struct {
 	RetryTimes        int    `json:"retryTimes" validate:"number,min=0"`
 	Timeout           uint   `json:"timeout" validate:"number,min=1"`
 	IgnoreErr         bool   `json:"ignoreErr"`
+	CompressType      string `json:"compressType"`
 	Secret            string `json:"secret"`
 	Args              string `json:"args"`
 
@@ -124,6 +158,7 @@ type CronjobInfo struct {
 	LastRecordStatus string `json:"lastRecordStatus"`
 	LastRecordTime   string `json:"lastRecordTime"`
 	Status           string `json:"status"`
+	CompressType     string `json:"compressType"`
 	Secret           string `json:"secret"`
 	Args             string `json:"args"`
 
@@ -141,19 +176,23 @@ type CronjobTrans struct {
 	SpecCustom bool   `json:"specCustom"`
 	Spec       string `json:"spec"`
 
-	Executor      string `json:"executor"`
-	ScriptMode    string `json:"scriptMode"`
-	Script        string `json:"script"`
-	Command       string `json:"command"`
-	ContainerName string `json:"containerName"`
-	User          string `json:"user"`
-	URL           string `json:"url"`
+	Executor      string       `json:"executor"`
+	ScriptMode    string       `json:"scriptMode"`
+	Script        string       `json:"script"`
+	Command       string       `json:"command"`
+	ContainerName string       `json:"containerName"`
+	User          string       `json:"user"`
+	URL           string       `json:"url"`
+	URLItems      []CronjobURL `json:"urlItems"`
 
-	ScriptName string        `json:"scriptName"`
-	Apps       []TransHelper `json:"apps"`
-	Websites   []string      `json:"websites"`
-	DBType     string        `json:"dbType"`
-	DBNames    []TransHelper `json:"dbName"`
+	ScriptName              string                `json:"scriptName"`
+	Apps                    []TransHelper         `json:"apps"`
+	Websites                []string              `json:"websites"`
+	WebsiteSelectionVersion int                   `json:"websiteSelectionVersion,omitempty"`
+	AllWebsites             bool                  `json:"allWebsites,omitempty"`
+	WebsiteGroups           []CronjobWebsiteGroup `json:"websiteGroups,omitempty"`
+	DBType                  string                `json:"dbType"`
+	DBNames                 []TransHelper         `json:"dbName"`
 
 	ExclusionRules string `json:"exclusionRules"`
 
@@ -165,6 +204,7 @@ type CronjobTrans struct {
 	Timeout      uint                `json:"timeout"`
 	IgnoreErr    bool                `json:"ignoreErr"`
 	SnapshotRule SnapshotTransHelper `json:"snapshotRule"`
+	CompressType string              `json:"compressType"`
 	Secret       string              `json:"secret"`
 	Args         string              `json:"args"`
 
@@ -199,14 +239,21 @@ type SearchRecord struct {
 }
 
 type Record struct {
-	ID         uint   `json:"id"`
-	CronjobID  uint   `json:"cronjobID"`
-	TaskID     string `json:"taskID"`
-	StartTime  string `json:"startTime"`
-	Records    string `json:"records"`
-	Status     string `json:"status"`
-	Message    string `json:"message"`
-	TargetPath string `json:"targetPath"`
-	Interval   int    `json:"interval"`
-	File       string `json:"file"`
+	SkippedCount uint   `json:"skippedCount"`
+	ID           uint   `json:"id"`
+	CronjobID    uint   `json:"cronjobID"`
+	TaskID       string `json:"taskID"`
+	StartTime    string `json:"startTime"`
+	Records      string `json:"records"`
+	Status       string `json:"status"`
+	Message      string `json:"message"`
+	TargetPath   string `json:"targetPath"`
+	Interval     int    `json:"interval"`
+	File         string `json:"file"`
+}
+
+// CronjobWebsiteGroup keeps a portable group name and a fallback snapshot.
+type CronjobWebsiteGroup struct {
+	Name     string   `json:"name"`
+	Websites []string `json:"websites"`
 }

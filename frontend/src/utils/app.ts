@@ -2,6 +2,8 @@ import { jumpToPath } from './router';
 import router from '@/routers';
 import { GlobalStore } from '@/store';
 
+export const PANEL_MCP_APP_KEY = '1panel-mcp';
+
 export const jumpToInstall = (type: string, key: string) => {
     const globalStore = GlobalStore();
     switch (type) {
@@ -15,35 +17,31 @@ export const jumpToInstall = (type: string, key: string) => {
             return true;
     }
     switch (key) {
+        case PANEL_MCP_APP_KEY:
+            jumpToPath(router, '/ai/mcp/1panel');
+            return true;
         case 'openclaw':
             jumpToPath(router, '/ai/agents/agent');
             return true;
         case 'copaw':
-            router.push({
-                path: '/ai/agents/agent',
-                query: {
-                    uncached: 'true',
-                    open: 'create',
-                    agentType: 'copaw',
-                },
-            });
-            return true;
         case 'hermes-agent':
+        case 'deepseek-harness':
+        case 'octop':
             router.push({
                 path: '/ai/agents/agent',
                 query: {
                     uncached: 'true',
                     open: 'create',
-                    agentType: 'hermes-agent',
+                    agentType: key,
                 },
             });
             return true;
         case 'vllm':
-            if (globalStore.isProductPro) {
+            if (globalStore.isProductPro && router.hasRoute('LocalModel')) {
                 router.push({
-                    path: '/ai/model/local',
+                    path: '/ai/vllm/deployments',
                     query: {
-                        tab: 'vllm',
+                        engine: 'vllm',
                         uncached: 'true',
                         open: 'create',
                     },

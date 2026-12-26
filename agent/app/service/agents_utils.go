@@ -1,14 +1,17 @@
 package service
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"path"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -63,6 +66,21 @@ func ensureAgentAccountNameAvailable(provider, name string, excludeID uint) erro
 	return nil
 }
 
+func ensureAgentAccountUnchanged(account *model.AgentAccount, models []dto.AgentAccountModel) error {
+	current, err := agentAccountRepo.GetFirst(repo.WithByID(account.ID))
+	if err != nil {
+		return err
+	}
+	currentModels, err := loadAgentAccountModels(current)
+	if err != nil {
+		return err
+	}
+	if !reflect.DeepEqual(account, current) || !slices.Equal(models, currentModels) {
+		return buserr.WithDetail("ErrInvalidParams", "model service changed during validation; reload and retry", nil)
+	}
+	return nil
+}
+
 func agentAccountUsedBySetting(tx *gorm.DB, accountID uint, statusKey, accountIDKey string) (bool, error) {
 	var settings []model.Setting
 	if err := tx.Where("key IN ?", []string{statusKey, accountIDKey}).Find(&settings).Error; err != nil {
@@ -98,14 +116,14 @@ func ensureContainerRunning(containerName string) error {
 	return nil
 }
 
-func resolveAgentAccountInput(provider, apiType, authMode, apiKey, baseURL, modelID string, validateAvailability bool) (resolvedAgentAccountInput, error) {
+func resolveAgentAccountInput(provider, apiType, authMode, apiKey, baseURL, modelID string, validateAvailability, allowEmptyModel bool, accountType ...string) (resolvedAgentAccountInput, error) {
 	resolvedAPIKey := strings.TrimSpace(apiKey)
 	resolvedAPIType := strings.TrimSpace(apiType)
-	resolvedAuthMode, err := providercatalog.ResolveAuthMode(provider, resolvedAPIType, authMode)
+	resolvedAuthMode, err := providercatalog.ResolveAuthMode(provider, resolvedAPIType, authMode, accountType...)
 	if err != nil {
 		return resolvedAgentAccountInput{}, err
 	}
-	resolvedBaseURL, err := providercatalog.ResolveBaseURL(provider, resolvedAPIType, baseURL)
+	resolvedBaseURL, err := providercatalog.ResolveBaseURL(provider, resolvedAPIType, baseURL, accountType...)
 	if err != nil {
 		if strings.Contains(err.Error(), "base url is required") {
 			return resolvedAgentAccountInput{}, buserr.New("ErrAgentBaseURLRequired")
@@ -113,11 +131,10 @@ func resolveAgentAccountInput(provider, apiType, authMode, apiKey, baseURL, mode
 		return resolvedAgentAccountInput{}, err
 	}
 	modelID = strings.TrimSpace(modelID)
-	if modelID == "" {
+	if modelID == "" && (validateAvailability || !allowEmptyModel) {
 		return resolvedAgentAccountInput{}, buserr.New("ErrAgentAccountModelsRequired")
 	}
-	imageAPI := providercatalog.IsImageAPIType(resolvedAPIType)
-	if validateAvailability && (imageAPI || providercatalog.IsEmbeddingAPIType(resolvedAPIType) || !providercatalog.SkipVerification(provider)) {
+	if validateAvailability {
 		if err := providercatalog.VerifyAccount(provider, resolvedAPIType, resolvedAuthMode, resolvedBaseURL, resolvedAPIKey, modelID); err != nil {
 			return resolvedAgentAccountInput{}, err
 		}
@@ -148,6 +165,10 @@ func readOpenclawConfig(configPath string) (map[string]interface{}, error) {
 }
 
 func writeOpenclawConfigRaw(configPath string, conf map[string]interface{}) error {
+	if _, busy := feishuSwitches.LoadOrStore(configPath, true); busy {
+		return buserr.New("TaskIsExecuting")
+	}
+	defer feishuSwitches.Delete(configPath)
 	ensureGatewaySecurityDefaults(conf)
 	ensureOpenclawUpdateDefaults(conf)
 	payload, err := json.MarshalIndent(conf, "", "  ")
@@ -652,7 +673,7 @@ func checkAgentUpgradable(install model.AppInstall) bool {
 	if ignoreUpdate(install) {
 		return false
 	}
-	details, err := appDetailRepo.GetBy(appDetailRepo.WithAppId(install.App.ID))
+	details, err := appDetailRepo.GetBy(appDetailRepo.WithAppId(install.App.ID), repo.WithAvailableAppStatus())
 	if err != nil || len(details) == 0 {
 		return false
 	}
@@ -748,15 +769,13 @@ type modelProvider struct {
 }
 
 type modelEntry struct {
-	ID            string   `json:"id"`
-	Name          string   `json:"name"`
-	Input         []string `json:"input,omitempty"`
-	ContextWindow int      `json:"contextWindow,omitempty"`
-	MaxTokens     int      `json:"maxTokens,omitempty"`
-}
-
-func requiresOpenclawProviderModels(provider string) bool {
-	return provider != "gemini"
+	ID            string                 `json:"id"`
+	Name          string                 `json:"name"`
+	Input         []string               `json:"input,omitempty"`
+	Reasoning     *bool                  `json:"reasoning,omitempty"`
+	Compat        map[string]interface{} `json:"compat,omitempty"`
+	ContextWindow int                    `json:"contextWindow,omitempty"`
+	MaxTokens     int                    `json:"maxTokens,omitempty"`
 }
 
 func applyOpenclawModelsConfig(conf map[string]interface{}, models *modelsConfig) error {
@@ -780,7 +799,19 @@ type browserConfig struct {
 	DefaultProfile string `json:"defaultProfile"`
 }
 
-func writeOpenclawConfig(confDir string, account *model.AgentAccount, modelName, token string, allowedOrigins []string, fallbacks []string, metadata []dto.AgentModelMetadata) error {
+func writeInstalledOpenclawModelConfig(agent *model.Agent, account *model.AgentAccount, modelName string, fallbacks []string, metadata []dto.AgentModelMetadata) error {
+	var version string
+	if account.Provider == "minimax" {
+		install, err := appInstallRepo.GetFirst(repo.WithByID(agent.AppInstallID))
+		if err != nil {
+			return err
+		}
+		version = install.Version
+	}
+	return writeOpenclawConfig(path.Dir(agent.ConfigPath), version, account, modelName, agent.Token, nil, fallbacks, metadata)
+}
+
+func writeOpenclawConfig(confDir, version string, account *model.AgentAccount, modelName, token string, allowedOrigins []string, fallbacks []string, metadata []dto.AgentModelMetadata) error {
 	if strings.TrimSpace(confDir) == "" {
 		return fmt.Errorf("config dir is required")
 	}
@@ -799,7 +830,7 @@ func writeOpenclawConfig(confDir string, account *model.AgentAccount, modelName,
 			return err
 		}
 	}
-	primaryModel, defaultsModels, models, err := buildOpenclawModelsFromAccount(account, modelName)
+	primaryModel, defaultsModels, models, err := buildOpenclawModelsFromAccount(account, modelName, version)
 	if err != nil {
 		return err
 	}
@@ -972,9 +1003,27 @@ func preserveOpenclawModelMetadata(conf map[string]interface{}, next *modelsConf
 			if !ok {
 				continue
 			}
-			nextProvider.Models[index].Input = currentEntry.Input
-			nextProvider.Models[index].ContextWindow = currentEntry.ContextWindow
-			nextProvider.Models[index].MaxTokens = currentEntry.MaxTokens
+			entry := &nextProvider.Models[index]
+			if providerID == "minimax" && entry.ID == "MiniMax-M4" && (entry.Compat == nil || (currentProvider.Api != "" && currentProvider.Api != nextProvider.Api)) {
+				delete(currentEntry.Compat, "supportedReasoningEfforts")
+			}
+			if entry.Compat == nil {
+				entry.Compat = currentEntry.Compat
+			} else {
+				maps.Copy(entry.Compat, currentEntry.Compat)
+			}
+			if currentEntry.Reasoning != nil {
+				entry.Reasoning = currentEntry.Reasoning
+			}
+			if len(currentEntry.Input) > 0 {
+				entry.Input = currentEntry.Input
+			}
+			if currentEntry.ContextWindow > 0 {
+				entry.ContextWindow = currentEntry.ContextWindow
+			}
+			if currentEntry.MaxTokens > 0 {
+				entry.MaxTokens = currentEntry.MaxTokens
+			}
 		}
 		next.Providers[providerID] = nextProvider
 	}
@@ -1048,8 +1097,8 @@ func applyOpenclawModelMetadata(conf map[string]interface{}, account *model.Agen
 				continue
 			}
 			found = true
-			provider.Models[index].ContextWindow = metadata.ContextWindow
-			provider.Models[index].MaxTokens = metadata.MaxTokens
+			provider.Models[index].ContextWindow = cmp.Or(metadata.ContextWindow, inferred.ContextWindow)
+			provider.Models[index].MaxTokens = cmp.Or(metadata.MaxTokens, inferred.MaxTokens)
 			switch metadata.InputMode {
 			case "auto":
 				provider.Models[index].Input = inferred.Input
@@ -1196,14 +1245,14 @@ func prepareOpenclawInstallFiles(appInstall *model.AppInstall, account *model.Ag
 		return fmt.Errorf("app install is required")
 	}
 	confDir := path.Join(appInstall.GetPath(), "data", "conf")
-	if err := writeOpenclawConfig(confDir, account, modelName, token, allowedOrigins, nil, nil); err != nil {
+	if err := writeOpenclawConfig(confDir, appInstall.Version, account, modelName, token, allowedOrigins, nil, nil); err != nil {
 		return err
 	}
 	dataDir := path.Join(appInstall.GetPath(), "data")
 	return files.NewFileOp().ChownR(dataDir, "1000", "1000", true)
 }
 
-func buildOpenclawModelsFromAccount(account *model.AgentAccount, selectedModel string) (string, map[string]map[string]interface{}, *modelsConfig, error) {
+func buildOpenclawModelsFromAccount(account *model.AgentAccount, selectedModel, version string) (string, map[string]map[string]interface{}, *modelsConfig, error) {
 	accountModels, err := loadAgentAccountModels(account)
 	if err != nil {
 		return "", nil, nil, err
@@ -1237,6 +1286,11 @@ func buildOpenclawModelsFromAccount(account *model.AgentAccount, selectedModel s
 			providerCfg.Api = baseCfg.Api
 			providerCfg.AuthHeader = baseCfg.AuthHeader
 		}
+		if key == "minimax" && entry.ID == "MiniMax-M4" && (baseCfg.Api == "openai-completions" || baseCfg.Api == "openai-responses") && common.CompareAppVersion(version, "2026.4.26") {
+			entry.Compat = map[string]interface{}{
+				"supportedReasoningEfforts": []string{"low", "medium", "high", "xhigh", "max"},
+			}
+		}
 		entries = append(entries, entry)
 		defaultsModels[resolvedPrimary] = map[string]interface{}{}
 		if sameProviderModelID(account.Provider, item.ID, selectedModel) {
@@ -1246,7 +1300,7 @@ func buildOpenclawModelsFromAccount(account *model.AgentAccount, selectedModel s
 	if primaryModel == "" {
 		return "", nil, nil, buserr.New("ErrAgentModelNotInAccount")
 	}
-	if !requiresOpenclawProviderModels(account.Provider) {
+	if account.Provider == "gemini" && providerCfg.Api == "google-generative-ai" {
 		return primaryModel, defaultsModels, nil, nil
 	}
 	providerCfg.Models = entries
@@ -1264,9 +1318,17 @@ func buildOpenclawAccountModelConfig(account *model.AgentAccount, model dto.Agen
 		return "", modelEntry{}, "", modelProvider{}, err
 	}
 	entry := buildOpenclawModelEntry(providerPatch.ModelID, model)
-	if account.Provider == "minimax" && providerPatch.ModelID == "MiniMax-M3.1-Flash" {
-		entry.ContextWindow = 1000000
-		entry.MaxTokens = 524288
+	if account.Provider == "minimax" {
+		switch providerPatch.ModelID {
+		case "MiniMax-M4":
+			entry.Input = []string{"text", "image"}
+			entry.Reasoning = new(true)
+			entry.ContextWindow = 1_000_000
+			entry.MaxTokens = 262_144
+		case "MiniMax-M3.1-Flash":
+			entry.ContextWindow = 1_000_000
+			entry.MaxTokens = 524_288
+		}
 	}
 	return providerPatch.PrimaryModel, entry, providerPatch.ProviderKey, modelProvider{
 		ApiKey:     providerPatch.APIKey,
@@ -1324,27 +1386,13 @@ func buildInitialAgentAccountModels(account *model.AgentAccount, requested []dto
 	if account == nil {
 		return nil, fmt.Errorf("account is required")
 	}
-	if account.Provider != "custom" && requiresInitialAgentAccountModels(account.Provider) && len(requested) > 1 {
+	if (account.Provider == "vllm" || account.Provider == "llmman") && len(requested) > 1 {
 		return nil, buserr.New("ErrAgentAccountSingleInitialModel")
 	}
 	if len(requested) > 0 {
 		return normalizeAgentAccountModels(account, requested)
 	}
-	defaultModels := providercatalog.DefaultModels(account.Provider, account.APIType)
-	if len(defaultModels) == 0 {
-		if requiresInitialAgentAccountModels(account.Provider) {
-			return nil, buserr.New("ErrAgentAccountModelsRequired")
-		}
-		return nil, nil
-	}
-	requested = make([]dto.AgentAccountModel, 0, len(defaultModels))
-	for _, item := range defaultModels {
-		requested = append(requested, dto.AgentAccountModel{
-			ID:   item.ID,
-			Name: item.Name,
-		})
-	}
-	return normalizeAgentAccountModels(account, requested)
+	return nil, buserr.New("ErrAgentAccountModelsRequired")
 }
 
 func buildDiscoveredAgentAccountModels(modelIDs []string) []dto.AgentAccountModel {
@@ -1381,39 +1429,6 @@ func loadAgentAccountModels(account *model.AgentAccount) ([]dto.AgentAccountMode
 		return nil, fmt.Errorf("account is required")
 	}
 	return listPersistedAgentAccountModels(account.ID)
-}
-
-func MergeCatalogAgentAccountModelsForMigration(account *model.AgentAccount, existing []dto.AgentAccountModel) ([]dto.AgentAccountModel, error) {
-	if account == nil {
-		return nil, fmt.Errorf("account is required")
-	}
-	meta, ok := providercatalog.Get(account.Provider)
-	if !ok || len(meta.Models) == 0 {
-		return append([]dto.AgentAccountModel(nil), existing...), nil
-	}
-	requested := append([]dto.AgentAccountModel(nil), existing...)
-	seen := make(map[string]struct{}, len(existing))
-	for _, item := range existing {
-		target := strings.TrimSpace(item.ID)
-		if target == "" {
-			continue
-		}
-		seen[target] = struct{}{}
-	}
-	for _, item := range meta.Models {
-		target := strings.TrimSpace(item.ID)
-		if _, ok := seen[target]; ok {
-			continue
-		}
-		requested = append(requested, dto.AgentAccountModel{
-			ID:   item.ID,
-			Name: item.Name,
-		})
-	}
-	if len(requested) == len(existing) {
-		return append([]dto.AgentAccountModel(nil), existing...), nil
-	}
-	return normalizeAgentAccountModels(account, requested)
 }
 
 func listPersistedAgentAccountModels(accountID uint) ([]dto.AgentAccountModel, error) {
@@ -1468,10 +1483,14 @@ func normalizeAgentAccountModels(account *model.AgentAccount, models []dto.Agent
 		if strings.TrimSpace(normalizedItem.ID) == "" {
 			continue
 		}
-		if _, ok := seen[normalizedItem.ID]; ok {
+		modelKey := normalizedItem.ID
+		if account.Provider == "ollama" && !strings.Contains(path.Base(modelKey), ":") {
+			modelKey += ":latest"
+		}
+		if _, ok := seen[modelKey]; ok {
 			continue
 		}
-		seen[normalizedItem.ID] = struct{}{}
+		seen[modelKey] = struct{}{}
 		normalized = append(normalized, normalizedItem)
 	}
 	if len(normalized) == 0 {
@@ -1496,15 +1515,6 @@ func normalizeAgentAccountModel(account *model.AgentAccount, model dto.AgentAcco
 	}, nil
 }
 
-func requiresInitialAgentAccountModels(provider string) bool {
-	switch provider {
-	case "custom", "vllm", "ollama", "llmman":
-		return true
-	default:
-		return false
-	}
-}
-
 func sameProviderModelID(provider, left, right string) bool {
 	leftTrimmed := strings.TrimSpace(left)
 	rightTrimmed := strings.TrimSpace(right)
@@ -1513,6 +1523,14 @@ func sameProviderModelID(provider, left, right string) bool {
 	}
 	leftComparable := providercatalog.NormalizeModelID(provider, leftTrimmed)
 	rightComparable := providercatalog.NormalizeModelID(provider, rightTrimmed)
+	if provider == "ollama" {
+		if leftComparable != "" && !strings.Contains(path.Base(leftComparable), ":") {
+			leftComparable += ":latest"
+		}
+		if rightComparable != "" && !strings.Contains(path.Base(rightComparable), ":") {
+			rightComparable += ":latest"
+		}
+	}
 	return leftComparable != "" && leftComparable == rightComparable
 }
 

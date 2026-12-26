@@ -3,7 +3,9 @@
         <el-card>
             <div class="app-wrapper" @click="openDetail(app.key)">
                 <div class="app-image">
-                    <el-avatar shape="square" :size="60" :src="getAppIconUrl(app.key, currentNode)" />
+                    <el-avatar shape="square" :size="60" :src="getAppIconUrl(app.key, currentNode, app.icon)">
+                        <SvgIcon iconName="p-appstore" />
+                    </el-avatar>
                 </div>
                 <div class="app-content">
                     <div class="content-top">
@@ -36,7 +38,10 @@
                             size="small"
                             plain
                             round
-                            :disabled="(app.installed && app.limit == 1) || app.status === 'TakeDown'"
+                            :disabled="
+                                app.status === 'TakeDown' ||
+                                (app.key !== PANEL_MCP_APP_KEY && app.installed && app.limit == 1)
+                            "
                             @click.stop="openInstall(app)"
                         >
                             {{ $t('commons.button.install') }}
@@ -51,6 +56,7 @@
 <script lang="ts" setup>
 import { getAppIconUrl } from '@/api/modules/app';
 import { useGlobalStore } from '@/composables/useGlobalStore';
+import { PANEL_MCP_APP_KEY } from '@/utils/app';
 const { currentNode } = useGlobalStore();
 
 defineProps({

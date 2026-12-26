@@ -16,7 +16,7 @@
                         <Status class="mt-0.5" :status="isActive ? 'enable' : 'disable'" />
                         <el-tag>{{ $t('app.version') }}: {{ form.version }}</el-tag>
                     </div>
-                    <div class="mt-0.5">
+                    <div v-if="canManageDaemon" class="mt-0.5">
                         <el-button v-if="isActive" type="primary" v-permission @click="onOperator('stop')" link>
                             {{ $t('commons.operate.stop') }}
                         </el-button>
@@ -43,6 +43,7 @@
                     <el-col :xs="24" :sm="24" :md="15" :lg="12" :xl="10">
                         <el-form
                             :model="form"
+                            :disabled="!canManageDaemon"
                             :label-position="isMobile ? 'top' : 'left'"
                             :rules="rules"
                             ref="formRef"
@@ -77,7 +78,7 @@
                                     </template>
                                 </el-input>
                                 <span class="input-help">{{ $t('container.mirrorsHelper') }}</span>
-                                <span class="input-help flex min-w-0 flex-wrap flx-align-center" v-if="!isFxplay">
+                                <span class="input-help flex min-w-0 flex-wrap flx-align-center">
                                     {{ $t('container.mirrorsHelper2') }}
                                     <el-link class="p-ml-5 text-xs" icon="Position" @click="toDoc()" type="primary">
                                         {{ $t('firewall.quickJump') }}
@@ -145,19 +146,93 @@
                                 </div>
                             </el-form-item>
 
+                            <el-form-item v-if="form.debugSupported !== undefined" :label="$t('container.daemonDebug')">
+                                <el-switch
+                                    v-if="form.debugRunning != null"
+                                    v-permission
+                                    :model-value="form.debugRunning"
+                                    :disabled="
+                                        !canManageDaemon ||
+                                        !form.debugSupported ||
+                                        debugUnknown ||
+                                        levelConflict ||
+                                        loading
+                                    "
+                                    @change="handleDebug"
+                                />
+                                <el-tag v-else-if="form.debugSupported" type="info">
+                                    {{ $t('commons.status.unknown') }}
+                                </el-tag>
+                                <el-button
+                                    v-if="form.debugSupported && debugUnknown"
+                                    class="ml-3"
+                                    link
+                                    type="primary"
+                                    :loading="loading"
+                                    @click="refreshStatus"
+                                >
+                                    {{ $t('commons.button.retry') }}
+                                </el-button>
+                                <el-button
+                                    v-if="form.daemonService"
+                                    :disabled="false"
+                                    class="ml-3"
+                                    type="primary"
+                                    link
+                                    @click="daemonLogRef.open()"
+                                >
+                                    {{ $t('container.viewDaemonLog') }}
+                                </el-button>
+                                <span v-if="!form.debugSupported && canManageDaemon" class="input-help">
+                                    {{ $t('container.nvidiaLocalOnly') }}
+                                </span>
+                                <span v-else-if="form.debugSupported && debugUnknown" class="input-help">
+                                    {{ $t('container.debugUnavailable') }}
+                                </span>
+                                <template v-else-if="form.debugSupported">
+                                    <span v-if="levelConflict" class="input-help text-warning">
+                                        {{ $t('container.debugLevelConflict') }}
+                                    </span>
+                                    <span v-else class="input-help">{{ $t('container.daemonDebugHelp') }}</span>
+                                    <span v-if="form.logLevel === 'debug'" class="input-help text-warning">
+                                        {{ $t('container.debugLevelWarning') }}
+                                    </span>
+                                    <span v-if="form.debug !== form.debugRunning" class="input-help text-warning">
+                                        {{ $t('container.debugMismatch') }}
+                                    </span>
+                                </template>
+                            </el-form-item>
                             <el-form-item label="iptables" prop="iptables">
                                 <el-switch v-permission v-model="form.iptables" @change="handleIptables"></el-switch>
                                 <span class="input-help">{{ $t('container.iptablesHelper1') }}</span>
                             </el-form-item>
+                            <el-form-item :label="$t('container.nvidiaSupport')" prop="nvidia">
+                                <el-switch
+                                    v-permission
+                                    v-model="form.nvidia"
+                                    :disabled="!canManageDaemon || !form.nvidiaSupported"
+                                    @change="handleNVIDIA"
+                                />
+                                <span class="input-help">{{ $t('container.nvidiaHelper') }}</span>
+                                <span v-if="!form.nvidiaSupported && canManageDaemon" class="input-help">
+                                    {{ $t('container.nvidiaLocalOnly') }}
+                                </span>
+                            </el-form-item>
                             <el-form-item label="Live restore" prop="liveRestore">
                                 <el-switch
                                     v-permission
-                                    :disabled="form.isSwarm"
+                                    :disabled="!canManageDaemon || form.isSwarm || form.swarmUnknown"
                                     v-model="form.liveRestore"
                                     @change="handleLive"
                                 ></el-switch>
                                 <span class="input-help">{{ $t('container.liveHelper') }}</span>
-                                <span v-if="form.isSwarm" class="input-help">
+                                <span v-if="form.swarmUnknown" class="input-help text-warning">
+                                    Swarm · {{ $t('commons.status.unknown') }}
+                                    <el-button link type="primary" :loading="loading" @click="refreshStatus">
+                                        {{ $t('commons.button.retry') }}
+                                    </el-button>
+                                </span>
+                                <span v-else-if="form.isSwarm" class="input-help">
                                     {{ $t('container.liveWithSwarmHelper') }}
                                 </span>
                             </el-form-item>
@@ -170,7 +245,12 @@
                             <el-form-item :label="$t('container.sockPath')" prop="dockerSockPath">
                                 <el-input disabled v-model="form.dockerSockPath">
                                     <template #append>
-                                        <el-button v-permission @click="onChangeSockPath" icon="Setting">
+                                        <el-button
+                                            v-permission
+                                            :disabled="false"
+                                            @click="onChangeSockPath"
+                                            icon="Setting"
+                                        >
                                             {{ $t('commons.button.set') }}
                                         </el-button>
                                     </template>
@@ -181,8 +261,9 @@
                     </el-col>
                 </el-row>
 
-                <div v-if="confShowType === 'all'">
+                <div v-if="confShowType === 'all' && platformReady">
                     <CodemirrorPro
+                        :readonly="!canManageDaemon"
                         class="mt-5"
                         :heightDiff="loadHeight()"
                         :minHeight="350"
@@ -190,7 +271,14 @@
                         mode="json"
                         placeholder="# The Docker configuration file does not exist or is empty"
                     ></CodemirrorPro>
-                    <el-button v-permission :disabled="loading" type="primary" @click="onSaveFile" class="mt-2.5">
+                    <el-button
+                        v-if="canManageDaemon"
+                        v-permission
+                        :disabled="loading"
+                        type="primary"
+                        @click="onSaveFile"
+                        class="mt-2.5"
+                    >
                         {{ $t('commons.button.save') }}
                     </el-button>
                 </div>
@@ -207,38 +295,46 @@
                     <span class="text-xs">{{ $t('commons.msg.operateConfirm') }}</span>
                     <span class="text-xs text-rose-500 font-medium">'{{ $t('database.restartNow') }}'</span>
                 </div>
-                <el-input class="mt-2.5" v-model="submitInput"></el-input>
+                <el-input class="mt-2.5" v-model="submitInput">
+                    <template #append>
+                        <AutoFillButton
+                            v-model="submitInput"
+                            :confirmation-text="$t('database.restartNow')"
+                            :disabled="false"
+                        />
+                    </template>
+                </el-input>
             </div>
             <template #footer>
-                <span class="dialog-footer">
-                    <el-button
-                        @click="
-                            open = false;
-                            search();
-                        "
-                    >
-                        {{ $t('commons.button.cancel') }}
-                    </el-button>
-                    <el-button
-                        v-permission
-                        :disabled="submitInput !== $t('database.restartNow')"
-                        type="primary"
-                        @click="onSubmitCloseIPtable"
-                    >
-                        {{ $t('commons.button.confirm') }}
-                    </el-button>
-                </span>
+                <el-button
+                    @click="
+                        open = false;
+                        search();
+                    "
+                >
+                    {{ $t('commons.button.cancel') }}
+                </el-button>
+                <el-button
+                    v-permission
+                    :disabled="submitInput !== $t('database.restartNow')"
+                    type="primary"
+                    @click="onSubmitCloseIPtable"
+                >
+                    {{ $t('commons.button.confirm') }}
+                </el-button>
             </template>
         </DialogPro>
 
         <Mirror ref="mirrorRef" @search="search" />
         <Registry ref="registriesRef" @search="search" />
+        <DaemonLog ref="daemonLogRef" :service="form.daemonService" />
         <LogOption ref="logOptionRef" @search="search" />
         <Ipv6Option ref="ipv6OptionRef" @search="search" />
         <SockPath ref="sockPathRef" @search="search" />
         <ConfirmDialog ref="confirmDialogRefIpv6" @confirm="onSaveIPv6" @cancel="search" />
         <ConfirmDialog ref="confirmDialogRefIptable" @confirm="onSubmitOpenIPtable" @cancel="search" />
         <ConfirmDialog ref="confirmDialogRefLog" @confirm="onSubmitSaveLog" @cancel="search" />
+        <ConfirmDialog ref="confirmDialogRefNVIDIA" @confirm="onSubmitSaveNVIDIA" @cancel="search" />
         <ConfirmDialog ref="confirmDialogRefLive" @confirm="onSubmitSaveLive" @cancel="search" />
         <ConfirmDialog ref="confirmDialogRefCgroup" @confirm="onSubmitSaveCgroup" @cancel="search" />
 
@@ -247,11 +343,13 @@
 </template>
 
 <script lang="ts" setup>
+import AutoFillButton from '@/components/auto-fill-button/index.vue';
 import { ElMessageBox, FormInstance } from 'element-plus';
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import CodemirrorPro from '@/components/codemirror-pro/index.vue';
 import Mirror from '@/views/container/setting/mirror/index.vue';
 import Registry from '@/views/container/setting/registry/index.vue';
+import DaemonLog from './daemon-log.vue';
 import LogOption from '@/views/container/setting/log/index.vue';
 import Ipv6Option from '@/views/container/setting/ipv6/index.vue';
 import SockPath from '@/views/container/setting/sock-path/index.vue';
@@ -269,8 +367,11 @@ import { getAgentSettingInfo } from '@/api/modules/setting';
 import { MsgSuccess } from '@/utils/message';
 import { checkNumberRange } from '@/global/form-rules';
 import { useGlobalStore } from '@/composables/useGlobalStore';
+import { usePlatform } from '@/composables/usePlatform';
 
-const { docsUrl, isFxplay, isMobile, openMenuTabs } = useGlobalStore();
+const { docsUrl, isMobile, openMenuTabs } = useGlobalStore();
+const { supports, platformReady } = usePlatform();
+const canManageDaemon = computed(() => supports('dockerDaemonWrite'));
 
 const unset = ref(i18n.global.t('setting.unSetting'));
 const submitInput = ref();
@@ -282,12 +383,14 @@ const loading = ref(false);
 const showDaemonJsonAlert = ref(false);
 const confShowType = ref('base');
 
+const daemonLogRef = ref();
 const logOptionRef = ref();
 const ipv6OptionRef = ref();
 const confirmDialogRefLog = ref();
 const mirrorRef = ref();
 const registriesRef = ref();
 const confirmDialogRefLive = ref();
+const confirmDialogRefNVIDIA = ref();
 const confirmDialogRefCgroup = ref();
 const confirmDialogRefIptable = ref();
 const confirmDialogRefIpv6 = ref();
@@ -297,11 +400,19 @@ const sockPathRef = ref();
 
 const form = reactive({
     isSwarm: false,
+    swarmUnknown: true,
+    logLevel: '',
     isActive: false,
     version: '',
     mirrors: '',
     registries: '',
     liveRestore: false,
+    daemonService: '',
+    debug: null as boolean | null,
+    debugRunning: null as boolean | null,
+    debugSupported: undefined as boolean | undefined,
+    nvidia: false,
+    nvidiaSupported: false,
     iptables: true,
     cgroupDriver: '',
 
@@ -407,6 +518,45 @@ const onSubmitOpenIPtable = () => {
     save('IPtables', 'enable');
 };
 
+const debugUnknown = computed(() => form.debug == null || form.debugRunning == null);
+const levelConflict = computed(() => form.debugRunning === false && !['', 'info', 'debug'].includes(form.logLevel));
+const refreshStatus = async () => {
+    loading.value = true;
+    try {
+        await search();
+    } finally {
+        loading.value = false;
+    }
+};
+const handleDebug = async () => {
+    if (!form.debugSupported || debugUnknown.value || levelConflict.value) return;
+    const enable = !form.debugRunning;
+    const action = i18n.global.t(enable ? 'commons.button.enable' : 'commons.button.disable');
+    try {
+        await ElMessageBox.confirm(
+            i18n.global.t('container.debugConfirm', [action]),
+            i18n.global.t('container.daemonDebug'),
+            { type: 'warning' },
+        );
+    } catch {
+        return;
+    }
+    await save('Debug', enable ? 'enable' : 'disable');
+};
+
+const handleNVIDIA = () => {
+    confirmDialogRefNVIDIA.value.acceptParams({
+        header: i18n.global.t('database.confChange'),
+        operationInfo: form.nvidia
+            ? i18n.global.t('container.restartHelper')
+            : `${i18n.global.t('container.nvidiaChangeHelper')} ${i18n.global.t('container.restartHelper')}`,
+        submitInputInfo: i18n.global.t('database.restartNow'),
+    });
+};
+const onSubmitSaveNVIDIA = () => {
+    save('NVIDIA', form.nvidia ? 'enable' : 'disable');
+};
+
 const handleLive = async () => {
     let params = {
         header: i18n.global.t('database.confChange'),
@@ -432,16 +582,15 @@ const onSubmitSaveCgroup = () => {
 
 const save = async (key: string, value: string) => {
     loading.value = true;
-    await updateDaemonJson(key, value)
-        .then(() => {
-            loading.value = false;
-            search();
-            MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));
-        })
-        .catch(() => {
-            search();
-            loading.value = false;
-        });
+    try {
+        await updateDaemonJson(key, value);
+        MsgSuccess(i18n.global.t('commons.msg.operationSuccess'));
+    } catch {
+        // The HTTP interceptor displays the error. Refresh even after a failed update.
+    } finally {
+        if (key === 'Debug') form.debugRunning = null;
+        await refreshStatus();
+    }
 };
 
 const toDoc = () => {
@@ -506,9 +655,17 @@ const changeMode = async () => {
 const search = async () => {
     const res = await loadDaemonJson();
     form.isSwarm = res.data.isSwarm;
+    form.swarmUnknown = res.data.swarmUnknown ?? false;
+    form.logLevel = res.data.logLevel?.toLowerCase() ?? '';
     form.version = res.data.version;
     form.cgroupDriver = res.data.cgroupDriver || 'cgroupfs';
     form.liveRestore = res.data.liveRestore;
+    form.daemonService = res.data.daemonService || (res.data.debugSupported ? 'docker.service' : '');
+    form.debug = res.data.debug ?? null;
+    form.debugRunning = res.data.debugRunning ?? null;
+    form.debugSupported = res.data.debugSupported;
+    form.nvidia = res.data.nvidia;
+    form.nvidiaSupported = res.data.nvidiaSupported;
     form.iptables = res.data.iptables;
     form.mirrors = res.data.registryMirrors ? res.data.registryMirrors.join('\n') : '';
     form.registries = res.data.insecureRegistries ? res.data.insecureRegistries.join('\n') : '';

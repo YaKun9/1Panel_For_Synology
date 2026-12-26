@@ -25,6 +25,7 @@ export namespace Setting {
         appStoreSyncStatus: string;
 
         fileRecycleBin: string;
+        fileFavoriteProtection?: 'Enable' | 'Disable';
         localSSHConnShow: string;
         firewallPortWhiteList: string;
     }
@@ -76,6 +77,7 @@ export namespace Setting {
     }
     export interface SettingBaseInfo {
         systemVersion: string;
+        panelUpdateSupported?: boolean;
         developerMode: string;
         upgradeBackupCopies: string;
 
@@ -97,6 +99,7 @@ export namespace Setting {
         complexityVerification: string;
         noAuthSetting: string;
         proxyType: string;
+        proxyEnabled: boolean;
 
         scriptSync: string;
         dashboardMemoVisible: string;

@@ -19,6 +19,7 @@ func TestDSMRejectsMutationsBeforeSideEffects(t *testing.T) {
 		"partition":              func() error { _, err := (&DiskService{}).PartitionDisk(request.DiskPartitionRequest{}); return err },
 		"DNS check":              func() error { _, err := (&DeviceService{}).CheckDNS("form", ""); return err },
 		"host settings":          func() error { return (&DeviceService{}).Update("Hostname", "test") },
+		"host reboot":            func() error { return (&DashboardService{}).Restart("system") },
 		"swap":                   func() error { return (&DeviceService{}).UpdateSwap(dto.SwapHelper{}) },
 		"SSH restart":            func() error { return (&SSHService{}).OperateSSH("restart") },
 		"SSH file":               func() error { return (&SSHService{}).UpdateByFile(dto.SSHConfUpdate{}) },

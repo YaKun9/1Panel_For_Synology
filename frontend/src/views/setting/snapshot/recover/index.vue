@@ -69,6 +69,8 @@ import TaskLog from '@/components/log/task/index.vue';
 import { snapshotRecover, snapshotRollback } from '@/api/modules/setting';
 import { computeSize } from '@/utils/size';
 import { newUUID } from '@/utils/id';
+import { usePlatform } from '@/composables/usePlatform';
+const { supports } = usePlatform();
 let loading = ref(false);
 let open = ref(false);
 const recoverForm = ref<FormInstance>();
@@ -181,6 +183,7 @@ const onRollback = async () => {
         cancelButtonText: i18n.global.t('commons.button.cancel'),
         type: 'info',
     }).then(async () => {
+        if (!supports('snapshotRestore')) return;
         loading.value = true;
         await snapshotRollback({
             id: recoverReq.value.id,

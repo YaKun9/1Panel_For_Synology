@@ -301,38 +301,51 @@ type AgentOverviewSnapshot struct {
 }
 
 type AgentAccountModel struct {
-	RecordID uint   `json:"recordId"`
-	ID       string `json:"id"`
-	Name     string `json:"name"`
+	RecordID      uint   `json:"recordId"`
+	ID            string `json:"id"`
+	Name          string `json:"name"`
+	IsVerifyModel bool   `json:"isVerifyModel,omitempty"`
 }
 
 type AgentAccountModelReq struct {
 	AccountID uint `json:"accountId" validate:"required"`
 }
 
+type AgentAccountVerifyModelUpdateReq struct {
+	AccountID uint `json:"accountId" validate:"required"`
+	RecordID  uint `json:"recordId" validate:"required"`
+}
+
 type AgentAccountModelDiscoverReq struct {
-	Provider string `json:"provider" validate:"required"`
-	BaseURL  string `json:"baseURL" validate:"required"`
-	APIKey   string `json:"apiKey" validate:"required"`
-	APIType  string `json:"apiType" validate:"required"`
+	AccountID   uint   `json:"accountId"`
+	AccountType string `json:"accountType"`
+	Provider    string `json:"provider" validate:"required_without=AccountID"`
+	BaseURL     string `json:"baseURL" validate:"required_without=AccountID"`
+	APIKey      string `json:"apiKey" validate:"required_without=AccountID"`
+	APIType     string `json:"apiType" validate:"required_without=AccountID"`
+	AuthMode    string `json:"authMode"`
 }
 
 type AgentAccountModelCreateReq struct {
+	TaskID    string            `json:"taskID"`
 	AccountID uint              `json:"accountId" validate:"required"`
 	Model     AgentAccountModel `json:"model" validate:"required"`
 }
 
 type AgentAccountModelUpdateReq struct {
-	AccountID uint              `json:"accountId" validate:"required"`
-	Model     AgentAccountModel `json:"model" validate:"required"`
+	AccountID   uint                `json:"accountId" validate:"required"`
+	Models      []AgentAccountModel `json:"models" validate:"required,min=1"`
+	VerifyModel string              `json:"verifyModel"`
 }
 
 type AgentAccountModelDeleteReq struct {
-	AccountID uint `json:"accountId" validate:"required"`
-	RecordID  uint `json:"recordId" validate:"required"`
+	DeleteFiles bool `json:"deleteFiles"`
+	AccountID   uint `json:"accountId" validate:"required"`
+	RecordID    uint `json:"recordId" validate:"required"`
 }
 
 type AgentAccountCreateReq struct {
+	AccountType          string              `json:"accountType"`
 	Provider             string              `json:"provider" validate:"required"`
 	Name                 string              `json:"name" validate:"required"`
 	APIKey               string              `json:"apiKey" validate:"required"`
@@ -347,24 +360,27 @@ type AgentAccountCreateReq struct {
 }
 
 type AgentAccountUpdateReq struct {
-	ID                   uint   `json:"id" validate:"required"`
-	Name                 string `json:"name" validate:"required"`
-	APIKey               string `json:"apiKey" validate:"required"`
-	RememberAPIKey       bool   `json:"rememberApiKey"`
-	BaseURL              string `json:"baseURL"`
-	APIType              string `json:"apiType" validate:"required"`
-	AuthMode             string `json:"authMode"`
-	VerifyModel          string `json:"verifyModel"`
-	ValidateAvailability *bool  `json:"validateAvailability"`
-	Remark               string `json:"remark"`
-	SyncAgents           bool   `json:"syncAgents"`
+	AccountType          string              `json:"accountType"`
+	ID                   uint                `json:"id" validate:"required"`
+	Name                 string              `json:"name" validate:"required"`
+	APIKey               string              `json:"apiKey" validate:"required"`
+	RememberAPIKey       bool                `json:"rememberApiKey"`
+	BaseURL              string              `json:"baseURL"`
+	APIType              string              `json:"apiType" validate:"required"`
+	AuthMode             string              `json:"authMode"`
+	VerifyModel          string              `json:"verifyModel"`
+	ValidateAvailability *bool               `json:"validateAvailability"`
+	Remark               string              `json:"remark"`
+	SyncAgents           bool                `json:"syncAgents"`
+	Models               []AgentAccountModel `json:"models"`
 }
 
 type AgentAccountVerifyReq struct {
-	Provider string `json:"provider" validate:"required"`
-	APIKey   string `json:"apiKey" validate:"required"`
+	ID       uint   `json:"id"`
+	Provider string `json:"provider" validate:"required_without=ID"`
+	APIKey   string `json:"apiKey" validate:"required_without=ID"`
 	BaseURL  string `json:"baseURL"`
-	APIType  string `json:"apiType" validate:"required"`
+	APIType  string `json:"apiType" validate:"required_without=ID"`
 	AuthMode string `json:"authMode"`
 	Model    string `json:"model"`
 }
@@ -375,32 +391,39 @@ type AgentAccountDeleteReq struct {
 
 type AgentAccountSearch struct {
 	PageInfo
-	Provider string `json:"provider"`
-	APIType  string `json:"apiType"`
-	TextOnly bool   `json:"textOnly"`
-	Name     string `json:"name"`
+	ExcludeCodingPlanProviders []string `json:"excludeCodingPlanProviders"`
+	Provider                   string   `json:"provider"`
+	APIType                    string   `json:"apiType"`
+	TextOnly                   bool     `json:"textOnly"`
+	Name                       string   `json:"name"`
 }
 
 type AgentAccountProviderCountReq struct {
-	Providers []string `json:"providers"`
+	ExcludeCodingPlanProviders []string `json:"excludeCodingPlanProviders"`
+	Providers                  []string `json:"providers"`
 }
 
 type AgentAccountInfo struct {
-	ID              uint                `json:"id"`
-	MasterAccountID uint                `json:"masterAccountId"`
-	Provider        string              `json:"provider"`
-	ProviderName    string              `json:"providerName"`
-	Name            string              `json:"name"`
-	APIKey          string              `json:"apiKey"`
-	RememberAPIKey  bool                `json:"rememberApiKey"`
-	BaseURL         string              `json:"baseUrl"`
-	Models          []AgentAccountModel `json:"models"`
-	APIType         string              `json:"apiType"`
-	AuthMode        string              `json:"authMode"`
-	VerifyModel     string              `json:"verifyModel"`
-	Verified        bool                `json:"verified"`
-	Remark          string              `json:"remark"`
-	CreatedAt       time.Time           `json:"createdAt"`
+	AccountType          string              `json:"accountType"`
+	AppInstallID         uint                `json:"appInstallId"`
+	ID                   uint                `json:"id"`
+	MasterAccountID      uint                `json:"masterAccountId"`
+	Provider             string              `json:"provider"`
+	ProviderName         string              `json:"providerName"`
+	Name                 string              `json:"name"`
+	APIKey               string              `json:"apiKey"`
+	RememberAPIKey       bool                `json:"rememberApiKey"`
+	BaseURL              string              `json:"baseUrl"`
+	Models               []AgentAccountModel `json:"models"`
+	APIType              string              `json:"apiType"`
+	AuthMode             string              `json:"authMode"`
+	VerifyModel          string              `json:"verifyModel"`
+	VerifiedAt           *time.Time          `json:"verifiedAt"`
+	VerifyError          string              `json:"verifyError"`
+	Status               string              `json:"status"`
+	ValidateAvailability bool                `json:"validateAvailability"`
+	Remark               string              `json:"remark"`
+	CreatedAt            time.Time           `json:"createdAt"`
 }
 
 type ProviderModelInfo struct {
@@ -419,45 +442,67 @@ type ProviderAPIInfo struct {
 }
 
 type ProviderInfo struct {
-	Sort           uint                `json:"-"`
-	Provider       string              `json:"provider"`
-	DisplayName    string              `json:"displayName"`
-	BaseURL        string              `json:"baseUrl"`
-	DefaultAPIType string              `json:"defaultApiType"`
-	APITypes       []ProviderAPIInfo   `json:"apiTypes"`
-	Models         []ProviderModelInfo `json:"models"`
+	AccountTypes   []ProviderAccountTypeInfo `json:"accountTypes"`
+	Sort           uint                      `json:"-"`
+	Provider       string                    `json:"provider"`
+	DisplayName    string                    `json:"displayName"`
+	BaseURL        string                    `json:"baseUrl"`
+	DefaultAPIType string                    `json:"defaultApiType"`
+	APITypes       []ProviderAPIInfo         `json:"apiTypes"`
+	Models         []ProviderModelInfo       `json:"models"`
 }
 
 type AgentFeishuConfigReq struct {
 	AgentID uint `json:"agentId" validate:"required"`
 }
 
+type AgentFeishuTransition struct {
+	Confirmed         bool   `json:"confirmed"`
+	Streaming         bool   `json:"streaming"`
+	GroupSessionScope string `json:"groupSessionScope"`
+	RequireMention    string `json:"requireMention"`
+}
+
+type AgentFeishuSwitchReq struct {
+	AgentID           uint   `json:"agentId" validate:"required"`
+	TaskID            string `json:"taskID" validate:"required"`
+	Streaming         bool   `json:"streaming"`
+	GroupSessionScope string `json:"groupSessionScope" validate:"required,oneof=group group_sender group_topic group_topic_sender"`
+	RequireMention    string `json:"requireMention" validate:"required,oneof=true false"`
+}
+
 type AgentFeishuConfigUpdateReq struct {
-	AgentID        uint             `json:"agentId" validate:"required"`
-	Enabled        bool             `json:"enabled"`
-	ThreadSession  bool             `json:"threadSession"`
-	ReplyMode      string           `json:"replyMode" validate:"required"`
-	Streaming      bool             `json:"streaming"`
-	RequireMention string           `json:"requireMention" validate:"required,oneof=true false open"`
-	GroupPolicy    string           `json:"groupPolicy" validate:"required,oneof=open allowlist disabled"`
-	GroupAllowFrom []string         `json:"groupAllowFrom"`
-	Domain         string           `json:"domain"`
-	ConnectionMode string           `json:"connectionMode"`
-	Bots           []AgentFeishuBot `json:"bots" validate:"required,min=1"`
+	GroupSessionScope string           `json:"groupSessionScope" validate:"omitempty,oneof=group group_sender group_topic group_topic_sender"`
+	AgentID           uint             `json:"agentId" validate:"required"`
+	Enabled           bool             `json:"enabled"`
+	ThreadSession     bool             `json:"threadSession"`
+	ReplyMode         string           `json:"replyMode" validate:"required"`
+	Streaming         bool             `json:"streaming"`
+	RequireMention    string           `json:"requireMention" validate:"required,oneof=true false open"`
+	GroupPolicy       string           `json:"groupPolicy" validate:"required,oneof=open allowlist disabled"`
+	GroupAllowFrom    []string         `json:"groupAllowFrom"`
+	Domain            string           `json:"domain"`
+	ConnectionMode    string           `json:"connectionMode"`
+	Bots              []AgentFeishuBot `json:"bots" validate:"required,min=1"`
 }
 
 type AgentFeishuConfig struct {
-	Enabled        bool             `json:"enabled"`
-	ThreadSession  bool             `json:"threadSession"`
-	ReplyMode      string           `json:"replyMode"`
-	Streaming      bool             `json:"streaming"`
-	RequireMention string           `json:"requireMention"`
-	GroupPolicy    string           `json:"groupPolicy"`
-	GroupAllowFrom []string         `json:"groupAllowFrom"`
-	Domain         string           `json:"domain"`
-	ConnectionMode string           `json:"connectionMode"`
-	Bots           []AgentFeishuBot `json:"bots"`
-	Installed      bool             `json:"installed"`
+	BuiltinManaged    bool             `json:"builtinManaged"`
+	LegacyConfigured  bool             `json:"legacyConfigured"`
+	GroupSessionScope string           `json:"groupSessionScope"`
+	BuiltinAvailable  bool             `json:"builtinAvailable"`
+	Legacy            bool             `json:"legacy"`
+	Enabled           bool             `json:"enabled"`
+	ThreadSession     bool             `json:"threadSession"`
+	ReplyMode         string           `json:"replyMode"`
+	Streaming         bool             `json:"streaming"`
+	RequireMention    string           `json:"requireMention"`
+	GroupPolicy       string           `json:"groupPolicy"`
+	GroupAllowFrom    []string         `json:"groupAllowFrom"`
+	Domain            string           `json:"domain"`
+	ConnectionMode    string           `json:"connectionMode"`
+	Bots              []AgentFeishuBot `json:"bots"`
+	Installed         bool             `json:"installed"`
 }
 
 type AgentTelegramConfigReq struct {
@@ -816,4 +861,9 @@ type AgentSkillInstallReq struct {
 type AgentSkillUninstallReq struct {
 	AgentID uint   `json:"agentId" validate:"required"`
 	Name    string `json:"name" validate:"required"`
+}
+
+type ProviderAccountTypeInfo struct {
+	Key      string            `json:"key"`
+	APITypes []ProviderAPIInfo `json:"apiTypes"`
 }

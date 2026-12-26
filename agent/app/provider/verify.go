@@ -3,14 +3,13 @@ package provider
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/1Panel-dev/1Panel/agent/buserr"
+	"github.com/1Panel-dev/1Panel/agent/utils/aihttp"
 )
 
 type VerifyRequest struct {
@@ -20,48 +19,40 @@ type VerifyRequest struct {
 	Body    []byte
 }
 
-type verifyErrorResponse struct {
-	Error struct {
-		Message string `json:"message"`
-	} `json:"error"`
-	Message string `json:"message"`
-}
-
 const (
 	defaultVerifyTimeout   = 30 * time.Second
 	defaultVerifyMaxTokens = 16
 )
 
-func SkipVerification(provider string) bool {
-	switch provider {
-	case "vllm", "ollama", "llmman", "kimi-coding":
-		return true
-	default:
-		return false
-	}
-}
-
 func VerifyAccount(provider, apiType, authMode, baseURL, apiKey, model string) error {
+	if Purpose(apiType) == "speech" || Purpose(apiType) == "transcription" {
+		return fmt.Errorf("%s verification requires audio input; disable automatic verification and test with an audio client", apiType)
+	}
+	switch apiType {
+	case "openai-completions", "openai-responses", "anthropic-messages", "gemini-generate-content", "openai-embeddings", "openai-images", "dashscope-images", "minimax-images", "openrouter-images", "tokenhub-images", "siliconflow-images", "rerank":
+	default:
+		return fmt.Errorf("automatic verification is not supported for %s", apiType)
+	}
 	req := BuildVerifyRequest(provider, apiType, authMode, baseURL, apiKey, model)
 	httpReq, err := http.NewRequest(req.Method, req.URL, bytes.NewReader(req.Body))
 	if err != nil {
-		return err
+		return buserr.WithErr("ErrAgentAccountUnavailable", aihttp.ErrTarget)
 	}
 	for key, value := range req.Headers {
 		httpReq.Header.Set(key, value)
 	}
 	httpReq.Header.Set("Accept", "application/json")
-	resp, err := (&http.Client{Timeout: defaultVerifyTimeout}).Do(httpReq)
+	resp, err := aihttp.NewClient(15 * time.Second).Do(httpReq)
 	if err != nil {
-		return buserr.WithErr("ErrAgentAccountUnavailable", err)
+		return buserr.WithErr("ErrAgentAccountUnavailable", aihttp.SafeError(err, req.URL, apiKey))
 	}
 	defer resp.Body.Close()
+	body, readErr := aihttp.ReadResponseBody(resp.Body)
+	if readErr != nil {
+		return buserr.WithErr("ErrAgentAccountUnavailable", readErr)
+	}
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		body, readErr := io.ReadAll(io.LimitReader(resp.Body, 1024*1024))
-		if readErr != nil {
-			return buserr.WithErr("ErrAgentAccountUnavailable", readErr)
-		}
-		return buserr.WithErr("ErrAgentAccountUnavailable", errors.New(verifyHTTPError(resp.StatusCode, body)))
+		return buserr.WithErr("ErrAgentAccountUnavailable", aihttp.HTTPError(resp.StatusCode, body, req.URL, apiKey))
 	}
 	return nil
 }
@@ -74,8 +65,8 @@ func BuildVerifyRequest(provider, apiType, authMode, baseURL, apiKey, model stri
 	headers := map[string]string{"Content-Type": "application/json"}
 	request := VerifyRequest{Method: http.MethodPost, Headers: headers}
 
-	if provider == "gemini" {
-		request.URL = baseURL + "/v1beta/models/" + strings.TrimSpace(model) + ":generateContent"
+	if apiType == "gemini-generate-content" {
+		request.URL = BuildTextRequestURL(apiType, baseURL, model)
 		headers["x-goog-api-key"] = apiKey
 		request.Body = mustJSON(map[string]interface{}{
 			"contents": []map[string]interface{}{{"parts": []map[string]string{{"text": "test"}}}},
@@ -84,6 +75,26 @@ func BuildVerifyRequest(provider, apiType, authMode, baseURL, apiKey, model stri
 	}
 
 	switch apiType {
+	case "rerank":
+		request.URL = strings.TrimRight(baseURL, "/") + "/rerank"
+		headers["Authorization"] = "Bearer " + apiKey
+		request.Body = mustJSON(map[string]interface{}{"model": model, "query": "test", "documents": []string{"test"}})
+		if provider == "bailian" {
+			if model == "qwen3-rerank" {
+				request.URL = baseURL + "/compatible-api/v1/reranks"
+			} else {
+				request.URL = baseURL + "/api/v1/services/rerank/text-rerank/text-rerank"
+				request.Body = mustJSON(map[string]interface{}{"model": model, "input": map[string]interface{}{"query": "test", "documents": []string{"test"}}})
+			}
+		}
+	case "tokenhub-images":
+		request.URL = imageVerifyURL(provider, baseURL, "/v1/wand/hunyuan-image/v3-generation")
+		headers["Authorization"] = "Bearer " + apiKey
+		request.Body = mustJSON(map[string]interface{}{"model": model, "prompt": "test"})
+	case "siliconflow-images":
+		request.URL = imageVerifyURL(provider, baseURL, "/images/generations")
+		headers["Authorization"] = "Bearer " + apiKey
+		request.Body = mustJSON(map[string]interface{}{"model": model, "prompt": "test", "image_size": "1024x1024", "batch_size": 1})
 	case "openai-embeddings":
 		request.URL = embeddingVerifyURL(baseURL)
 		headers["Authorization"] = "Bearer " + apiKey
@@ -111,7 +122,7 @@ func BuildVerifyRequest(provider, apiType, authMode, baseURL, apiKey, model stri
 		headers["Authorization"] = "Bearer " + apiKey
 		request.Body = mustJSON(map[string]interface{}{"model": model, "prompt": "test", "n": 1, "response_format": "url"})
 	case "anthropic-messages":
-		request.URL = baseURL + "/v1/messages"
+		request.URL = BuildTextRequestURL(apiType, baseURL, model)
 		if authMode == AuthModeBearer {
 			headers["Authorization"] = "Bearer " + apiKey
 		} else {
@@ -128,11 +139,11 @@ func BuildVerifyRequest(provider, apiType, authMode, baseURL, apiKey, model stri
 		}
 		request.Body = mustJSON(body)
 	case "openai-responses":
-		request.URL = baseURL + "/responses"
+		request.URL = BuildTextRequestURL(apiType, baseURL, model)
 		headers["Authorization"] = "Bearer " + apiKey
 		request.Body = mustJSON(map[string]interface{}{"model": model, "input": "test", "max_output_tokens": defaultVerifyMaxTokens, "stream": false})
 	default:
-		request.URL = baseURL + "/chat/completions"
+		request.URL = BuildTextRequestURL(apiType, baseURL, model)
 		if (provider != "ollama" && provider != "llmman") || strings.TrimSpace(apiKey) != "" {
 			headers["Authorization"] = "Bearer " + apiKey
 		}
@@ -144,6 +155,9 @@ func BuildVerifyRequest(provider, apiType, authMode, baseURL, apiKey, model stri
 		}
 		request.Body = mustJSON(body)
 	}
+	if strings.TrimSpace(apiKey) == "" && (provider == "vllm" || provider == "ollama" || provider == "llmman") {
+		delete(headers, "Authorization")
+	}
 	return request
 }
 
@@ -152,7 +166,7 @@ func embeddingVerifyURL(baseURL string) string {
 	if strings.HasSuffix(lowerBaseURL, "/embeddings") {
 		return baseURL
 	}
-	if strings.HasSuffix(lowerBaseURL, "/v1") {
+	if hasAPIVersionSuffix(lowerBaseURL) {
 		return baseURL + "/embeddings"
 	}
 	return baseURL + "/v1/embeddings"
@@ -163,22 +177,6 @@ func imageVerifyURL(provider, baseURL, endpoint string) string {
 		return baseURL
 	}
 	return baseURL + endpoint
-}
-
-func verifyHTTPError(statusCode int, body []byte) string {
-	message := strings.TrimSpace(string(body))
-	var payload verifyErrorResponse
-	if err := json.Unmarshal(body, &payload); err == nil {
-		if value := strings.TrimSpace(payload.Error.Message); value != "" {
-			message = value
-		} else if value := strings.TrimSpace(payload.Message); value != "" {
-			message = value
-		}
-	}
-	if message == "" {
-		return fmt.Sprintf("validation request returned status %d", statusCode)
-	}
-	return message
 }
 
 func mustJSON(value interface{}) []byte {

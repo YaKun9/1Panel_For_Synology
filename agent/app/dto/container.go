@@ -8,10 +8,16 @@ type PageContainer struct {
 	PageInfo
 	Name            string `json:"name"`
 	State           string `json:"state" validate:"required,oneof=all created running paused restarting removing exited dead"`
-	OrderBy         string `json:"orderBy" validate:"required,oneof=name createdAt state"`
+	OrderBy         string `json:"orderBy" validate:"required,oneof=name imageName createdAt state"`
 	Order           string `json:"order" validate:"required,oneof=null ascending descending"`
 	Filters         string `json:"filters"`
 	ExcludeAppStore bool   `json:"excludeAppStore"`
+}
+
+type PageContainerResource struct {
+	SearchWithPage
+	OrderBy string `json:"orderBy" validate:"omitempty,oneof=name driver createdAt"`
+	Order   string `json:"order" validate:"omitempty,oneof=null ascending descending"`
 }
 
 type InspectReq struct {
@@ -21,13 +27,18 @@ type InspectReq struct {
 }
 
 type ContainerInfo struct {
-	ContainerID string `json:"containerID"`
-	Name        string `json:"name"`
-	ImageId     string `json:"imageID"`
-	ImageName   string `json:"imageName"`
-	CreateTime  string `json:"createTime"`
-	State       string `json:"state"`
-	RunTime     string `json:"runTime"`
+	CheckStatus   string `json:"checkStatus"`
+	SourceImage   string `json:"sourceImage,omitempty"`
+	LatestVersion string `json:"latestVersion"`
+	TargetImage   string `json:"targetImage"`
+	HasUpdate     bool   `json:"hasUpdate"`
+	ContainerID   string `json:"containerID"`
+	Name          string `json:"name"`
+	ImageId       string `json:"imageID"`
+	ImageName     string `json:"imageName"`
+	CreateTime    string `json:"createTime"`
+	State         string `json:"state"`
+	RunTime       string `json:"runTime"`
 
 	Network []string `json:"network"`
 	Ports   []string `json:"ports"`
@@ -37,6 +48,7 @@ type ContainerInfo struct {
 
 	AppName        string   `json:"appName"`
 	AppInstallName string   `json:"appInstallName"`
+	ComposeName    string   `json:"composeName"`
 	Websites       []string `json:"websites"`
 
 	IsPinned    bool   `json:"isPinned"`
@@ -98,11 +110,19 @@ type ResourceLimit struct {
 	Memory uint64 `json:"memory"`
 }
 
+type ContainerGPUDevices struct {
+	ModelGPUDevices
+	Detected    bool `json:"detected"`
+	Unsupported bool `json:"unsupported,omitempty"`
+}
+
 type ContainerOperate struct {
-	TaskID    string `json:"taskID"`
-	ForcePull bool   `json:"forcePull"`
-	Name      string `json:"name" validate:"required"`
-	Image     string `json:"image" validate:"required"`
+	GPU         *ModelGPUConfig `json:"gpu,omitempty"`
+	GPUReadOnly bool            `json:"gpuReadOnly,omitempty"`
+	TaskID      string          `json:"taskID"`
+	ForcePull   bool            `json:"forcePull"`
+	Name        string          `json:"name" validate:"required"`
+	Image       string          `json:"image" validate:"required"`
 
 	Hostname   string             `json:"hostname"`
 	DomainName string             `json:"domainName"`
@@ -171,7 +191,8 @@ type ContainerItemStats struct {
 	BuildCacheReclaimable int64 `json:"buildCacheReclaimable"`
 }
 type ContainerListStats struct {
-	ContainerID string `json:"containerID"`
+	ContainerID   string `json:"containerID"`
+	ContainerName string `json:"containerName"`
 
 	CPUTotalUsage uint64  `json:"cpuTotalUsage"`
 	SystemUsage   uint64  `json:"systemUsage"`
@@ -291,6 +312,12 @@ type BatchDelete struct {
 	Names  []string `json:"names" validate:"required"`
 }
 
+type PageCompose struct {
+	SearchWithPage
+	OrderBy string `json:"orderBy"`
+	Order   string `json:"order"`
+}
+
 type ComposeInfo struct {
 	Name              string             `json:"name"`
 	CreatedAt         string             `json:"createdAt"`
@@ -324,6 +351,8 @@ type ComposeCreate struct {
 	ForcePull bool   `json:"forcePull"`
 }
 type ComposeOperation struct {
+	TaskID    string `json:"taskID"`
+	ForcePull bool   `json:"forcePull"`
 	Name      string `json:"name" validate:"required"`
 	Path      string `json:"path"`
 	Operation string `json:"operation" validate:"required,oneof=up start restart stop down delete rebuild"`

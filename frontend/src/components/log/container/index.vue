@@ -1,10 +1,10 @@
 <template>
     <div v-if="showControl" class="log-toolbar">
-        <el-select @change="searchLogs" class="fetchClass" v-model="logSearch.mode">
+        <el-select @change="searchLogs()" class="fetchClass" v-model="logSearch.mode">
             <template #prefix>{{ $t('container.fetch') }}</template>
             <el-option v-for="item in timeOptions" :key="item.label" :value="item.value" :label="item.label" />
         </el-select>
-        <el-select @change="searchLogs" class="tailClass" v-model.number="logSearch.tail">
+        <el-select @change="searchLogs()" class="tailClass" v-model.number="logSearch.tail">
             <template #prefix>{{ $t('container.lines') }}</template>
             <el-option :value="0" :label="$t('commons.table.all')" />
             <el-option :value="100" :label="100" />
@@ -13,24 +13,58 @@
             <el-option :value="1000" :label="1000" />
         </el-select>
         <div class="margin-button float-left">
-            <el-checkbox border @change="searchLogs" v-model="logSearch.isWatch">
+            <el-checkbox border @change="searchLogs()" v-model="logSearch.isWatch">
                 {{ $t('commons.button.watch') }}
             </el-checkbox>
         </div>
         <div class="margin-button float-left">
-            <el-checkbox border @change="searchLogs" v-model="logSearch.isShowTimestamp">
+            <el-checkbox border @change="searchLogs()" v-model="logSearch.isShowTimestamp">
                 {{ $t('commons.table.date') }}
             </el-checkbox>
         </div>
-        <el-button class="margin-button" @click="openDownloadDialog" icon="Download">
+        <el-button
+            class="margin-button"
+            icon="CopyDocument"
+            :disabled="!selectedText"
+            @mousedown.prevent
+            @click="copySelection()"
+        >
+            {{ $t('container.copySelection') }}
+        </el-button>
+        <el-button class="margin-button" :loading="downloading" @click="openDownloadDialog" icon="Download">
             {{ $t('commons.button.download') }}
         </el-button>
         <el-button v-permission="'container_manage'" class="margin-button" @click="onClean" icon="Delete">
             {{ $t('commons.button.clean') }}
         </el-button>
     </div>
+    <div
+        v-if="disconnected"
+        class="log-connection-notice mt-2 flex w-fit max-w-full flex-wrap items-center gap-x-3 gap-y-1 rounded px-3 py-1 text-sm leading-5"
+    >
+        <span class="flex min-w-0 items-start gap-2" role="status">
+            <el-icon class="mt-0.5 shrink-0" aria-hidden="true"><InfoFilled /></el-icon>
+            <span class="min-w-0 break-words">{{ $t('container.logDisconnected') }}</span>
+        </span>
+        <el-button
+            link
+            type="primary"
+            size="small"
+            class="min-h-6 shrink-0"
+            :loading="connecting"
+            @click="searchLogs(true)"
+        >
+            {{ $t('commons.button.reconnect') }}
+        </el-button>
+    </div>
     <div class="log-container" :style="styleVars">
-        <div class="xterm-log-viewer" ref="terminalElement"></div>
+        <div v-if="previewStatus" class="preview-status" role="status">{{ previewStatus }}</div>
+        <div
+            class="xterm-log-viewer"
+            ref="terminalElement"
+            @mousedown.left.capture="startSelection"
+            @copy="onCopy"
+        ></div>
     </div>
     <DialogPro
         v-model="downloadDialogVisible"
@@ -72,9 +106,11 @@
 <script lang="ts" setup>
 import { cleanComposeLog, cleanContainerLog, DownloadFile } from '@/api/modules/container';
 import { FitAddon } from '@xterm/addon-fit';
-import { Terminal } from '@xterm/xterm';
+import { Terminal, type IMarker } from '@xterm/xterm';
+import { Base64 } from 'js-base64';
 import '@xterm/xterm/css/xterm.css';
 import i18n from '@/lang';
+import { downloadBlob } from '@/utils/file';
 import { dateFormatForName } from '@/utils/date';
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { ElMessageBox } from 'element-plus';
@@ -127,10 +163,124 @@ const styleVars = computed(() => ({
 const terminalElement = ref<HTMLDivElement | null>(null);
 let eventSource: EventSource | null = null;
 let searchVersion = 0;
+const disconnected = ref(false);
+const connecting = ref(false);
 let term: Terminal | null = null;
 const fitAddon = new FitAddon();
 const MAX_VIEW_LINES = 20000;
-let followBottom = true;
+const selectedText = ref('');
+let selectionAnchor: IMarker | undefined;
+let dragging = false;
+let pinned = false;
+
+const releaseAnchor = () => {
+    selectionAnchor?.dispose();
+    selectionAnchor = undefined;
+    pinned = false;
+};
+
+const rememberViewport = () => {
+    if (!term || selectionAnchor) return;
+    const { viewportY, baseY, cursorY } = term.buffer.active;
+    if (viewportY === baseY) selectionAnchor = term.registerMarker(-cursorY);
+};
+
+// Capture once on selection, before progress updates or scrollback trimming change the text.
+const syncSelection = () => {
+    if (!term || dragging) return;
+    selectedText.value = term.getSelection();
+    if (selectedText.value) {
+        rememberViewport();
+    } else if (selectionAnchor) {
+        const resume = term.buffer.active.viewportY === selectionAnchor.line;
+        releaseAnchor();
+        if (resume) term.scrollToBottom();
+    }
+};
+
+const removeDragListeners = () => {
+    dragging = false;
+    window.removeEventListener('mouseup', stopDrag);
+    window.removeEventListener('blur', stopDrag);
+};
+
+const stopDrag = () => {
+    removeDragListeners();
+    syncSelection();
+};
+
+const resetSelection = () => {
+    removeDragListeners();
+    releaseAnchor();
+    selectedText.value = '';
+};
+
+const startSelection = () => {
+    // xterm reports a mouse selection only after the drag ends.
+    dragging = true;
+    selectedText.value = '';
+    rememberViewport();
+    window.addEventListener('mouseup', stopDrag);
+    window.addEventListener('blur', stopDrag);
+};
+
+// Override xterm's live buffer text for native shortcuts and the context menu.
+const onCopy = (event: ClipboardEvent) => {
+    if (!event.clipboardData || !selectedText.value) return;
+    event.clipboardData.setData('text/plain', selectedText.value);
+    event.preventDefault();
+};
+
+const copySelection = async (native = false) => {
+    const text = selectedText.value;
+    if (!term || !text) return;
+    try {
+        if (!native && navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(text);
+        } else {
+            term.focus();
+            if (document.activeElement !== term.textarea || !document.execCommand('copy')) {
+                throw new Error('Copy failed');
+            }
+        }
+        MsgSuccess(i18n.global.t('commons.msg.copySuccess'));
+    } catch {
+        MsgError(i18n.global.t('commons.msg.copyFailed'));
+    }
+};
+
+const bindSelection = (terminal: Terminal) => {
+    terminal.attachCustomKeyEventHandler((event) => {
+        const copy =
+            event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'c';
+        if (event.type !== 'keydown' || !copy || !selectedText.value) return true;
+        // Let the browser issue its native copy event. macOS only does this for Cmd+C.
+        if (/mac/i.test(navigator.platform)) {
+            event.preventDefault();
+            if (!event.repeat) void copySelection(true);
+        }
+        return false;
+    });
+    terminal.onSelectionChange(syncSelection);
+    terminal.onScroll(() => {
+        if (!selectionAnchor) return;
+        const { viewportY, baseY } = terminal.buffer.active;
+        // Once pinned, any movement away from the marker is a manual scroll.
+        if ((pinned || viewportY < baseY) && viewportY !== selectionAnchor.line) releaseAnchor();
+    });
+    terminal.onWriteParsed(() => {
+        if (!selectionAnchor && !selectedText.value) return;
+        if (selectionAnchor?.isDisposed) releaseAnchor();
+        // Eviction doesn't fire onSelectionChange. Keep the snapshot until the whole selection is gone.
+        if (selectedText.value && !terminal.hasSelection()) syncSelection();
+        if (!selectionAnchor || pinned) return;
+        const { viewportY, baseY } = terminal.buffer.active;
+        if (viewportY === baseY && viewportY !== selectionAnchor.line) {
+            pinned = true;
+            terminal.scrollToLine(selectionAnchor.line);
+        }
+    });
+};
 
 const logSearch = reactive({
     isWatch: true,
@@ -141,6 +291,8 @@ const logSearch = reactive({
     compose: '',
     resource: '',
 });
+const previewStatus = ref('');
+const downloading = ref(false);
 const downloadDialogVisible = ref(false);
 const downloadForm = reactive<{ mode: string; tail: number | string }>({
     mode: 'all',
@@ -169,6 +321,7 @@ const timeOptions = ref([
 
 const stopListening = () => {
     searchVersion++;
+    connecting.value = false;
     if (eventSource) {
         eventSource.close();
         eventSource = null;
@@ -177,17 +330,15 @@ const stopListening = () => {
 
 const clearTerminal = () => {
     // Queue the reset after pending writes so old logs cannot appear in a new search.
+    resetSelection();
+    term?.clearSelection();
     term?.write('\x1bc');
-    followBottom = true;
 };
 
-const writeLogLine = (data: string) => {
-    term?.writeln(data);
-};
-
-const showEventSourceAuthError = (message: string) => {
+const showStreamError = (message: string) => {
+    previewStatus.value = '';
     MsgError(message);
-    writeLogLine(message);
+    term?.writeln(message);
 };
 
 const initTerminal = () => {
@@ -196,6 +347,7 @@ const initTerminal = () => {
         cursorBlink: false,
         cursorStyle: 'block',
         disableStdin: true,
+        rightClickSelectsWord: false,
         convertEol: true,
         scrollback: MAX_VIEW_LINES,
         fontSize: 14,
@@ -223,25 +375,22 @@ const initTerminal = () => {
     term.open(terminalElement.value);
     term.loadAddon(fitAddon);
     fitAddon.fit();
-    // Terminal.dispose() also disposes these listeners.
-    term.onScroll(() => {
-        if (!term) return;
-        const active = term.buffer.active;
-        followBottom = active.viewportY >= active.baseY;
-    });
-    term.onWriteParsed(() => {
-        if (followBottom) term?.scrollToBottom();
-    });
+    bindSelection(term);
 };
 
-const searchLogs = async () => {
+const searchLogs = async (preserveLogs = false) => {
     if (Number(logSearch.tail) < 0) {
         MsgError(i18n.global.t('container.linesHelper'));
         return;
     }
     stopListening();
     const version = searchVersion;
-    clearTerminal();
+    if (!preserveLogs) {
+        clearTerminal();
+        disconnected.value = false;
+    }
+    connecting.value = true;
+    previewStatus.value = '';
 
     let currentNode = globalCurrentNode.value;
     if (props.node && props.node !== '') {
@@ -256,21 +405,45 @@ const searchLogs = async () => {
     const authError = await checkStreamAuth(url, currentNode);
     if (version !== searchVersion) return;
     if (authError) {
-        showEventSourceAuthError(authError);
+        connecting.value = false;
+        disconnected.value = true;
+        showStreamError(authError);
         return;
     }
+    let hasLogs = preserveLogs;
     const source = new EventSource(url);
     eventSource = source;
+    source.onopen = () => {
+        if (version !== searchVersion) return;
+        connecting.value = false;
+        disconnected.value = false;
+        previewStatus.value = '';
+    };
+    source.addEventListener('complete', () => {
+        if (version !== searchVersion) return;
+        if (!hasLogs) previewStatus.value = i18n.global.t('commons.log.noLog');
+        stopListening();
+        disconnected.value = logSearch.isWatch;
+    });
+    source.addEventListener('container-missing', () => {
+        if (version !== searchVersion) return;
+        stopListening();
+        previewStatus.value = '';
+        const message = i18n.global.t('container.logsUnavailable');
+        term?.writeln(message);
+        MsgError(message);
+    });
     source.onmessage = (event: MessageEvent) => {
         if (version !== searchVersion) return;
-        writeLogLine(event.data);
+        hasLogs = true;
+        previewStatus.value = '';
+        term?.write(Base64.toUint8Array(event.data));
     };
     source.onerror = (event: MessageEvent) => {
         if (version !== searchVersion) return;
         stopListening();
-        if (event.data && event.data != '') {
-            MsgError(event.data);
-        }
+        disconnected.value = true;
+        showStreamError(event.data || i18n.global.t('commons.res.paramError'));
     };
 };
 
@@ -281,16 +454,14 @@ const openDownloadDialog = () => {
 };
 
 const onDownload = async () => {
+    if (downloading.value) return;
     const customTail = Number(downloadForm.tail);
     if (Number.isNaN(customTail) || customTail < 0) {
         MsgError(i18n.global.t('container.linesHelper'));
         return;
     }
     const container = logSearch.compose === '' ? logSearch.container : logSearch.compose;
-    let resource = container;
-    if (props.resource) {
-        resource = props.resource;
-    }
+    const resource = props.resource || container;
     const containerType = logSearch.compose === '' ? 'container' : 'compose';
     const params = {
         container: container,
@@ -299,18 +470,21 @@ const onDownload = async () => {
         timestamp: logSearch.isShowTimestamp,
         containerType: containerType,
     };
-    const addItem = {};
-    addItem['name'] = resource + '-' + dateFormatForName(new Date()) + '.log';
-    DownloadFile(params).then((res) => {
-        const downloadUrl = window.URL.createObjectURL(new Blob([res]));
-        const a = document.createElement('a');
-        a.style.display = 'none';
-        a.href = downloadUrl;
-        a.download = addItem['name'];
-        const event = new MouseEvent('click');
-        a.dispatchEvent(event);
-    });
+    const filename = resource + '-' + dateFormatForName(new Date()) + '.log';
+    downloading.value = true;
     downloadDialogVisible.value = false;
+    try {
+        const res = await DownloadFile(params, props.node);
+        if (!(res instanceof Blob)) return;
+        if (res.type.includes('application/json')) {
+            const error = await new Response(res).json().catch(() => null);
+            MsgError(error?.message || i18n.global.t('commons.res.paramError'));
+            return;
+        }
+        downloadBlob(res, filename);
+    } finally {
+        downloading.value = false;
+    }
 };
 
 const onClean = async () => {
@@ -365,6 +539,7 @@ onMounted(() => {
 
 onUnmounted(() => {
     stopListening();
+    resetSelection();
     if (term) {
         term.dispose();
         term = null;
@@ -398,6 +573,19 @@ onUnmounted(() => {
 .log-toolbar :deep(.el-checkbox) {
     white-space: nowrap;
     flex-shrink: 0;
+}
+
+.log-connection-notice {
+    border: 1px solid var(--el-border-color-lighter);
+    background-color: var(--el-fill-color-lighter);
+    color: var(--el-text-color-regular);
+}
+
+.preview-status {
+    position: absolute;
+    z-index: 1;
+    padding: 4px 8px;
+    color: #e5e7eb;
 }
 
 .download-tail-helper {

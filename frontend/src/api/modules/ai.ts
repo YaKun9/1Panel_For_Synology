@@ -1,11 +1,14 @@
 import { AI } from '@/api/interface/ai';
 import { App } from '@/api/interface/app';
-import http from '@/api';
-import { ResPage, SearchWithPage } from '../interface';
+import http, { type RequestConfig } from '@/api';
+import { DescriptionUpdate, ResPage, SearchWithPage } from '../interface';
 import { TimeoutEnum } from '@/enums/http-enum';
 
-export const createOllamaModel = (name: string, taskID: string) => {
-    return http.post(`/ai/ollama/model`, { name: name, taskID: taskID });
+export const updateOllamaModelDescription = (params: DescriptionUpdate) => {
+    return http.post(`/ai/ollama/model/description`, params);
+};
+export const createOllamaModel = (name: string, taskID: string, description = '') => {
+    return http.post(`/ai/ollama/model`, { name: name, taskID: taskID, description });
 };
 export const recreateOllamaModel = (name: string, taskID: string) => {
     return http.post(`/ai/ollama/model/recreate`, { name: name, taskID: taskID });
@@ -19,11 +22,16 @@ export const searchOllamaModel = (params: AI.OllamaModelSearch) => {
 export const loadOllamaModel = (name: string) => {
     return http.post<string>(`/ai/ollama/model/load`, { name: name });
 };
-export const syncOllamaModel = () => {
-    return http.post<Array<AI.OllamaModelDropInfo>>(`/ai/ollama/model/sync`);
+export const syncOllamaModelAccount = (req: AI.ModelAccountSync) => {
+    return http.post('/ai/ollama/account/sync', req);
 };
-export const closeOllamaModel = (name: string) => {
-    return http.post(`/ai/ollama/close`, { name: name });
+export const closeOllamaModel = (name: string, currentNode?: string) => {
+    return http.post(
+        `/ai/ollama/close`,
+        { name: name },
+        undefined,
+        currentNode ? { CurrentNode: currentNode } : undefined,
+    );
 };
 
 export const bindDomain = (req: AI.BindDomain) => {
@@ -38,23 +46,32 @@ export const updateBindDomain = (req: AI.BindDomain) => {
     return http.post(`/ai/domain/update`, req);
 };
 
-export const loadGPUInfo = () => {
-    return http.get<AI.Info>(`/ai/gpu/load`);
+export const loadModelGPUDevices = (currentNode?: string, options?: { roce: boolean; signal: AbortSignal }) => {
+    return http.get<AI.ModelGPUDevices>('/ai/model/gpu/devices', options?.roce ? { roce: true } : {}, {
+        headers: currentNode ? { CurrentNode: currentNode } : undefined,
+        ...(options && { signal: options.signal, errorMessageMode: 'manual', timeout: TimeoutEnum.T_40S }),
+    });
 };
-export const getGPUOptions = (currentNode?: string) => {
+
+export const loadGPUInfo = (refresh = false, currentNode?: string) => {
+    return http.get<AI.Info>(`/ai/gpu/load`, refresh ? { refresh: true } : {}, {
+        timeout: TimeoutEnum.T_40S,
+        headers: currentNode ? { CurrentNode: currentNode } : undefined,
+    });
+};
+export const getGPUOptions = (currentNode?: string, config?: RequestConfig) => {
     return http.get<AI.MonitorGPUOptions>(
         `/ai/gpu/options`,
         {},
-        currentNode ? { headers: { CurrentNode: currentNode } } : {},
+        { ...(currentNode ? { headers: { CurrentNode: currentNode } } : {}), ...config },
     );
 };
-export const loadGPUMonitor = (param: AI.MonitorGPUSearch, currentNode?: string) => {
-    return http.post<AI.MonitorGPUData>(
-        `/ai/gpu/search`,
-        param,
-        TimeoutEnum.T_60S,
-        currentNode ? { CurrentNode: currentNode } : undefined,
-    );
+export const loadGPUMonitor = (param: AI.MonitorGPUSearch, currentNode?: string, config?: RequestConfig) => {
+    return http.postWithConfig<AI.MonitorGPUData>(`/ai/gpu/search`, param, {
+        timeout: TimeoutEnum.T_60S,
+        ...(currentNode ? { headers: { CurrentNode: currentNode } } : {}),
+        ...config,
+    });
 };
 
 export const pageMcpServer = (req: AI.McpServerSearch) => {
@@ -99,26 +116,6 @@ export const getMcpDomain = () => {
 
 export const updateMcpDomain = (req: AI.McpBindDomainUpdate) => {
     return http.post(`/ai/mcp/domain/update`, req);
-};
-
-export const pageTensorRTLLM = (req: AI.TensorRTLLMSearch) => {
-    return http.post<ResPage<AI.TensorRTLLMDTO>>(`/ai/tensorrt/search`, req);
-};
-
-export const createTensorRTLLM = (req: AI.TensorRTLLM) => {
-    return http.post(`/ai/tensorrt/create`, req);
-};
-
-export const updateTensorRTLLM = (req: AI.TensorRTLLM) => {
-    return http.post(`/ai/tensorrt/update`, req);
-};
-
-export const deleteTensorRTLLM = (req: AI.TensorRTLLMDelete) => {
-    return http.post(`/ai/tensorrt/delete`, req);
-};
-
-export const operateTensorRTLLM = (req: AI.TensorRTLLMOperate) => {
-    return http.post(`/ai/tensorrt/operate`, req);
 };
 
 export const createAgent = (req: AI.AgentCreateReq) => {
@@ -219,11 +216,17 @@ export const getAgentProviders = () => {
 };
 
 export const createAgentAccount = (req: AI.AgentAccountCreateReq) => {
-    return http.post(`/ai/accounts`, req);
+    return http.postWithConfig(`/ai/accounts`, req, {
+        timeout: TimeoutEnum.T_60S,
+        errorMessageMode: 'manual',
+    });
 };
 
 export const updateAgentAccount = (req: AI.AgentAccountUpdateReq) => {
-    return http.post(`/ai/accounts/update`, req);
+    return http.postWithConfig(`/ai/accounts/update`, req, {
+        timeout: TimeoutEnum.T_60S,
+        errorMessageMode: 'manual',
+    });
 };
 
 export const pageAgentAccounts = (req: AI.AgentAccountSearch, currentNode?: string) => {
@@ -243,8 +246,15 @@ export const getAgentAccountModels = (req: AI.AgentAccountModelReq) => {
     return http.post<AI.AgentAccountModel[]>(`/ai/accounts/models`, req);
 };
 
+export const updateAgentAccountVerifyModel = (req: AI.AgentAccountVerifyModelUpdateReq) => {
+    return http.post(`/ai/accounts/models/verify-model`, req);
+};
+
 export const discoverAgentAccountModels = (req: AI.AgentAccountModelDiscoverReq) => {
-    return http.post<AI.AgentAccountModel[]>(`/ai/accounts/models/discover`, req);
+    return http.postWithConfig<AI.AgentAccountModel[]>(`/ai/accounts/models/discover`, req, {
+        timeout: TimeoutEnum.T_60S,
+        errorMessageMode: 'manual',
+    });
 };
 
 export const createAgentAccountModel = (req: AI.AgentAccountModelCreateReq) => {
@@ -253,6 +263,14 @@ export const createAgentAccountModel = (req: AI.AgentAccountModelCreateReq) => {
 
 export const updateAgentAccountModel = (req: AI.AgentAccountModelUpdateReq) => {
     return http.post(`/ai/accounts/models/update`, req);
+};
+
+export const verifyAgentAccount = (req: { id: number }, currentNode: string) => {
+    return http.postWithConfig(`/ai/accounts/verify`, req, {
+        timeout: 20_000,
+        errorMessageMode: 'manual',
+        headers: { CurrentNode: currentNode },
+    });
 };
 
 export const deleteAgentAccountModel = (req: AI.AgentAccountModelDeleteReq) => {
@@ -265,6 +283,10 @@ export const deleteAgentAccount = (req: AI.AgentAccountDeleteReq) => {
 
 export const getAgentFeishuConfig = (req: AI.AgentFeishuConfigReq) => {
     return http.post<AI.AgentFeishuConfig>(`/ai/agents/channel/feishu/get`, req);
+};
+
+export const switchAgentFeishuPlugin = (req: AI.AgentFeishuSwitchReq) => {
+    return http.post(`/ai/agents/channel/feishu/switch`, req);
 };
 
 export const updateAgentFeishuConfig = (req: AI.AgentFeishuConfigUpdateReq) => {
@@ -402,3 +424,18 @@ export const uninstallAgentSkill = (req: AI.AgentSkillUninstallReq) => {
 export const approveAgentChannelPairing = (req: AI.AgentChannelPairingApproveReq) => {
     return http.post(`/ai/agents/channel/pairing/approve`, req, TimeoutEnum.T_5M);
 };
+
+export const listGPUGroups = (currentNode?: string) =>
+    http.get<AI.GPUGroup[]>('/ai/gpu/groups', {}, { headers: currentNode ? { CurrentNode: currentNode } : undefined });
+export const saveGPUGroup = (
+    data: Pick<AI.GPUGroup, 'id' | 'name' | 'description' | 'imageType' | 'gpu'>,
+    node?: string,
+) => http.post('/ai/gpu/groups/save', data, undefined, { CurrentNode: node });
+export const deleteGPUGroup = (id: number) => http.post('/ai/gpu/groups/del', { id });
+
+export const loadModelGPUUsage = (params: {
+    dockerCompose: string;
+    env: string;
+    imageType: string;
+    excludeInstallID: number;
+}) => http.post<AI.ModelGPUUsage>('/ai/model/gpu/usage', params);

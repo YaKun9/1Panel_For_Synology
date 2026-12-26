@@ -43,7 +43,7 @@
 						"Timestamp": []
 					}
 				],
-				"summary": "Create model account",
+				"summary": "Create model service",
 				"tags": [
 					"AI"
 				]
@@ -85,7 +85,7 @@
 						"Timestamp": []
 					}
 				],
-				"summary": "Count model accounts by provider",
+				"summary": "Count model services by provider",
 				"tags": [
 					"AI"
 				]
@@ -120,7 +120,7 @@
 						"Timestamp": []
 					}
 				],
-				"summary": "Delete model account",
+				"summary": "Delete model service",
 				"tags": [
 					"AI"
 				]
@@ -161,7 +161,7 @@
 						"Timestamp": []
 					}
 				],
-				"summary": "List model account models",
+				"summary": "List model service models",
 				"tags": [
 					"AI"
 				]
@@ -196,7 +196,7 @@
 						"Timestamp": []
 					}
 				],
-				"summary": "Create model account model",
+				"summary": "Create model service model",
 				"tags": [
 					"AI"
 				]
@@ -231,7 +231,7 @@
 						"Timestamp": []
 					}
 				],
-				"summary": "Delete model account model",
+				"summary": "Delete model service model",
 				"tags": [
 					"AI"
 				]
@@ -307,7 +307,7 @@
 						"Timestamp": []
 					}
 				],
-				"summary": "Update model account model",
+				"summary": "Update model service models",
 				"tags": [
 					"AI"
 				]
@@ -334,7 +334,7 @@
 						"Timestamp": []
 					}
 				],
-				"summary": "Get model account providers",
+				"summary": "Get model service providers",
 				"tags": [
 					"AI"
 				]
@@ -372,7 +372,7 @@
 						"Timestamp": []
 					}
 				],
-				"summary": "Page model accounts",
+				"summary": "Page model services",
 				"tags": [
 					"AI"
 				]
@@ -407,7 +407,7 @@
 						"Timestamp": []
 					}
 				],
-				"summary": "Update model account",
+				"summary": "Update model service",
 				"tags": [
 					"AI"
 				]
@@ -442,7 +442,7 @@
 						"Timestamp": []
 					}
 				],
-				"summary": "Verify model account",
+				"summary": "Verify model service",
 				"tags": [
 					"AI"
 				]
@@ -1162,6 +1162,41 @@
 					}
 				],
 				"summary": "Get Agent Feishu channel config",
+				"tags": [
+					"AI"
+				]
+			}
+		},
+		"/ai/agents/channel/feishu/switch": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.AgentFeishuSwitchReq"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Switch to the bundled OpenClaw Feishu plugin",
 				"tags": [
 					"AI"
 				]
@@ -3295,6 +3330,843 @@
 				]
 			}
 		},
+		"/xpack/model/downloader/featured/search": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.FeaturedModelSearch"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"allOf": [
+								{
+									"$ref": "#/definitions/dto.FeaturedModelPage"
+								},
+								{
+									"properties": {
+										"items": {
+											"items": {
+												"$ref": "#/definitions/dto.FeaturedModel"
+											},
+											"type": "array"
+										}
+									},
+									"type": "object"
+								}
+							]
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Page featured models",
+				"tags": [
+					"AI"
+				]
+			}
+		},
+		"/xpack/model/downloader/featured/sync": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Synchronizes the featured model catalog immediately, independently of the automatic synchronization setting. Does nothing in offline mode.",
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Synchronize featured models",
+				"tags": [
+					"AI"
+				]
+			}
+		},
+		"/xpack/model/downloader/featured/sync/status": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Set value to Enable or Disable. This updates the automatic synchronization setting without triggering an immediate synchronization.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.ModelDownloaderSyncSetting"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Update featured model automatic synchronization",
+				"tags": [
+					"AI"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"value"
+					],
+					"formatEN": "update featured model automatic synchronization [value]",
+					"formatZH": "更新推荐模型自动同步 [value]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/xpack/model/downloader/hf/download": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Creates an asynchronous download task. Query /xpack/model/downloader/tasks/search for progress.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.ModelDownload"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.ModelDownloadTaskItem"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Download Hugging Face model",
+				"tags": [
+					"AI"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"repoID",
+						"revision"
+					],
+					"formatEN": "download Hugging Face model [repoID]",
+					"formatZH": "下载 Hugging Face 模型 [repoID]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/xpack/model/downloader/hf/info": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.ModelInfoReq"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.ModelInfo"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Get Hugging Face model details",
+				"tags": [
+					"AI"
+				]
+			}
+		},
+		"/xpack/model/downloader/hf/search": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.ModelSearch"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"allOf": [
+								{
+									"$ref": "#/definitions/dto.PageResult"
+								},
+								{
+									"properties": {
+										"items": {
+											"items": {
+												"$ref": "#/definitions/dto.ModelItem"
+											},
+											"type": "array"
+										}
+									},
+									"type": "object"
+								}
+							]
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Search Hugging Face models",
+				"tags": [
+					"AI"
+				]
+			}
+		},
+		"/xpack/model/downloader/local/delete": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.LocalModelDelete"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Delete locally downloaded model",
+				"tags": [
+					"AI"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"name"
+					],
+					"formatEN": "delete local model [name]",
+					"formatZH": "删除本地模型 [name]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/xpack/model/downloader/local/search": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.LocalModelSearch"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"allOf": [
+								{
+									"$ref": "#/definitions/dto.PageResult"
+								},
+								{
+									"properties": {
+										"items": {
+											"items": {
+												"$ref": "#/definitions/dto.LocalModelItem"
+											},
+											"type": "array"
+										}
+									},
+									"type": "object"
+								}
+							]
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Page locally downloaded models",
+				"tags": [
+					"AI"
+				]
+			}
+		},
+		"/xpack/model/downloader/modelscope/download": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Creates an asynchronous download task. Query /xpack/model/downloader/tasks/search for progress.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.ModelDownload"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.ModelDownloadTaskItem"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Download ModelScope model",
+				"tags": [
+					"AI"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"repoID",
+						"revision"
+					],
+					"formatEN": "download ModelScope model [repoID]",
+					"formatZH": "下载 ModelScope 模型 [repoID]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/xpack/model/downloader/modelscope/info": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.ModelInfoReq"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.ModelInfo"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Get ModelScope model details",
+				"tags": [
+					"AI"
+				]
+			}
+		},
+		"/xpack/model/downloader/modelscope/search": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.ModelSearch"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"allOf": [
+								{
+									"$ref": "#/definitions/dto.PageResult"
+								},
+								{
+									"properties": {
+										"items": {
+											"items": {
+												"$ref": "#/definitions/dto.ModelItem"
+											},
+											"type": "array"
+										}
+									},
+									"type": "object"
+								}
+							]
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Search ModelScope models",
+				"tags": [
+					"AI"
+				]
+			}
+		},
+		"/xpack/model/downloader/settings": {
+			"get": {
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.ModelDownloaderSetting"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Get model downloader settings",
+				"tags": [
+					"AI"
+				]
+			},
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Updates the download directory, source endpoints and tokens. The featuredModelsSync field is ignored; use /xpack/model/downloader/featured/sync/status to update automatic synchronization.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.ModelDownloaderSetting"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Update model downloader settings",
+				"tags": [
+					"AI"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"modelDir"
+					],
+					"formatEN": "update model downloader settings [modelDir]",
+					"formatZH": "更新模型下载设置 [modelDir]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/xpack/model/downloader/tasks/cancel": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Only waiting or downloading tasks can be canceled. The withFile field is ignored.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.ModelDownloadTaskOperate"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Cancel model download task",
+				"tags": [
+					"AI"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [
+						{
+							"db": "model_download_tasks",
+							"input_column": "id",
+							"input_value": "id",
+							"isList": false,
+							"output_column": "repo_id",
+							"output_value": "repoID"
+						}
+					],
+					"bodyKeys": [
+						"id"
+					],
+					"formatEN": "cancel model download task [repoID]",
+					"formatZH": "取消模型下载任务 [repoID]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/xpack/model/downloader/tasks/remove": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Waiting or downloading tasks cannot be removed. Set withFile to true to also delete downloaded files.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.ModelDownloadTaskOperate"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Remove model download task",
+				"tags": [
+					"AI"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [
+						{
+							"db": "model_download_tasks",
+							"input_column": "id",
+							"input_value": "id",
+							"isList": false,
+							"output_column": "repo_id",
+							"output_value": "repoID"
+						}
+					],
+					"bodyKeys": [
+						"id"
+					],
+					"formatEN": "remove model download task [repoID]",
+					"formatZH": "移除模型下载任务 [repoID]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/xpack/model/downloader/tasks/retry": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Only failed or canceled tasks can be retried. Returns the task while the download runs asynchronously.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.ModelDownloadTaskRetry"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.ModelDownloadTaskItem"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Retry model download task",
+				"tags": [
+					"AI"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [
+						{
+							"db": "model_download_tasks",
+							"input_column": "id",
+							"input_value": "id",
+							"isList": false,
+							"output_column": "repo_id",
+							"output_value": "repoID"
+						}
+					],
+					"bodyKeys": [
+						"id"
+					],
+					"formatEN": "retry model download task [repoID]",
+					"formatZH": "重试模型下载任务 [repoID]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/xpack/model/downloader/tasks/search": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Set includeLocal to true to include locally downloaded models.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.ModelDownloadTaskSearch"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"allOf": [
+								{
+									"$ref": "#/definitions/dto.PageResult"
+								},
+								{
+									"properties": {
+										"items": {
+											"items": {
+												"$ref": "#/definitions/dto.ModelDownloadTaskItem"
+											},
+											"type": "array"
+										}
+									},
+									"type": "object"
+								}
+							]
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Page model download tasks",
+				"tags": [
+					"AI"
+				]
+			}
+		},
 		"/ai/ollama/close": {
 			"post": {
 				"consumes": [
@@ -3554,253 +4426,6 @@
 				"tags": [
 					"AI"
 				]
-			}
-		},
-		"/ai/ollama/model/sync": {
-			"post": {
-				"responses": {
-					"200": {
-						"description": "OK",
-						"schema": {
-							"items": {
-								"$ref": "#/definitions/dto.OllamaModelDropList"
-							},
-							"type": "array"
-						}
-					}
-				},
-				"security": [
-					{
-						"ApiKeyAuth": []
-					},
-					{
-						"Timestamp": []
-					}
-				],
-				"summary": "Sync Ollama model list",
-				"tags": [
-					"AI"
-				],
-				"x-panel-log": {
-					"BeforeFunctions": [],
-					"bodyKeys": [],
-					"formatEN": "sync Ollama model list",
-					"formatZH": "同步 Ollama 模型列表",
-					"paramKeys": []
-				}
-			}
-		},
-		"/ai/tensorrt/create": {
-			"post": {
-				"consumes": [
-					"application/json"
-				],
-				"parameters": [
-					{
-						"description": "request",
-						"in": "body",
-						"name": "request",
-						"required": true,
-						"schema": {
-							"$ref": "#/definitions/request.TensorRTLLMCreate"
-						}
-					}
-				],
-				"responses": {
-					"200": {
-						"description": "OK"
-					}
-				},
-				"security": [
-					{
-						"ApiKeyAuth": []
-					},
-					{
-						"Timestamp": []
-					}
-				],
-				"summary": "Create TensorRT LLM",
-				"tags": [
-					"TensorRT LLM"
-				],
-				"x-panel-log": {
-					"BeforeFunctions": [],
-					"bodyKeys": [
-						"name"
-					],
-					"formatEN": "create TensorRT LLM [name]",
-					"formatZH": "创建 TensorRT LLM [name]",
-					"paramKeys": []
-				}
-			}
-		},
-		"/ai/tensorrt/delete": {
-			"post": {
-				"consumes": [
-					"application/json"
-				],
-				"parameters": [
-					{
-						"description": "request",
-						"in": "body",
-						"name": "request",
-						"required": true,
-						"schema": {
-							"$ref": "#/definitions/request.TensorRTLLMDelete"
-						}
-					}
-				],
-				"responses": {
-					"200": {
-						"description": "OK"
-					}
-				},
-				"security": [
-					{
-						"ApiKeyAuth": []
-					},
-					{
-						"Timestamp": []
-					}
-				],
-				"summary": "Delete TensorRT LLM",
-				"tags": [
-					"TensorRT LLM"
-				],
-				"x-panel-log": {
-					"BeforeFunctions": [],
-					"bodyKeys": [
-						"id"
-					],
-					"formatEN": "delete TensorRT LLM [id]",
-					"formatZH": "删除 TensorRT LLM [id]",
-					"paramKeys": []
-				}
-			}
-		},
-		"/ai/tensorrt/operate": {
-			"post": {
-				"consumes": [
-					"application/json"
-				],
-				"parameters": [
-					{
-						"description": "request",
-						"in": "body",
-						"name": "request",
-						"required": true,
-						"schema": {
-							"$ref": "#/definitions/request.TensorRTLLMOperate"
-						}
-					}
-				],
-				"responses": {
-					"200": {
-						"description": "OK"
-					}
-				},
-				"security": [
-					{
-						"ApiKeyAuth": []
-					},
-					{
-						"Timestamp": []
-					}
-				],
-				"summary": "Operate TensorRT LLM",
-				"tags": [
-					"TensorRT LLM"
-				],
-				"x-panel-log": {
-					"BeforeFunctions": [],
-					"bodyKeys": [
-						"id",
-						"operate"
-					],
-					"formatEN": "operate TensorRT LLM [id][operate]",
-					"formatZH": "操作 TensorRT LLM [id][operate]",
-					"paramKeys": []
-				}
-			}
-		},
-		"/ai/tensorrt/search": {
-			"post": {
-				"consumes": [
-					"application/json"
-				],
-				"parameters": [
-					{
-						"description": "request",
-						"in": "body",
-						"name": "request",
-						"required": true,
-						"schema": {
-							"$ref": "#/definitions/request.TensorRTLLMSearch"
-						}
-					}
-				],
-				"responses": {
-					"200": {
-						"description": "OK"
-					}
-				},
-				"security": [
-					{
-						"ApiKeyAuth": []
-					},
-					{
-						"Timestamp": []
-					}
-				],
-				"summary": "Page TensorRT LLMs",
-				"tags": [
-					"TensorRT LLM"
-				]
-			}
-		},
-		"/ai/tensorrt/update": {
-			"post": {
-				"consumes": [
-					"application/json"
-				],
-				"parameters": [
-					{
-						"description": "request",
-						"in": "body",
-						"name": "request",
-						"required": true,
-						"schema": {
-							"$ref": "#/definitions/request.TensorRTLLMUpdate"
-						}
-					}
-				],
-				"responses": {
-					"200": {
-						"description": "OK"
-					}
-				},
-				"security": [
-					{
-						"ApiKeyAuth": []
-					},
-					{
-						"Timestamp": []
-					}
-				],
-				"summary": "Update TensorRT LLM",
-				"tags": [
-					"TensorRT LLM"
-				],
-				"x-panel-log": {
-					"BeforeFunctions": [],
-					"bodyKeys": [
-						"id",
-						"name"
-					],
-					"formatEN": "update TensorRT LLM [id][name]",
-					"formatZH": "更新 TensorRT LLM [id][name]",
-					"paramKeys": []
-				}
 			}
 		},
 		"/alert": {
@@ -4541,6 +5166,9 @@
 						"schema": {
 							"type": "file"
 						}
+					},
+					"302": {
+						"description": "redirect to the official icon URL"
 					}
 				},
 				"security": [
@@ -5102,6 +5730,15 @@
 						"name": "appInstallId",
 						"required": true,
 						"type": "integer"
+					},
+					{
+						"description": "Use upgrade to preview the current Compose without an editable parameter form",
+						"enum": [
+							"upgrade"
+						],
+						"in": "query",
+						"name": "view",
+						"type": "string"
 					}
 				],
 				"responses": {
@@ -5337,6 +5974,17 @@
 			"post": {
 				"consumes": [
 					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/request.AppUpdateVersion"
+						}
+					}
 				],
 				"responses": {
 					"200": {
@@ -6711,7 +7359,7 @@
 						"name": "request",
 						"required": true,
 						"schema": {
-							"$ref": "#/definitions/dto.SearchWithPage"
+							"$ref": "#/definitions/dto.PageCompose"
 						}
 					}
 				],
@@ -8226,7 +8874,7 @@
 						"name": "request",
 						"required": true,
 						"schema": {
-							"$ref": "#/definitions/dto.SearchWithPage"
+							"$ref": "#/definitions/dto.PageContainerResource"
 						}
 					}
 				],
@@ -9338,7 +9986,7 @@
 						"name": "request",
 						"required": true,
 						"schema": {
-							"$ref": "#/definitions/dto.SearchWithPage"
+							"$ref": "#/definitions/dto.PageContainerResource"
 						}
 					}
 				],
@@ -9921,27 +10569,6 @@
 					}
 				},
 				"summary": "Get Setting For Login",
-				"tags": [
-					"Auth"
-				]
-			}
-		},
-		"/core/auth/welcome": {
-			"get": {
-				"responses": {
-					"200": {
-						"description": "OK"
-					}
-				},
-				"security": [
-					{
-						"ApiKeyAuth": []
-					},
-					{
-						"Timestamp": []
-					}
-				],
-				"summary": "Get welcome page",
 				"tags": [
 					"Auth"
 				]
@@ -15831,6 +16458,53 @@
 				]
 			}
 		},
+		"/files/backup": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/request.FileBackup"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Task ID",
+						"schema": {
+							"type": "string"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Back up a file to the same directory",
+				"tags": [
+					"File"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"path"
+					],
+					"formatEN": "Back up file [path]",
+					"formatZH": "备份文件 [path]",
+					"paramKeys": []
+				}
+			}
+		},
 		"/files/batch/check": {
 			"post": {
 				"consumes": [
@@ -16392,6 +17066,44 @@
 					"formatZH": "删除文件/文件夹 [path]",
 					"paramKeys": []
 				}
+			}
+		},
+		"/files/del/check": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/request.FilePathsCheck"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"type": "boolean"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Check file deletion restrictions",
+				"tags": [
+					"File"
+				]
 			}
 		},
 		"/files/depth/size": {
@@ -17639,6 +18351,44 @@
 					}
 				],
 				"summary": "Get file share QR code image",
+				"tags": [
+					"File"
+				]
+			}
+		},
+		"/files/share/resolve": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.FilePath"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/response.FileShareTarget"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Preview the target path for a file share",
 				"tags": [
 					"File"
 				]
@@ -21979,11 +22729,9 @@
 				],
 				"x-panel-log": {
 					"BeforeFunctions": [],
-					"bodyKeys": [
-						"id"
-					],
-					"formatEN": "Delete runtime [id]",
-					"formatZH": "删除运行环境 [id]",
+					"bodyKeys": [],
+					"formatEN": "Delete runtime [name]",
+					"formatZH": "删除运行环境 [name]",
 					"paramKeys": []
 				}
 			}
@@ -25486,6 +26234,1876 @@
 				}
 			}
 		},
+		"/vms": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Creates a VM from ISO images or a template. The target node allows 1 VM in Community, 5 in Professional, and unlimited VMs in Enterprise. All VM records count toward the quota, regardless of state; creation fails with ErrVMCountLimit when the quota is reached.\nReturns taskID for tracking the asynchronous operation.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMCreate"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.VMTaskResp"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Create virtual machine",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"name"
+					],
+					"formatEN": "create VM [name]",
+					"formatZH": "创建虚拟机 [name]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/console": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMReq"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.VMGraphics"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Load virtual machine console information",
+				"tags": [
+					"VirtualMachine"
+				]
+			}
+		},
+		"/vms/console/ws": {
+			"get": {
+				"description": "Upgrades the connection to WebSocket and forwards VNC traffic.",
+				"parameters": [
+					{
+						"description": "virtual machine name",
+						"in": "query",
+						"name": "name",
+						"required": true,
+						"type": "string"
+					}
+				],
+				"responses": {
+					"101": {
+						"description": "Switching Protocols"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Connect virtual machine VNC console over WebSocket",
+				"tags": [
+					"VirtualMachine"
+				]
+			}
+		},
+		"/vms/del": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Returns taskID for tracking the asynchronous operation.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMDelete"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.VMTaskResp"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Delete virtual machine",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [
+						{
+							"db": "virtual_machines",
+							"input_column": "id",
+							"input_value": "id",
+							"isList": false,
+							"output_column": "name",
+							"output_value": "name"
+						}
+					],
+					"bodyKeys": [
+						"id"
+					],
+					"formatEN": "delete VM [name]",
+					"formatZH": "删除虚拟机 [name]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/disks/resize": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Returns taskID for tracking the asynchronous operation.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMDiskResize"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.VMTaskResp"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Expand virtual machine disk",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"name",
+						"target",
+						"sizeGiB"
+					],
+					"formatEN": "expand VM [name] disk [target] to [sizeGiB] GiB",
+					"formatZH": "扩容虚拟机 [name] 磁盘 [target] 至 [sizeGiB] GiB",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/environment": {
+			"get": {
+				"consumes": [
+					"application/json"
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.VMEnvironment"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Check virtual machine environment",
+				"tags": [
+					"VirtualMachine"
+				]
+			}
+		},
+		"/vms/environment/enable": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Enable virtual machine environment",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [],
+					"formatEN": "enable VM runtime environment",
+					"formatZH": "启用虚拟机运行环境",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/health/check": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMReq"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.VMHealthCheckResult"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Check virtual machine health",
+				"tags": [
+					"VirtualMachine"
+				]
+			}
+		},
+		"/vms/info": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMInfoReq"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.VMInfo"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Load virtual machine details",
+				"tags": [
+					"VirtualMachine"
+				]
+			}
+		},
+		"/vms/iso": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMIsoCreate"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Create virtual machine ISO image record",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"name",
+						"type"
+					],
+					"formatEN": "create VM ISO [name] [type]",
+					"formatZH": "创建虚拟机镜像 [name] [type]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/iso/del": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMIsoDelete"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Delete virtual machine ISO image",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [
+						{
+							"db": "vm_isos",
+							"input_column": "id",
+							"input_value": "id",
+							"isList": false,
+							"output_column": "name",
+							"output_value": "name"
+						}
+					],
+					"bodyKeys": [
+						"id"
+					],
+					"formatEN": "delete VM ISO [name]",
+					"formatZH": "删除虚拟机镜像 [name]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/iso/import/start": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Creates an import record and returns its id.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMIsoImportStart"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"additionalProperties": {
+								"type": "integer"
+							},
+							"type": "object"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Start virtual machine ISO image import",
+				"tags": [
+					"VirtualMachine"
+				]
+			}
+		},
+		"/vms/iso/import/update": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMIsoImportUpdate"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Update virtual machine ISO image import status",
+				"tags": [
+					"VirtualMachine"
+				]
+			}
+		},
+		"/vms/iso/list": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"items": {
+								"$ref": "#/definitions/dto.VMIsoInfo"
+							},
+							"type": "array"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "List virtual machine ISO images",
+				"tags": [
+					"VirtualMachine"
+				]
+			}
+		},
+		"/vms/iso/search": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.SearchPageWithType"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"allOf": [
+								{
+									"$ref": "#/definitions/dto.PageResult"
+								},
+								{
+									"properties": {
+										"items": {
+											"items": {
+												"$ref": "#/definitions/dto.VMIsoInfo"
+											},
+											"type": "array"
+										}
+									},
+									"type": "object"
+								}
+							]
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Page virtual machine ISO images",
+				"tags": [
+					"VirtualMachine"
+				]
+			}
+		},
+		"/vms/iso/update": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMIsoUpdate"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Update virtual machine ISO image record",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"name",
+						"type"
+					],
+					"formatEN": "update VM ISO [name] [type]",
+					"formatZH": "更新虚拟机镜像 [name] [type]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/networks": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMNetworkCreate"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Create virtual machine network",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"name",
+						"type"
+					],
+					"formatEN": "create VM network [name] [type]",
+					"formatZH": "创建虚拟机网络 [name] [type]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/networks/bridges": {
+			"get": {
+				"consumes": [
+					"application/json"
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"items": {
+								"$ref": "#/definitions/dto.VMNetworkBridgeItem"
+							},
+							"type": "array"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "List host network bridges for virtual machines",
+				"tags": [
+					"VirtualMachine"
+				]
+			}
+		},
+		"/vms/networks/del": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMResourceDelete"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Delete virtual machine network",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [
+						{
+							"db": "vm_networks",
+							"input_column": "id",
+							"input_value": "id",
+							"isList": false,
+							"output_column": "name",
+							"output_value": "name"
+						}
+					],
+					"bodyKeys": [
+						"id"
+					],
+					"formatEN": "delete VM network [name]",
+					"formatZH": "删除虚拟机网络 [name]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/networks/interfaces": {
+			"get": {
+				"consumes": [
+					"application/json"
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"items": {
+								"$ref": "#/definitions/dto.VMNetworkInterfaceItem"
+							},
+							"type": "array"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "List host network interfaces for virtual machines",
+				"tags": [
+					"VirtualMachine"
+				]
+			}
+		},
+		"/vms/networks/list": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"items": {
+								"$ref": "#/definitions/dto.VMNetworkItem"
+							},
+							"type": "array"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "List virtual machine networks",
+				"tags": [
+					"VirtualMachine"
+				]
+			}
+		},
+		"/vms/networks/update": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMNetworkUpdate"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Update virtual machine network",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [
+						{
+							"db": "vm_networks",
+							"input_column": "id",
+							"input_value": "id",
+							"isList": false,
+							"output_column": "name",
+							"output_value": "name"
+						}
+					],
+					"bodyKeys": [
+						"id"
+					],
+					"formatEN": "update VM network [name]",
+					"formatZH": "更新虚拟机网络 [name]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/operate": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMOperate"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Operate virtual machine",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"name",
+						"operate"
+					],
+					"formatEN": "operate VM [name] [operate]",
+					"formatZH": "操作虚拟机 [name] [operate]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/orphans/clean": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMOrphanClean"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"items": {
+								"$ref": "#/definitions/dto.VMOrphanItem"
+							},
+							"type": "array"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Clean orphaned virtual machine data",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [],
+					"formatEN": "clean VM orphaned data",
+					"formatZH": "清理虚拟机孤立数据",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/orphans/scan": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"items": {
+								"$ref": "#/definitions/dto.VMOrphanItem"
+							},
+							"type": "array"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Scan orphaned virtual machine data",
+				"tags": [
+					"VirtualMachine"
+				]
+			}
+		},
+		"/vms/rename": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Returns taskID for tracking the asynchronous operation.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMRename"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.VMTaskResp"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Rename virtual machine",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"name",
+						"newName"
+					],
+					"formatEN": "rename VM [name] to [newName]",
+					"formatZH": "重命名虚拟机 [name] 为 [newName]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/search": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Returns the VM list and the target node quota: 1 for Community, 5 for Professional, and 0 for unlimited Enterprise.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.SearchWithPage"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"allOf": [
+								{
+									"$ref": "#/definitions/dto.VMSearchResult"
+								},
+								{
+									"properties": {
+										"items": {
+											"items": {
+												"$ref": "#/definitions/dto.VMInfo"
+											},
+											"type": "array"
+										}
+									},
+									"type": "object"
+								}
+							]
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Page virtual machines",
+				"tags": [
+					"VirtualMachine"
+				]
+			}
+		},
+		"/vms/snapshots": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Returns taskID for tracking the asynchronous operation.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMSnapshotReq"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.VMTaskResp"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Create virtual machine snapshot",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"name",
+						"snapshotName"
+					],
+					"formatEN": "create VM [name] snapshot [snapshotName]",
+					"formatZH": "创建虚拟机 [name] 快照 [snapshotName]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/snapshots/del": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Returns taskID for tracking the asynchronous operation.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMSnapshotReq"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.VMTaskResp"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Delete virtual machine snapshot",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"name",
+						"snapshotName"
+					],
+					"formatEN": "delete VM [name] snapshot [snapshotName]",
+					"formatZH": "删除虚拟机 [name] 快照 [snapshotName]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/snapshots/list": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMSnapshotSearch"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"items": {
+								"$ref": "#/definitions/dto.VMSnapshotInfo"
+							},
+							"type": "array"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "List virtual machine snapshots",
+				"tags": [
+					"VirtualMachine"
+				]
+			}
+		},
+		"/vms/snapshots/recover": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Returns taskID for tracking the asynchronous operation.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMSnapshotReq"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.VMTaskResp"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Recover virtual machine snapshot",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"name",
+						"snapshotName"
+					],
+					"formatEN": "recover VM [name] snapshot [snapshotName]",
+					"formatZH": "恢复虚拟机 [name] 快照 [snapshotName]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/stats": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMReq"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.VMStats"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Load virtual machine statistics",
+				"tags": [
+					"VirtualMachine"
+				]
+			}
+		},
+		"/vms/storages": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMStorageCreate"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Create virtual machine storage pool",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"name",
+						"type"
+					],
+					"formatEN": "create VM storage [name] [type]",
+					"formatZH": "创建虚拟机存储 [name] [type]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/storages/del": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMResourceDelete"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Delete virtual machine storage pool",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [
+						{
+							"db": "vm_storages",
+							"input_column": "id",
+							"input_value": "id",
+							"isList": false,
+							"output_column": "name",
+							"output_value": "name"
+						}
+					],
+					"bodyKeys": [
+						"id"
+					],
+					"formatEN": "delete VM storage [name]",
+					"formatZH": "删除虚拟机存储 [name]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/storages/list": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"items": {
+								"$ref": "#/definitions/dto.VMStorageItem"
+							},
+							"type": "array"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "List virtual machine storage pools",
+				"tags": [
+					"VirtualMachine"
+				]
+			}
+		},
+		"/vms/storages/update": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMStorageUpdate"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Update virtual machine storage pool",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [
+						{
+							"db": "vm_storages",
+							"input_column": "id",
+							"input_value": "id",
+							"isList": false,
+							"output_column": "name",
+							"output_value": "name"
+						}
+					],
+					"bodyKeys": [
+						"id"
+					],
+					"formatEN": "update VM storage [name]",
+					"formatZH": "更新虚拟机存储 [name]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/sync": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Sync virtual machines",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [],
+					"formatEN": "sync virtual machines",
+					"formatZH": "同步虚拟机",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/templates": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Returns taskID for tracking the asynchronous operation.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMTemplateCreate"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.VMTaskResp"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Create virtual machine template",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"name",
+						"templateName"
+					],
+					"formatEN": "create VM [name] template [templateName]",
+					"formatZH": "创建虚拟机 [name] 模板 [templateName]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/templates/del": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Returns taskID for tracking the asynchronous operation.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMTemplateDelete"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.VMTaskResp"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Delete virtual machine template",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [
+						{
+							"db": "vm_templates",
+							"input_column": "id",
+							"input_value": "id",
+							"isList": false,
+							"output_column": "name",
+							"output_value": "name"
+						}
+					],
+					"bodyKeys": [
+						"id"
+					],
+					"formatEN": "delete VM template [name]",
+					"formatZH": "删除虚拟机模板 [name]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/vms/templates/list": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"items": {
+								"$ref": "#/definitions/dto.VMTemplateInfo"
+							},
+							"type": "array"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "List virtual machine templates",
+				"tags": [
+					"VirtualMachine"
+				]
+			}
+		},
+		"/vms/update": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"description": "Returns taskID for tracking the asynchronous operation.",
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.VMUpdate"
+						}
+					}
+				],
+				"produces": [
+					"application/json"
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.VMTaskResp"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Update virtual machine",
+				"tags": [
+					"VirtualMachine"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"name"
+					],
+					"formatEN": "update VM [name]",
+					"formatZH": "更新虚拟机 [name]",
+					"paramKeys": []
+				}
+			}
+		},
 		"/websites": {
 			"post": {
 				"consumes": [
@@ -28068,14 +30686,14 @@
 						{
 							"db": "websites",
 							"input_column": "id",
-							"input_value": "websiteId",
+							"input_value": "websiteID",
 							"isList": false,
 							"output_column": "primary_domain",
 							"output_value": "domain"
 						}
 					],
 					"bodyKeys": [
-						"websiteId"
+						"websiteID"
 					],
 					"formatEN": "php version update [domain]",
 					"formatZH": "php 版本变更 [domain]",
@@ -30146,11 +32764,326 @@
 					"Website"
 				]
 			}
+		},
+		"/hosts/network/address": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.HostNetworkAddressChange"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Add interface address",
+				"tags": [
+					"Host Network"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"interface",
+						"address"
+					],
+					"formatEN": "add address [address] to interface [interface]",
+					"formatZH": "添加网卡 [interface] 地址 [address]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/hosts/network/address/del": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.HostNetworkAddressChange"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Remove interface address",
+				"tags": [
+					"Host Network"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"interface",
+						"address"
+					],
+					"formatEN": "remove address [address] from interface [interface]",
+					"formatZH": "移除网卡 [interface] 地址 [address]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/hosts/network": {
+			"get": {
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.HostNetworkOverview"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Get network overview",
+				"tags": [
+					"Host Network"
+				]
+			}
+		},
+		"/hosts/network/routes": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.HostNetworkRouteChange"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Add route",
+				"tags": [
+					"Host Network"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"destination",
+						"gateway",
+						"interface"
+					],
+					"formatEN": "add route [destination] gateway [gateway] device [interface]",
+					"formatZH": "添加路由 [destination] 网关 [gateway] 设备 [interface]",
+					"paramKeys": []
+				}
+			}
+		},
+		"/hosts/network/routes/check": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.HostNetworkRoute"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"$ref": "#/definitions/dto.HostNetworkRouteCheck"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Check route reachability",
+				"tags": [
+					"Host Network"
+				]
+			}
+		},
+		"/hosts/network/routes/check/batch": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.HostNetworkRouteBatchCheck"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"schema": {
+							"items": {
+								"$ref": "#/definitions/dto.HostNetworkRouteCheck"
+							},
+							"type": "array"
+						}
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Check reachability for a batch of routes",
+				"tags": [
+					"Host Network"
+				]
+			}
+		},
+		"/hosts/network/routes/del": {
+			"post": {
+				"consumes": [
+					"application/json"
+				],
+				"parameters": [
+					{
+						"description": "request",
+						"in": "body",
+						"name": "request",
+						"required": true,
+						"schema": {
+							"$ref": "#/definitions/dto.HostNetworkRouteChange"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK"
+					}
+				},
+				"security": [
+					{
+						"ApiKeyAuth": []
+					},
+					{
+						"Timestamp": []
+					}
+				],
+				"summary": "Remove route",
+				"tags": [
+					"Host Network"
+				],
+				"x-panel-log": {
+					"BeforeFunctions": [],
+					"bodyKeys": [
+						"destination",
+						"gateway",
+						"interface"
+					],
+					"formatEN": "remove route [destination] gateway [gateway] device [interface]",
+					"formatZH": "移除路由 [destination] 网关 [gateway] 设备 [interface]",
+					"paramKeys": []
+				}
+			}
 		}
 	},
 	"definitions": {
+		"dto.AgentFeishuTransition": {
+			"type": "object",
+			"properties": {
+				"confirmed": {
+					"type": "boolean"
+				},
+				"streaming": {
+					"type": "boolean"
+				},
+				"groupSessionScope": {
+					"type": "string",
+					"enum": [
+						"group",
+						"group_sender",
+						"group_topic",
+						"group_topic_sender"
+					]
+				},
+				"requireMention": {
+					"type": "string",
+					"enum": [
+						"true",
+						"false"
+					]
+				}
+			}
+		},
 		"dto.AgentAccountCreateReq": {
 			"properties": {
+				"accountType": {
+					"type": "string"
+				},
 				"apiKey": {
 					"type": "string"
 				},
@@ -30209,11 +33142,17 @@
 		},
 		"dto.AgentAccountInfo": {
 			"properties": {
+				"accountType": {
+					"type": "string"
+				},
 				"apiKey": {
 					"type": "string"
 				},
 				"apiType": {
 					"type": "string"
+				},
+				"appInstallId": {
+					"type": "integer"
 				},
 				"authMode": {
 					"type": "string"
@@ -30251,8 +33190,18 @@
 				"rememberApiKey": {
 					"type": "boolean"
 				},
+				"validateAvailability": {
+					"type": "boolean"
+				},
 				"verified": {
 					"type": "boolean"
+				},
+				"verifiedAt": {
+					"format": "date-time",
+					"type": "string"
+				},
+				"verifyError": {
+					"type": "string"
 				},
 				"verifyModel": {
 					"type": "string"
@@ -30306,25 +33255,33 @@
 		},
 		"dto.AgentAccountModelDiscoverReq": {
 			"properties": {
+				"accountId": {
+					"description": "Existing account ID. When provided, connection settings are loaded from the saved account.",
+					"type": "integer"
+				},
+				"accountType": {
+					"type": "string"
+				},
 				"apiKey": {
+					"description": "Required when accountId is not provided.",
 					"type": "string"
 				},
 				"apiType": {
+					"description": "Required when accountId is not provided.",
+					"type": "string"
+				},
+				"authMode": {
 					"type": "string"
 				},
 				"baseURL": {
+					"description": "Required when accountId is not provided.",
 					"type": "string"
 				},
 				"provider": {
+					"description": "Required when accountId is not provided.",
 					"type": "string"
 				}
 			},
-			"required": [
-				"apiKey",
-				"apiType",
-				"baseURL",
-				"provider"
-			],
 			"type": "object"
 		},
 		"dto.AgentAccountModelReq": {
@@ -30343,18 +33300,31 @@
 				"accountId": {
 					"type": "integer"
 				},
-				"model": {
-					"$ref": "#/definitions/dto.AgentAccountModel"
+				"models": {
+					"type": "array",
+					"minItems": 1,
+					"items": {
+						"$ref": "#/definitions/dto.AgentAccountModel"
+					}
+				},
+				"verifyModel": {
+					"type": "string"
 				}
 			},
 			"required": [
 				"accountId",
-				"model"
+				"models"
 			],
 			"type": "object"
 		},
 		"dto.AgentAccountProviderCountReq": {
 			"properties": {
+				"excludeCodingPlanProviders": {
+					"items": {
+						"type": "string"
+					},
+					"type": "array"
+				},
 				"providers": {
 					"items": {
 						"type": "string"
@@ -30366,6 +33336,12 @@
 		},
 		"dto.AgentAccountSearch": {
 			"properties": {
+				"excludeCodingPlanProviders": {
+					"items": {
+						"type": "string"
+					},
+					"type": "array"
+				},
 				"apiType": {
 					"type": "string"
 				},
@@ -30393,6 +33369,9 @@
 		},
 		"dto.AgentAccountUpdateReq": {
 			"properties": {
+				"accountType": {
+					"type": "string"
+				},
 				"apiKey": {
 					"type": "string"
 				},
@@ -30407,6 +33386,12 @@
 				},
 				"id": {
 					"type": "integer"
+				},
+				"models": {
+					"items": {
+						"$ref": "#/definitions/dto.AgentAccountModel"
+					},
+					"type": "array"
 				},
 				"name": {
 					"type": "string"
@@ -31247,11 +34232,17 @@
 		},
 		"dto.AgentFeishuConfig": {
 			"properties": {
+                "builtinManaged": {
+                    "type": "boolean"
+                },
 				"bots": {
 					"items": {
 						"$ref": "#/definitions/dto.AgentFeishuBot"
 					},
 					"type": "array"
+				},
+				"builtinAvailable": {
+					"type": "boolean"
 				},
 				"connectionMode": {
 					"type": "string"
@@ -31271,7 +34262,19 @@
 				"groupPolicy": {
 					"type": "string"
 				},
+				"groupSessionScope": {
+					"type": "string",
+					"enum": [
+						"group",
+						"group_sender",
+						"group_topic",
+						"group_topic_sender"
+					]
+				},
 				"installed": {
+					"type": "boolean"
+				},
+				"legacy": {
 					"type": "boolean"
 				},
 				"replyMode": {
@@ -31285,8 +34288,47 @@
 				},
 				"threadSession": {
 					"type": "boolean"
+				},
+				"legacyConfigured": {
+					"type": "boolean"
 				}
 			},
+			"type": "object"
+		},
+		"dto.AgentFeishuSwitchReq": {
+			"properties": {
+				"agentId": {
+					"type": "integer"
+				},
+				"groupSessionScope": {
+					"type": "string",
+					"enum": [
+						"group",
+						"group_sender",
+						"group_topic",
+						"group_topic_sender"
+					]
+				},
+				"requireMention": {
+					"type": "string",
+					"enum": [
+						"true",
+						"false"
+					]
+				},
+				"streaming": {
+					"type": "boolean"
+				},
+				"taskID": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"agentId",
+				"taskID",
+				"groupSessionScope",
+				"requireMention"
+			],
 			"type": "object"
 		},
 		"dto.AgentFeishuConfigReq": {
@@ -31334,6 +34376,15 @@
 						"disabled"
 					],
 					"type": "string"
+				},
+				"groupSessionScope": {
+					"type": "string",
+					"enum": [
+						"group",
+						"group_sender",
+						"group_topic",
+						"group_topic_sender"
+					]
 				},
 				"replyMode": {
 					"type": "string"
@@ -32264,7 +35315,8 @@
 					"enum": [
 						"SystemIP",
 						"DockerSockPath",
-						"FileRecycleBin"
+						"FileRecycleBin",
+						"FileFavoriteProtection"
 					],
 					"type": "string"
 				},
@@ -33199,6 +36251,12 @@
 				},
 				"version": {
 					"type": "string"
+				},
+				"feishuLegacy": {
+					"type": "boolean"
+				},
+				"feishuConfigured": {
+					"type": "boolean"
 				}
 			},
 			"type": "object"
@@ -34750,6 +37808,16 @@
 			},
 			"type": "object"
 		},
+ 		"dto.CronjobURL": {
+			"type": "object",
+			"properties": {
+				"url": { "type": "string" },
+				"header": {
+					"type": "string",
+					"description": "Optional User-Agent value for this URL"
+				}
+			}
+		},
 		"dto.CronjobOperate": {
 			"properties": {
 				"alertCount": {
@@ -34850,6 +37918,12 @@
 				},
 				"type": {
 					"type": "string"
+				},
+				"urlItems": {
+					"type": "array",
+					"items": {
+						"$ref": "#/definitions/dto.CronjobURL"
+					}
 				},
 				"url": {
 					"type": "string"
@@ -34976,6 +38050,12 @@
 				},
 				"type": {
 					"type": "string"
+				},
+				"urlItems": {
+					"type": "array",
+					"items": {
+						"$ref": "#/definitions/dto.CronjobURL"
+					}
 				},
 				"url": {
 					"type": "string"
@@ -36308,6 +39388,92 @@
 			},
 			"required": [
 				"key"
+			],
+			"type": "object"
+		},
+		"dto.FeaturedModel": {
+			"properties": {
+				"activeParams": {
+					"type": "string"
+				},
+				"architecture": {
+					"type": "string"
+				},
+				"backboneParams": {
+					"type": "string"
+				},
+				"description": {
+					"additionalProperties": {
+						"type": "string"
+					},
+					"type": "object"
+				},
+				"engram": {
+					"type": "string"
+				},
+				"family": {
+					"type": "string"
+				},
+				"key": {
+					"type": "string"
+				},
+				"repoID": {
+					"type": "string"
+				},
+				"sort": {
+					"type": "integer"
+				},
+				"sourceModelIds": {
+					"additionalProperties": {
+						"type": "string"
+					},
+					"type": "object"
+				},
+				"sources": {
+					"items": {
+						"type": "string"
+					},
+					"type": "array"
+				},
+				"weightGB": {
+					"type": "number"
+				}
+			},
+			"type": "object"
+		},
+		"dto.FeaturedModelPage": {
+			"properties": {
+				"families": {
+					"items": {
+						"type": "string"
+					},
+					"type": "array"
+				},
+				"items": {},
+				"total": {
+					"type": "integer"
+				}
+			},
+			"type": "object"
+		},
+		"dto.FeaturedModelSearch": {
+			"properties": {
+				"family": {
+					"type": "string"
+				},
+				"info": {
+					"type": "string"
+				},
+				"page": {
+					"type": "integer"
+				},
+				"pageSize": {
+					"type": "integer"
+				}
+			},
+			"required": [
+				"page",
+				"pageSize"
 			],
 			"type": "object"
 		},
@@ -37872,6 +41038,84 @@
 			],
 			"type": "object"
 		},
+		"dto.LocalModelDelete": {
+			"properties": {
+				"downloadType": {
+					"enum": [
+						"all",
+						"tokenizer"
+					],
+					"type": "string"
+				},
+				"name": {
+					"type": "string"
+				},
+				"withFile": {
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"name"
+			],
+			"type": "object"
+		},
+		"dto.LocalModelItem": {
+			"properties": {
+				"createdAt": {
+					"type": "string"
+				},
+				"downloadType": {
+					"type": "string"
+				},
+				"name": {
+					"type": "string"
+				},
+				"path": {
+					"type": "string"
+				},
+				"repoID": {
+					"type": "string"
+				},
+				"revision": {
+					"type": "string"
+				},
+				"size": {
+					"type": "integer"
+				},
+				"sizeFormatted": {
+					"type": "string"
+				},
+				"source": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.LocalModelSearch": {
+			"properties": {
+				"downloadType": {
+					"enum": [
+						"all",
+						"tokenizer"
+					],
+					"type": "string"
+				},
+				"info": {
+					"type": "string"
+				},
+				"page": {
+					"type": "integer"
+				},
+				"pageSize": {
+					"type": "integer"
+				}
+			},
+			"required": [
+				"page",
+				"pageSize"
+			],
+			"type": "object"
+		},
 		"dto.Locale": {
 			"properties": {
 				"en": {
@@ -37974,9 +41218,6 @@
 				"isEnterprise": {
 					"type": "boolean"
 				},
-				"isFxplay": {
-					"type": "boolean"
-				},
 				"isIntl": {
 					"type": "boolean"
 				},
@@ -38048,6 +41289,303 @@
 				"interval",
 				"secret"
 			],
+			"type": "object"
+		},
+		"dto.ModelDownload": {
+			"properties": {
+				"downloadType": {
+					"enum": [
+						"all",
+						"tokenizer"
+					],
+					"type": "string"
+				},
+				"repoID": {
+					"type": "string"
+				},
+				"revision": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"repoID"
+			],
+			"type": "object"
+		},
+		"dto.ModelDownloadTaskItem": {
+			"properties": {
+				"canCancel": {
+					"type": "boolean"
+				},
+				"canRemoveRecord": {
+					"type": "boolean"
+				},
+				"canRetry": {
+					"type": "boolean"
+				},
+				"completedAt": {
+					"type": "string"
+				},
+				"createdAt": {
+					"type": "string"
+				},
+				"downloadType": {
+					"type": "string"
+				},
+				"downloadedSize": {
+					"type": "integer"
+				},
+				"errorMessage": {
+					"type": "string"
+				},
+				"id": {
+					"type": "integer"
+				},
+				"localModel": {
+					"$ref": "#/definitions/dto.LocalModelItem"
+				},
+				"modelName": {
+					"type": "string"
+				},
+				"progress": {
+					"type": "number"
+				},
+				"repoID": {
+					"type": "string"
+				},
+				"revision": {
+					"type": "string"
+				},
+				"source": {
+					"type": "string"
+				},
+				"startedAt": {
+					"type": "string"
+				},
+				"status": {
+					"type": "string"
+				},
+				"targetDir": {
+					"type": "string"
+				},
+				"totalSize": {
+					"type": "integer"
+				}
+			},
+			"type": "object"
+		},
+		"dto.ModelDownloadTaskOperate": {
+			"properties": {
+				"id": {
+					"type": "integer"
+				},
+				"withFile": {
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"id"
+			],
+			"type": "object"
+		},
+		"dto.ModelDownloadTaskRetry": {
+			"properties": {
+				"id": {
+					"type": "integer"
+				}
+			},
+			"required": [
+				"id"
+			],
+			"type": "object"
+		},
+		"dto.ModelDownloadTaskSearch": {
+			"properties": {
+				"downloadType": {
+					"enum": [
+						"all",
+						"tokenizer"
+					],
+					"type": "string"
+				},
+				"includeLocal": {
+					"type": "boolean"
+				},
+				"info": {
+					"type": "string"
+				},
+				"page": {
+					"type": "integer"
+				},
+				"pageSize": {
+					"type": "integer"
+				},
+				"status": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"page",
+				"pageSize"
+			],
+			"type": "object"
+		},
+		"dto.ModelDownloaderSetting": {
+			"properties": {
+				"featuredModelsSync": {
+					"type": "string"
+				},
+				"hfEndpoint": {
+					"type": "string"
+				},
+				"hfToken": {
+					"type": "string"
+				},
+				"modelDir": {
+					"type": "string"
+				},
+				"modelScopeEndpoint": {
+					"type": "string"
+				},
+				"modelScopeToken": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"modelDir"
+			],
+			"type": "object"
+		},
+		"dto.ModelDownloaderSyncSetting": {
+			"properties": {
+				"value": {
+					"enum": [
+						"Enable",
+						"Disable"
+					],
+					"type": "string"
+				}
+			},
+			"required": [
+				"value"
+			],
+			"type": "object"
+		},
+		"dto.ModelFile": {
+			"properties": {
+				"name": {
+					"type": "string"
+				},
+				"size": {
+					"type": "integer"
+				},
+				"sizeFormatted": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.ModelInfo": {
+			"properties": {
+				"downloads": {
+					"type": "integer"
+				},
+				"files": {
+					"items": {
+						"$ref": "#/definitions/dto.ModelFile"
+					},
+					"type": "array"
+				},
+				"likes": {
+					"type": "integer"
+				},
+				"modelCard": {
+					"type": "string"
+				},
+				"name": {
+					"type": "string"
+				},
+				"repoID": {
+					"type": "string"
+				},
+				"size": {
+					"type": "integer"
+				},
+				"sizeFormatted": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.ModelInfoReq": {
+			"properties": {
+				"repoID": {
+					"type": "string"
+				},
+				"revision": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"repoID"
+			],
+			"type": "object"
+		},
+		"dto.ModelItem": {
+			"properties": {
+				"downloads": {
+					"type": "integer"
+				},
+				"likes": {
+					"type": "integer"
+				},
+				"name": {
+					"type": "string"
+				},
+				"repoID": {
+					"type": "string"
+				},
+				"size": {
+					"type": "integer"
+				},
+				"sizeFormatted": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.ModelSearch": {
+			"properties": {
+				"limit": {
+					"maximum": 100,
+					"minimum": 1,
+					"type": "integer"
+				},
+				"page": {
+					"minimum": 1,
+					"type": "integer"
+				},
+				"pageSize": {
+					"maximum": 100,
+					"minimum": 1,
+					"type": "integer"
+				},
+				"query": {
+					"type": "string"
+				},
+				"sort": {
+					"enum": [
+						"trending",
+						"downloads",
+						"updated",
+						"created",
+						"likes",
+						"most_params",
+						"least_params"
+					],
+					"type": "string"
+				}
+			},
 			"type": "object"
 		},
 		"dto.MongodbBind": {
@@ -39344,17 +42882,6 @@
 			},
 			"type": "object"
 		},
-		"dto.OllamaModelDropList": {
-			"properties": {
-				"id": {
-					"type": "integer"
-				},
-				"name": {
-					"type": "string"
-				}
-			},
-			"type": "object"
-		},
 		"dto.OllamaModelName": {
 			"properties": {
 				"name": {
@@ -39482,6 +43009,33 @@
 			},
 			"type": "object"
 		},
+		"dto.PageCompose": {
+			"properties": {
+				"excludeAppStore": {
+					"type": "boolean"
+				},
+				"info": {
+					"type": "string"
+				},
+				"order": {
+					"type": "string"
+				},
+				"orderBy": {
+					"type": "string"
+				},
+				"page": {
+					"type": "integer"
+				},
+				"pageSize": {
+					"type": "integer"
+				}
+			},
+			"required": [
+				"page",
+				"pageSize"
+			],
+			"type": "object"
+		},
 		"dto.PageContainer": {
 			"properties": {
 				"excludeAppStore": {
@@ -39504,6 +43058,7 @@
 				"orderBy": {
 					"enum": [
 						"name",
+						"imageName",
 						"createdAt",
 						"state"
 					],
@@ -39535,6 +43090,43 @@
 				"page",
 				"pageSize",
 				"state"
+			],
+			"type": "object"
+		},
+		"dto.PageContainerResource": {
+			"properties": {
+				"excludeAppStore": {
+					"type": "boolean"
+				},
+				"info": {
+					"type": "string"
+				},
+				"order": {
+					"enum": [
+						"null",
+						"ascending",
+						"descending"
+					],
+					"type": "string"
+				},
+				"orderBy": {
+					"enum": [
+						"name",
+						"driver",
+						"createdAt"
+					],
+					"type": "string"
+				},
+				"page": {
+					"type": "integer"
+				},
+				"pageSize": {
+					"type": "integer"
+				}
+			},
+			"required": [
+				"page",
+				"pageSize"
 			],
 			"type": "object"
 		},
@@ -39997,8 +43589,28 @@
 			},
 			"type": "object"
 		},
+		"dto.ProviderAccountTypeInfo": {
+			"properties": {
+				"apiTypes": {
+					"items": {
+						"$ref": "#/definitions/dto.ProviderAPIInfo"
+					},
+					"type": "array"
+				},
+				"key": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
 		"dto.ProviderInfo": {
 			"properties": {
+				"accountTypes": {
+					"items": {
+						"$ref": "#/definitions/dto.ProviderAccountTypeInfo"
+					},
+					"type": "array"
+				},
 				"apiTypes": {
 					"items": {
 						"$ref": "#/definitions/dto.ProviderAPIInfo"
@@ -41111,6 +44723,9 @@
 				"dockerSockPath": {
 					"type": "string"
 				},
+				"fileFavoriteProtection": {
+					"type": "string"
+				},
 				"fileRecycleBin": {
 					"type": "string"
 				},
@@ -41726,6 +45341,1244 @@
 			},
 			"type": "object"
 		},
+		"dto.VMCreate": {
+			"properties": {
+				"autoStart": {
+					"type": "boolean"
+				},
+				"bootOrder": {
+					"type": "string"
+				},
+				"cpu": {
+					"minimum": 1,
+					"type": "integer"
+				},
+				"description": {
+					"type": "string"
+				},
+				"diskBus": {
+					"enum": [
+						"sata",
+						"virtio"
+					],
+					"type": "string"
+				},
+				"diskPath": {
+					"type": "string"
+				},
+				"diskSize": {
+					"minimum": 1,
+					"type": "integer"
+				},
+				"imagePath": {
+					"type": "string"
+				},
+				"isoPaths": {
+					"items": {
+						"type": "string"
+					},
+					"type": "array"
+				},
+				"memory": {
+					"minimum": 1,
+					"type": "integer"
+				},
+				"name": {
+					"type": "string"
+				},
+				"network": {
+					"type": "string"
+				},
+				"osType": {
+					"enum": [
+						"windows",
+						"linux",
+						"other"
+					],
+					"type": "string"
+				},
+				"startAfterCreate": {
+					"type": "boolean"
+				},
+				"storagePool": {
+					"type": "string"
+				},
+				"taskID": {
+					"type": "string"
+				},
+				"templateID": {
+					"type": "integer"
+				}
+			},
+			"required": [
+				"cpu",
+				"diskSize",
+				"memory",
+				"name",
+				"network"
+			],
+			"type": "object"
+		},
+		"dto.VMDelete": {
+			"properties": {
+				"force": {
+					"type": "boolean"
+				},
+				"id": {
+					"type": "integer"
+				},
+				"taskID": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"id"
+			],
+			"type": "object"
+		},
+		"dto.VMDisk": {
+			"properties": {
+				"bus": {
+					"type": "string"
+				},
+				"capacity": {
+					"type": "integer"
+				},
+				"device": {
+					"type": "string"
+				},
+				"format": {
+					"type": "string"
+				},
+				"readOnly": {
+					"type": "boolean"
+				},
+				"resizeBlocked": {
+					"type": "string"
+				},
+				"shareable": {
+					"type": "boolean"
+				},
+				"source": {
+					"type": "string"
+				},
+				"target": {
+					"type": "string"
+				},
+				"type": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMDiskResize": {
+			"properties": {
+				"name": {
+					"type": "string"
+				},
+				"sizeGiB": {
+					"maximum": 8388607,
+					"minimum": 1,
+					"type": "integer"
+				},
+				"target": {
+					"type": "string"
+				},
+				"taskID": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"name",
+				"sizeGiB",
+				"target"
+			],
+			"type": "object"
+		},
+		"dto.VMDiskStats": {
+			"properties": {
+				"readBytes": {
+					"type": "integer"
+				},
+				"readReqs": {
+					"type": "integer"
+				},
+				"writeBytes": {
+					"type": "integer"
+				},
+				"writeReqs": {
+					"type": "integer"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMEnvironment": {
+			"properties": {
+				"arch": {
+					"type": "string"
+				},
+				"archSupported": {
+					"type": "boolean"
+				},
+				"helperExist": {
+					"type": "boolean"
+				},
+				"helperMessage": {
+					"type": "string"
+				},
+				"kvmExist": {
+					"type": "boolean"
+				},
+				"kvmMessage": {
+					"type": "string"
+				},
+				"libvirtActive": {
+					"type": "boolean"
+				},
+				"libvirtExist": {
+					"type": "boolean"
+				},
+				"libvirtMessage": {
+					"type": "string"
+				},
+				"ready": {
+					"type": "boolean"
+				},
+				"storageExist": {
+					"type": "boolean"
+				},
+				"storageMessage": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMGraphics": {
+			"properties": {
+				"listen": {
+					"type": "string"
+				},
+				"port": {
+					"type": "string"
+				},
+				"type": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMHealthCheckItem": {
+			"properties": {
+				"check": {
+					"type": "string"
+				},
+				"detail": {
+					"type": "string"
+				},
+				"fixCommand": {
+					"type": "string"
+				},
+				"level": {
+					"type": "string"
+				},
+				"params": {
+					"additionalProperties": {
+						"type": "string"
+					},
+					"type": "object"
+				},
+				"reason": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMHealthCheckResult": {
+			"properties": {
+				"fail": {
+					"type": "integer"
+				},
+				"items": {
+					"items": {
+						"$ref": "#/definitions/dto.VMHealthCheckItem"
+					},
+					"type": "array"
+				},
+				"pass": {
+					"type": "integer"
+				},
+				"warn": {
+					"type": "integer"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMInfo": {
+			"properties": {
+				"autoStart": {
+					"type": "boolean"
+				},
+				"bootOrder": {
+					"type": "string"
+				},
+				"cpu": {
+					"type": "integer"
+				},
+				"createTaskID": {
+					"type": "string"
+				},
+				"description": {
+					"type": "string"
+				},
+				"diskBus": {
+					"type": "string"
+				},
+				"diskPath": {
+					"type": "string"
+				},
+				"diskSize": {
+					"type": "integer"
+				},
+				"disks": {
+					"items": {
+						"$ref": "#/definitions/dto.VMDisk"
+					},
+					"type": "array"
+				},
+				"graphics": {
+					"$ref": "#/definitions/dto.VMGraphics"
+				},
+				"id": {
+					"type": "integer"
+				},
+				"imagePath": {
+					"type": "string"
+				},
+				"interfaces": {
+					"items": {
+						"$ref": "#/definitions/dto.VMInterface"
+					},
+					"type": "array"
+				},
+				"isoPaths": {
+					"items": {
+						"type": "string"
+					},
+					"type": "array"
+				},
+				"memory": {
+					"type": "integer"
+				},
+				"name": {
+					"type": "string"
+				},
+				"network": {
+					"type": "string"
+				},
+				"status": {
+					"type": "string"
+				},
+				"storagePool": {
+					"type": "string"
+				},
+				"taskID": {
+					"type": "string"
+				},
+				"uuid": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMInfoReq": {
+			"properties": {
+				"checkDisks": {
+					"type": "boolean"
+				},
+				"name": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"name"
+			],
+			"type": "object"
+		},
+		"dto.VMInterface": {
+			"properties": {
+				"ip": {
+					"type": "string"
+				},
+				"mac": {
+					"type": "string"
+				},
+				"model": {
+					"type": "string"
+				},
+				"source": {
+					"type": "string"
+				},
+				"type": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMIsoCreate": {
+			"properties": {
+				"description": {
+					"type": "string"
+				},
+				"name": {
+					"type": "string"
+				},
+				"path": {
+					"type": "string"
+				},
+				"type": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"name",
+				"path",
+				"type"
+			],
+			"type": "object"
+		},
+		"dto.VMIsoDelete": {
+			"properties": {
+				"deleteFile": {
+					"type": "boolean"
+				},
+				"id": {
+					"type": "integer"
+				}
+			},
+			"required": [
+				"id"
+			],
+			"type": "object"
+		},
+		"dto.VMIsoImportStart": {
+			"properties": {
+				"description": {
+					"type": "string"
+				},
+				"name": {
+					"type": "string"
+				},
+				"path": {
+					"type": "string"
+				},
+				"status": {
+					"enum": [
+						"uploading",
+						"downloading"
+					],
+					"type": "string"
+				},
+				"tempFileID": {
+					"type": "string"
+				},
+				"tempFileType": {
+					"enum": [
+						"upload",
+						"download"
+					],
+					"type": "string"
+				},
+				"type": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"name",
+				"path",
+				"status",
+				"type"
+			],
+			"type": "object"
+		},
+		"dto.VMIsoImportUpdate": {
+			"properties": {
+				"error": {
+					"type": "string"
+				},
+				"id": {
+					"type": "integer"
+				},
+				"status": {
+					"enum": [
+						"uploading",
+						"downloading",
+						"ready",
+						"failed"
+					],
+					"type": "string"
+				},
+				"tempFileID": {
+					"type": "string"
+				},
+				"tempFileType": {
+					"enum": [
+						"upload",
+						"download"
+					],
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"status"
+			],
+			"type": "object"
+		},
+		"dto.VMIsoInfo": {
+			"properties": {
+				"createdAt": {
+					"type": "string"
+				},
+				"description": {
+					"type": "string"
+				},
+				"error": {
+					"type": "string"
+				},
+				"id": {
+					"type": "integer"
+				},
+				"isExist": {
+					"type": "boolean"
+				},
+				"name": {
+					"type": "string"
+				},
+				"path": {
+					"type": "string"
+				},
+				"size": {
+					"type": "integer"
+				},
+				"status": {
+					"type": "string"
+				},
+				"tempFileID": {
+					"type": "string"
+				},
+				"tempFileType": {
+					"type": "string"
+				},
+				"type": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMIsoUpdate": {
+			"properties": {
+				"description": {
+					"type": "string"
+				},
+				"id": {
+					"type": "integer"
+				},
+				"name": {
+					"type": "string"
+				},
+				"path": {
+					"type": "string"
+				},
+				"type": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"name",
+				"path",
+				"type"
+			],
+			"type": "object"
+		},
+		"dto.VMMemoryStats": {
+			"properties": {
+				"actualKiB": {
+					"type": "integer"
+				},
+				"availableKiB": {
+					"type": "integer"
+				},
+				"rssKiB": {
+					"type": "integer"
+				},
+				"unusedKiB": {
+					"type": "integer"
+				},
+				"usableKiB": {
+					"type": "integer"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMNetworkBridgeItem": {
+			"properties": {
+				"description": {
+					"type": "string"
+				},
+				"name": {
+					"type": "string"
+				},
+				"recommended": {
+					"type": "boolean"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMNetworkCreate": {
+			"properties": {
+				"autoStart": {
+					"type": "boolean"
+				},
+				"bridgeName": {
+					"type": "string"
+				},
+				"cidr": {
+					"type": "string"
+				},
+				"description": {
+					"type": "string"
+				},
+				"dhcpEnd": {
+					"type": "string"
+				},
+				"dhcpStart": {
+					"type": "string"
+				},
+				"gateway": {
+					"type": "string"
+				},
+				"name": {
+					"type": "string"
+				},
+				"sourceInterface": {
+					"type": "string"
+				},
+				"type": {
+					"enum": [
+						"nat",
+						"bridge",
+						"macvtap"
+					],
+					"type": "string"
+				}
+			},
+			"required": [
+				"name",
+				"type"
+			],
+			"type": "object"
+		},
+		"dto.VMNetworkIPUsage": {
+			"properties": {
+				"ip": {
+					"type": "string"
+				},
+				"mac": {
+					"type": "string"
+				},
+				"source": {
+					"type": "string"
+				},
+				"vmName": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMNetworkInterfaceItem": {
+			"properties": {
+				"addresses": {
+					"items": {
+						"type": "string"
+					},
+					"type": "array"
+				},
+				"name": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMNetworkItem": {
+			"properties": {
+				"autoStart": {
+					"type": "boolean"
+				},
+				"bridgeName": {
+					"type": "string"
+				},
+				"cidr": {
+					"type": "string"
+				},
+				"createdAt": {
+					"type": "string"
+				},
+				"description": {
+					"type": "string"
+				},
+				"dhcpEnd": {
+					"type": "string"
+				},
+				"dhcpStart": {
+					"type": "string"
+				},
+				"error": {
+					"type": "string"
+				},
+				"gateway": {
+					"type": "string"
+				},
+				"id": {
+					"type": "integer"
+				},
+				"name": {
+					"type": "string"
+				},
+				"registered": {
+					"type": "boolean"
+				},
+				"sourceInterface": {
+					"type": "string"
+				},
+				"status": {
+					"type": "string"
+				},
+				"type": {
+					"type": "string"
+				},
+				"usedIPs": {
+					"items": {
+						"$ref": "#/definitions/dto.VMNetworkIPUsage"
+					},
+					"type": "array"
+				},
+				"vmCount": {
+					"type": "integer"
+				},
+				"vms": {
+					"items": {
+						"$ref": "#/definitions/dto.VMResourceRef"
+					},
+					"type": "array"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMNetworkStats": {
+			"properties": {
+				"rxBytes": {
+					"type": "integer"
+				},
+				"rxPackets": {
+					"type": "integer"
+				},
+				"txBytes": {
+					"type": "integer"
+				},
+				"txPackets": {
+					"type": "integer"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMNetworkUpdate": {
+			"properties": {
+				"autoStart": {
+					"type": "boolean"
+				},
+				"description": {
+					"type": "string"
+				},
+				"id": {
+					"type": "integer"
+				},
+				"status": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"id"
+			],
+			"type": "object"
+		},
+		"dto.VMOperate": {
+			"properties": {
+				"name": {
+					"type": "string"
+				},
+				"operate": {
+					"enum": [
+						"start",
+						"shutdown",
+						"reboot",
+						"destroy",
+						"suspend",
+						"resume"
+					],
+					"type": "string"
+				}
+			},
+			"required": [
+				"name",
+				"operate"
+			],
+			"type": "object"
+		},
+		"dto.VMOrphanClean": {
+			"properties": {
+				"items": {
+					"items": {
+						"$ref": "#/definitions/dto.VMOrphanItem"
+					},
+					"minItems": 1,
+					"type": "array"
+				}
+			},
+			"required": [
+				"items"
+			],
+			"type": "object"
+		},
+		"dto.VMOrphanItem": {
+			"properties": {
+				"modifiedAt": {
+					"type": "integer"
+				},
+				"path": {
+					"type": "string"
+				},
+				"size": {
+					"type": "integer"
+				},
+				"type": {
+					"enum": [
+						"orphan_domain_disk",
+						"orphan_snapshot",
+						"partial_file"
+					],
+					"type": "string"
+				}
+			},
+			"required": [
+				"path",
+				"type"
+			],
+			"type": "object"
+		},
+		"dto.VMRename": {
+			"properties": {
+				"name": {
+					"type": "string"
+				},
+				"newName": {
+					"type": "string"
+				},
+				"taskID": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"name",
+				"newName"
+			],
+			"type": "object"
+		},
+		"dto.VMReq": {
+			"properties": {
+				"name": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"name"
+			],
+			"type": "object"
+		},
+		"dto.VMResourceDelete": {
+			"properties": {
+				"force": {
+					"type": "boolean"
+				},
+				"id": {
+					"type": "integer"
+				}
+			},
+			"required": [
+				"id"
+			],
+			"type": "object"
+		},
+		"dto.VMResourceRef": {
+			"properties": {
+				"id": {
+					"type": "integer"
+				},
+				"name": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMSearchResult": {
+			"properties": {
+				"items": {},
+				"limit": {
+					"description": "Maximum VM count for the target node; 0 means unlimited.",
+					"type": "integer"
+				},
+				"total": {
+					"type": "integer"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMSnapshotInfo": {
+			"properties": {
+				"children": {
+					"type": "integer"
+				},
+				"createdAt": {
+					"type": "integer"
+				},
+				"current": {
+					"type": "boolean"
+				},
+				"description": {
+					"type": "string"
+				},
+				"name": {
+					"type": "string"
+				},
+				"parent": {
+					"type": "string"
+				},
+				"path": {
+					"type": "string"
+				},
+				"size": {
+					"type": "integer"
+				},
+				"state": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMSnapshotReq": {
+			"properties": {
+				"description": {
+					"type": "string"
+				},
+				"name": {
+					"type": "string"
+				},
+				"snapshotName": {
+					"type": "string"
+				},
+				"taskID": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"name",
+				"snapshotName"
+			],
+			"type": "object"
+		},
+		"dto.VMSnapshotSearch": {
+			"properties": {
+				"name": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"name"
+			],
+			"type": "object"
+		},
+		"dto.VMStats": {
+			"properties": {
+				"cpuTime": {
+					"type": "integer"
+				},
+				"disk": {
+					"$ref": "#/definitions/dto.VMDiskStats"
+				},
+				"memory": {
+					"$ref": "#/definitions/dto.VMMemoryStats"
+				},
+				"name": {
+					"type": "string"
+				},
+				"network": {
+					"$ref": "#/definitions/dto.VMNetworkStats"
+				},
+				"status": {
+					"type": "string"
+				},
+				"timestamp": {
+					"type": "integer"
+				},
+				"vcpu": {
+					"type": "integer"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMStorageCreate": {
+			"properties": {
+				"autoStart": {
+					"type": "boolean"
+				},
+				"description": {
+					"type": "string"
+				},
+				"name": {
+					"type": "string"
+				},
+				"path": {
+					"type": "string"
+				},
+				"type": {
+					"enum": [
+						"dir"
+					],
+					"type": "string"
+				}
+			},
+			"required": [
+				"name",
+				"path",
+				"type"
+			],
+			"type": "object"
+		},
+		"dto.VMStorageItem": {
+			"properties": {
+				"autoStart": {
+					"type": "boolean"
+				},
+				"available": {
+					"type": "integer"
+				},
+				"capacity": {
+					"type": "integer"
+				},
+				"createdAt": {
+					"type": "string"
+				},
+				"description": {
+					"type": "string"
+				},
+				"error": {
+					"type": "string"
+				},
+				"id": {
+					"type": "integer"
+				},
+				"name": {
+					"type": "string"
+				},
+				"path": {
+					"type": "string"
+				},
+				"status": {
+					"type": "string"
+				},
+				"type": {
+					"type": "string"
+				},
+				"vmCount": {
+					"type": "integer"
+				},
+				"vms": {
+					"items": {
+						"$ref": "#/definitions/dto.VMResourceRef"
+					},
+					"type": "array"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMStorageUpdate": {
+			"properties": {
+				"autoStart": {
+					"type": "boolean"
+				},
+				"description": {
+					"type": "string"
+				},
+				"id": {
+					"type": "integer"
+				},
+				"name": {
+					"type": "string"
+				},
+				"path": {
+					"type": "string"
+				},
+				"status": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"id"
+			],
+			"type": "object"
+		},
+		"dto.VMTaskResp": {
+			"properties": {
+				"taskID": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMTemplateCreate": {
+			"properties": {
+				"description": {
+					"type": "string"
+				},
+				"name": {
+					"type": "string"
+				},
+				"storagePool": {
+					"type": "string"
+				},
+				"taskID": {
+					"type": "string"
+				},
+				"templateName": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"name",
+				"templateName"
+			],
+			"type": "object"
+		},
+		"dto.VMTemplateDelete": {
+			"properties": {
+				"deleteDisk": {
+					"type": "boolean"
+				},
+				"id": {
+					"type": "integer"
+				},
+				"taskID": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"id"
+			],
+			"type": "object"
+		},
+		"dto.VMTemplateInfo": {
+			"properties": {
+				"bootOrder": {
+					"type": "string"
+				},
+				"cpu": {
+					"type": "integer"
+				},
+				"createdAt": {
+					"type": "string"
+				},
+				"description": {
+					"type": "string"
+				},
+				"diskBus": {
+					"type": "string"
+				},
+				"diskPath": {
+					"type": "string"
+				},
+				"diskSize": {
+					"type": "integer"
+				},
+				"id": {
+					"type": "integer"
+				},
+				"isExist": {
+					"type": "boolean"
+				},
+				"memory": {
+					"type": "integer"
+				},
+				"name": {
+					"type": "string"
+				},
+				"network": {
+					"type": "string"
+				},
+				"size": {
+					"type": "integer"
+				},
+				"sourceVM": {
+					"type": "string"
+				},
+				"storagePool": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.VMUpdate": {
+			"properties": {
+				"autoStart": {
+					"type": "boolean"
+				},
+				"bootOrder": {
+					"type": "string"
+				},
+				"cpu": {
+					"minimum": 1,
+					"type": "integer"
+				},
+				"description": {
+					"type": "string"
+				},
+				"isoPaths": {
+					"items": {
+						"type": "string"
+					},
+					"type": "array"
+				},
+				"memory": {
+					"minimum": 1,
+					"type": "integer"
+				},
+				"name": {
+					"type": "string"
+				},
+				"network": {
+					"type": "string"
+				},
+				"taskID": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"cpu",
+				"memory",
+				"name",
+				"network"
+			],
+			"type": "object"
+		},
 		"dto.VolumeCreate": {
 			"properties": {
 				"driver": {
@@ -41829,6 +46682,9 @@
 					"type": "boolean"
 				},
 				"isImmutable": {
+					"type": "boolean"
+				},
+				"isRegular": {
 					"type": "boolean"
 				},
 				"isSymlink": {
@@ -42996,6 +47852,9 @@
 				},
 				"taskID": {
 					"type": "string"
+				},
+				"feishuTransition": {
+					"$ref": "#/definitions/dto.AgentFeishuTransition"
 				}
 			},
 			"required": [
@@ -43636,6 +48495,17 @@
 			],
 			"type": "object"
 		},
+		"request.FileBackup": {
+			"properties": {
+				"path": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"path"
+			],
+			"type": "object"
+		},
 		"request.FileBatchDelete": {
 			"properties": {
 				"isDir": {
@@ -43779,6 +48649,11 @@
 			"properties": {
 				"dst": {
 					"type": "string"
+				},
+				"overwrite": {
+					"default": true,
+					"description": "Overwrite existing entries; defaults to true when omitted. False preserves existing entries and merges directories.",
+					"type": "boolean"
 				},
 				"path": {
 					"type": "string"
@@ -44214,6 +49089,10 @@
 		},
 		"request.FileShareCreate": {
 			"properties": {
+				"confirmedTargetPath": {
+					"description": "Required when the target preview returns a nonempty target path.",
+					"type": "string"
+				},
 				"expireMinutes": {
 					"maximum": 10080,
 					"minimum": 0,
@@ -45757,164 +50636,6 @@
 			],
 			"type": "object"
 		},
-		"request.TensorRTLLMCreate": {
-			"properties": {
-				"command": {
-					"type": "string"
-				},
-				"containerName": {
-					"type": "string"
-				},
-				"environments": {
-					"items": {
-						"$ref": "#/definitions/request.Environment"
-					},
-					"type": "array"
-				},
-				"exposedPorts": {
-					"items": {
-						"$ref": "#/definitions/request.ExposedPort"
-					},
-					"type": "array"
-				},
-				"image": {
-					"type": "string"
-				},
-				"modelDir": {
-					"type": "string"
-				},
-				"modelSpeedup": {
-					"type": "boolean"
-				},
-				"modelType": {
-					"type": "string"
-				},
-				"name": {
-					"type": "string"
-				},
-				"version": {
-					"type": "string"
-				},
-				"volumes": {
-					"items": {
-						"$ref": "#/definitions/request.Volume"
-					},
-					"type": "array"
-				}
-			},
-			"required": [
-				"command",
-				"containerName",
-				"image",
-				"modelDir",
-				"name",
-				"version"
-			],
-			"type": "object"
-		},
-		"request.TensorRTLLMDelete": {
-			"properties": {
-				"id": {
-					"type": "integer"
-				}
-			},
-			"required": [
-				"id"
-			],
-			"type": "object"
-		},
-		"request.TensorRTLLMOperate": {
-			"properties": {
-				"id": {
-					"type": "integer"
-				},
-				"operate": {
-					"type": "string"
-				}
-			},
-			"required": [
-				"id",
-				"operate"
-			],
-			"type": "object"
-		},
-		"request.TensorRTLLMSearch": {
-			"properties": {
-				"name": {
-					"type": "string"
-				},
-				"page": {
-					"type": "integer"
-				},
-				"pageSize": {
-					"type": "integer"
-				}
-			},
-			"required": [
-				"page",
-				"pageSize"
-			],
-			"type": "object"
-		},
-		"request.TensorRTLLMUpdate": {
-			"properties": {
-				"command": {
-					"type": "string"
-				},
-				"containerName": {
-					"type": "string"
-				},
-				"environments": {
-					"items": {
-						"$ref": "#/definitions/request.Environment"
-					},
-					"type": "array"
-				},
-				"exposedPorts": {
-					"items": {
-						"$ref": "#/definitions/request.ExposedPort"
-					},
-					"type": "array"
-				},
-				"id": {
-					"type": "integer"
-				},
-				"image": {
-					"type": "string"
-				},
-				"modelDir": {
-					"type": "string"
-				},
-				"modelSpeedup": {
-					"type": "boolean"
-				},
-				"modelType": {
-					"type": "string"
-				},
-				"name": {
-					"type": "string"
-				},
-				"version": {
-					"type": "string"
-				},
-				"volumes": {
-					"items": {
-						"$ref": "#/definitions/request.Volume"
-					},
-					"type": "array"
-				}
-			},
-			"required": [
-				"command",
-				"containerName",
-				"id",
-				"image",
-				"modelDir",
-				"name",
-				"version"
-			],
-			"type": "object"
-		},
 		"request.Volume": {
 			"properties": {
 				"mode": {
@@ -47172,7 +51893,7 @@
 						"createdAt",
 						"expire_date",
 						"created_at",
-						"favorite"
+						"sort_order"
 					],
 					"type": "string"
 				},
@@ -47387,6 +52108,23 @@
 			],
 			"type": "object"
 		},
+		"request.AppUpdateVersion": {
+			"properties": {
+				"appInstallID": {
+					"type": "integer"
+				},
+				"loadCompose": {
+					"type": "boolean"
+				},
+				"updateVersion": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"appInstallID"
+			],
+			"type": "object"
+		},
 		"response.AppConfig": {
 			"properties": {
 				"advanced": {
@@ -47401,6 +52139,9 @@
 				"cpuQuota": {
 					"type": "number"
 				},
+				"currentTemplateUnavailable": {
+					"type": "boolean"
+				},
 				"dockerCompose": {
 					"type": "string"
 				},
@@ -47411,6 +52152,9 @@
 					"type": "boolean"
 				},
 				"hostMode": {
+					"type": "boolean"
+				},
+				"isEdit": {
 					"type": "boolean"
 				},
 				"memoryLimit": {
@@ -47672,6 +52416,9 @@
 				},
 				"gpuSupport": {
 					"type": "boolean"
+				},
+				"icon": {
+					"type": "string"
 				},
 				"id": {
 					"type": "integer"
@@ -48183,6 +52930,9 @@
 				"isImmutable": {
 					"type": "boolean"
 				},
+				"isRegular": {
+					"type": "boolean"
+				},
 				"isSymlink": {
 					"type": "boolean"
 				},
@@ -48296,6 +53046,9 @@
 				},
 				"permanent": {
 					"type": "boolean"
+				},
+				"targetPath": {
+					"type": "string"
 				}
 			},
 			"type": "object"
@@ -48313,6 +53066,14 @@
 				},
 				"permanent": {
 					"type": "boolean"
+				}
+			},
+			"type": "object"
+		},
+		"response.FileShareTarget": {
+			"properties": {
+				"targetPath": {
+					"type": "string"
 				}
 			},
 			"type": "object"
@@ -49687,6 +54448,324 @@
 				},
 				"variableValues": {
 					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.HostNetworkAddress": {
+			"properties": {
+				"address": {
+					"type": "string"
+				},
+				"applied": {
+					"type": "boolean"
+				},
+				"editable": {
+					"type": "boolean"
+				},
+				"family": {
+					"type": "string"
+				},
+				"managed": {
+					"type": "boolean"
+				},
+				"reason": {
+					"type": "string"
+				},
+				"scope": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.HostNetworkAddressChange": {
+			"properties": {
+				"address": {
+					"type": "string"
+				},
+				"confirmation": {
+					"type": "string"
+				},
+				"interface": {
+					"maxLength": 15,
+					"type": "string"
+				},
+				"previousAddress": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"address",
+				"interface",
+				"confirmation"
+			],
+			"type": "object"
+		},
+		"dto.HostNetworkAddressRequest": {
+			"properties": {
+				"address": {
+					"type": "string"
+				},
+				"interface": {
+					"maxLength": 15,
+					"type": "string"
+				}
+			},
+			"required": [
+				"address",
+				"interface"
+			],
+			"type": "object"
+		},
+		"dto.HostNetworkInterface": {
+			"properties": {
+				"addresses": {
+					"items": {
+						"$ref": "#/definitions/dto.HostNetworkAddress"
+					},
+					"type": "array"
+				},
+				"backend": {
+					"type": "string"
+				},
+				"flags": {
+					"items": {
+						"type": "string"
+					},
+					"type": "array"
+				},
+				"index": {
+					"type": "integer"
+				},
+				"linkState": {
+					"type": "string"
+				},
+				"mac": {
+					"type": "string"
+				},
+				"mtu": {
+					"type": "integer"
+				},
+				"name": {
+					"type": "string"
+				},
+				"reason": {
+					"type": "string"
+				},
+				"state": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"dto.HostNetworkOverview": {
+			"type": "object",
+			"properties": {
+				"persistence": {
+					"$ref": "#/definitions/dto.HostNetworkPersistence"
+				},
+				"interfaces": {
+					"type": "array",
+					"items": {
+						"$ref": "#/definitions/dto.HostNetworkInterface"
+					}
+				},
+				"routes": {
+					"type": "array",
+					"items": {
+						"$ref": "#/definitions/dto.HostNetworkRoute"
+					}
+				}
+			}
+		},
+		"dto.HostNetworkPersistence": {
+			"properties": {
+				"os": {
+					"type": "string"
+				},
+				"reason": {
+					"type": "string"
+				},
+				"supported": {
+					"type": "boolean"
+				}
+			},
+			"type": "object"
+		},
+		"dto.HostNetworkRouteChange": {
+			"properties": {
+				"applied": {
+					"type": "boolean"
+				},
+				"confirmation": {
+					"type": "string"
+				},
+				"destination": {
+					"type": "string"
+				},
+				"editable": {
+					"type": "boolean"
+				},
+				"family": {
+					"enum": [
+						"IPv4",
+						"IPv6"
+					],
+					"type": "string"
+				},
+				"gateway": {
+					"type": "string"
+				},
+				"interface": {
+					"maxLength": 15,
+					"type": "string"
+				},
+				"managed": {
+					"type": "boolean"
+				},
+				"metric": {
+					"type": "integer"
+				},
+				"nextHops": {
+					"items": {
+						"$ref": "#/definitions/dto.HostNetworkRouteNextHop"
+					},
+					"type": "array"
+				},
+				"previous": {
+					"$ref": "#/definitions/dto.HostNetworkRoute"
+				},
+				"protocol": {
+					"type": "string"
+				},
+				"readOnly": {
+					"type": "boolean"
+				},
+				"reason": {
+					"type": "string"
+				},
+				"scope": {
+					"type": "string"
+				},
+				"source": {
+					"type": "string"
+				},
+				"table": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"destination",
+				"family",
+				"confirmation"
+			],
+			"type": "object"
+		},
+		"dto.HostNetworkRoute": {
+			"properties": {
+				"applied": {
+					"type": "boolean"
+				},
+				"destination": {
+					"type": "string"
+				},
+				"editable": {
+					"type": "boolean"
+				},
+				"family": {
+					"enum": [
+						"IPv4",
+						"IPv6"
+					],
+					"type": "string"
+				},
+				"gateway": {
+					"type": "string"
+				},
+				"interface": {
+					"maxLength": 15,
+					"type": "string"
+				},
+				"managed": {
+					"type": "boolean"
+				},
+				"metric": {
+					"type": "integer"
+				},
+				"nextHops": {
+					"items": {
+						"$ref": "#/definitions/dto.HostNetworkRouteNextHop"
+					},
+					"type": "array"
+				},
+				"protocol": {
+					"type": "string"
+				},
+				"readOnly": {
+					"type": "boolean"
+				},
+				"reason": {
+					"type": "string"
+				},
+				"scope": {
+					"type": "string"
+				},
+				"source": {
+					"type": "string"
+				},
+				"table": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"destination",
+				"family"
+			],
+			"type": "object"
+		},
+		"dto.HostNetworkRouteBatchCheck": {
+			"properties": {
+				"routes": {
+					"items": {
+						"$ref": "#/definitions/dto.HostNetworkRoute"
+					},
+					"maxItems": 16,
+					"minItems": 1,
+					"type": "array"
+				}
+			},
+			"required": [
+				"routes"
+			],
+			"type": "object"
+		},
+		"dto.HostNetworkRouteCheck": {
+			"properties": {
+				"failed": {
+					"type": "boolean"
+				},
+				"message": {
+					"type": "string"
+				},
+				"reachable": {
+					"type": "boolean"
+				},
+				"skipped": {
+					"type": "boolean"
+				}
+			},
+			"type": "object"
+		},
+		"dto.HostNetworkRouteNextHop": {
+			"properties": {
+				"gateway": {
+					"type": "string"
+				},
+				"interface": {
+					"type": "string"
+				},
+				"weight": {
+					"type": "integer"
 				}
 			},
 			"type": "object"

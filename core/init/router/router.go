@@ -18,6 +18,7 @@ import (
 	"github.com/1Panel-dev/1Panel/core/init/swagger"
 	"github.com/1Panel-dev/1Panel/core/middleware"
 	rou "github.com/1Panel-dev/1Panel/core/router"
+	"github.com/1Panel-dev/1Panel/core/utils/mcpapi"
 	"github.com/1Panel-dev/1Panel/core/utils/security"
 	"github.com/1Panel-dev/1Panel/core/utils/xpack"
 	"github.com/gin-contrib/gzip"
@@ -58,7 +59,7 @@ func setWebStatic(rootRouter *gin.RouterGroup) {
 		if !security.CheckSecurity(c) {
 			return
 		}
-		entrance = authService.GetSecurityEntrance()
+		entrance := authService.GetSecurityEntrance()
 		if entrance != "" {
 			appauth.SetSecurityEntranceCookie(c, entrance)
 		}
@@ -69,9 +70,14 @@ func setWebStatic(rootRouter *gin.RouterGroup) {
 
 func Routers() *gin.Engine {
 	Router = gin.New()
+	_ = Router.SetTrustedProxies(nil)
+	Router.Use(middleware.AuditClientIP())
+	Router.Use(middleware.MCPErrorMetadata())
+	Router.Use(middleware.MCPTokenBoundary())
+	Router.Use(middleware.MCPAPIIdentity())
 	Router.Use(i18n.UseI18n())
-	Router.Use(middleware.WhiteAllow())
-	Router.Use(middleware.BindDomain())
+	Router.Use(middleware.WhiteAllow(middleware.MCPSourcePolicy()))
+	Router.Use(middleware.BindDomain(middleware.MCPDomainPolicy))
 
 	swaggerRouter := Router.Group("1panel")
 	docs.SwaggerInfo.BasePath = "/api/v2"
@@ -85,16 +91,18 @@ func Routers() *gin.Engine {
 	if global.CONF.Base.IsDemo {
 		Router.Use(middleware.DemoHandle())
 	}
+	registerMCPTransport(Router)
 
 	Router.Use(middleware.FrontendFallback())
 	Router.Use(middleware.WebSocketOriginGuard())
-	Router.Use(middleware.OperationLog())
 	Router.Use(middleware.GlobalLoading())
 	Router.Use(xpack.AuthProvider.CoreAPIAuthMiddleware())
+	Router.Use(middleware.LimitLanguageBody)
+	Router.Use(middleware.OperationLog(middleware.MCPLogPolicy))
 	Router.Use(middleware.PasswordExpired())
 	Router.Use(middleware.CSRFTokenGuard())
 	Router.Use(xpack.AuthProvider.CoreRBACMiddlewares()...)
-	Router.Use(Proxy())
+	Router.Use(Proxy(panelMCPTaskProxyPolicy(), opsReportProxyPolicy()))
 
 	PrivateGroup := Router.Group("/api/v2/core")
 	PrivateGroup.Use(middleware.SetPasswordPublicKey())
@@ -109,6 +117,7 @@ func Routers() *gin.Engine {
 		security.HandleNotSecurity(c, "")
 	})
 
+	mcpapi.SetHandler(Router)
 	return Router
 }
 

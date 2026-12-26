@@ -13,7 +13,11 @@
                 </el-button>
             </template>
             <template #rightToolBar>
-                <TableSearch @search="search()" v-model:searchName="searchName" />
+                <TableSearch
+                    :placeholder="$t('commons.search.nameOrDescription')"
+                    @search="search()"
+                    v-model:searchName="searchName"
+                />
                 <TableRefresh @search="search()" />
                 <TableSetting title="snapshot-refresh" ref="timerRef" @search="search()" />
             </template>
@@ -21,6 +25,7 @@
                 <ComplexTable
                     :selection-context="() => [searchName]"
                     row-key="id"
+                    :cache-pagination="false"
                     :pagination-config="paginationConfig"
                     v-model:selects="selects"
                     :data="data"
@@ -135,7 +140,7 @@
                                     {{ $t('commons.button.recover') }}{{ $t('commons.status.error') }}
                                 </el-button>
                                 <el-button
-                                    v-if="row.recoverStatus === 'Failed'"
+                                    v-if="canRestore && row.recoverStatus === 'Failed'"
                                     type="danger"
                                     class="retry"
                                     icon="Warning"
@@ -158,20 +163,22 @@
                                 <el-button
                                     link
                                     v-if="row.rollbackStatus === 'Failed'"
+                                    :disabled="!canRestore"
+                                    :title="row.rollbackMessage"
                                     @click="reRollback(row)"
                                     type="danger"
                                 >
                                     {{ $t('setting.rollback') }}{{ $t('commons.status.error') }}
                                 </el-button>
                                 <el-button
-                                    v-if="row.rollbackStatus === 'Failed'"
+                                    v-if="canRestore && row.rollbackStatus === 'Failed'"
                                     icon="Warning"
                                     class="retry"
                                     type="danger"
                                     link
                                     @click="reRollback(row)"
                                 />
-                                <el-button link v-if="row.recoverStatus === 'Success'" type="success">
+                                <el-button link v-if="row.rollbackStatus === 'Success'" type="success">
                                     {{ $t('setting.rollback') }}{{ $t('commons.status.success') }}
                                 </el-button>
                             </div>
@@ -220,7 +227,7 @@
             </template>
         </OpDialog>
         <TaskLog ref="taskLogRef" width="70%" @close="search()" />
-        <SnapRecover ref="recoverRef" @search="search" />
+        <SnapRecover v-if="canRestore" ref="recoverRef" @search="search" />
     </div>
 </template>
 
@@ -233,7 +240,8 @@ import {
     snapshotRollback,
     updateSnapshotDescription,
 } from '@/api/modules/setting';
-import { toRef, onMounted, reactive, ref } from 'vue';
+import { computed, toRef, onMounted, reactive, ref } from 'vue';
+import { usePlatform } from '@/composables/usePlatform';
 import { computeSize } from '@/utils/size';
 import { dateFormat } from '@/utils/date';
 import { newUUID } from '@/utils/id';
@@ -249,6 +257,8 @@ import { MsgError, MsgSuccess } from '@/utils/message';
 import { loadOsInfo } from '@/api/modules/dashboard';
 import { loadRecordSize } from '@/api/modules/backup';
 
+const { supports } = usePlatform();
+const canRestore = computed(() => supports('snapshotRestore'));
 const loading = ref(false);
 const data = ref();
 const selects = ref<any>([]);
@@ -321,6 +331,7 @@ const reRollback = (row: any) => {
         cancelButtonText: i18n.global.t('commons.button.cancel'),
         type: 'error',
     }).then(async () => {
+        if (!canRestore.value) return;
         let param = {
             id: row.id,
             taskID: newUUID(),
@@ -370,7 +381,7 @@ const onRecover = async (row: any) => {
                 status: row.recoverStatus,
                 message: row.recoverMessage,
             };
-            recoverRef.value.acceptParams(params);
+            recoverRef.value?.acceptParams(params);
         })
         .catch(() => {
             loading.value = false;
@@ -422,7 +433,7 @@ const buttons = [
             onRecover(row);
         },
         disabled: (row: any) => {
-            return !(row.status === 'Success');
+            return !canRestore.value || row.status !== 'Success';
         },
     },
     {

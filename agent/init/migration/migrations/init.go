@@ -16,6 +16,7 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/app/dto/request"
 	"github.com/1Panel-dev/1Panel/agent/app/model"
 	providercatalog "github.com/1Panel-dev/1Panel/agent/app/provider"
+	"github.com/1Panel-dev/1Panel/agent/app/repo"
 	"github.com/1Panel-dev/1Panel/agent/app/service"
 	"github.com/1Panel-dev/1Panel/agent/constant"
 	"github.com/1Panel-dev/1Panel/agent/global"
@@ -270,6 +271,10 @@ var InitPHPExtensions = &gormigrate.Migration{
 				Extensions: "curl,gd,pdo_mysql,mysqli,bz2,exif,yaf,imap",
 			},
 			{
+				Name:       "PbootCMS",
+				Extensions: "gd,imagick,mysqli,pdo_mysql,mbstring,curl,opcache,zip",
+			},
+			{
 				Name:       "SeaCMS",
 				Extensions: "mysqli,pdo_mysql,gd,curl",
 			},
@@ -407,7 +412,7 @@ var InitAlertConfig = &gormigrate.Migration{
 				Type:       "common",
 				Title:      "xpack.alert.commonConfig",
 				Status:     "Enable",
-				Config:     `{"isOffline":"Disable","alertSendTimeRange":{"noticeAlert":{"sendTimeRange":"08:00:00 - 23:59:59","type":["ssl","siteEndTime","panelPwdEndTime","panelUpdate"]},"resourceAlert":{"sendTimeRange":"00:00:00 - 23:59:59","type":["clams","cronJob","cpu","memory","load","disk"]}}}`,
+				Config:     migrationutils.DefaultCommonAlertConfig,
 				CreateUser: "system",
 				UpdateUser: "system",
 			},
@@ -536,6 +541,11 @@ var AddAlertTaskDeliveryLogID = &gormigrate.Migration{
 	Migrate: func(tx *gorm.DB) error {
 		return tx.AutoMigrate(&model.AlertTask{})
 	},
+}
+
+var AddAppUpdateAlertTimeRange = &gormigrate.Migration{
+	ID:      "20261223-add-app-update-alert-time-range",
+	Migrate: migrationutils.MigrateAppUpdateAlertTimeRange,
 }
 
 func migrateAlertConfigUIDAndSecret(tx *gorm.DB) error {
@@ -820,7 +830,10 @@ var InitLocalSSHConn = &gormigrate.Migration{
 			itemPath = path.Join(currentInfo.HomeDir, ".ssh/id_ed25519_1panel")
 		}
 		if _, err := os.Stat(itemPath); err != nil {
-			_ = service.NewISSHService().CreateRootCert(dto.RootCertOperate{EncryptionMode: "ed25519", Name: "id_ed25519_1panel", Description: "1Panel Terminal"})
+			if err := service.NewISSHService().CreateRootCert(dto.RootCertOperate{Mode: "generate", EncryptionMode: "ed25519", Name: "id_ed25519_1panel", Description: "1Panel Terminal"}); err != nil {
+				global.LOG.Errorf("initialize local SSH key failed: %v", err)
+				return nil
+			}
 		}
 		privateKey, _ := os.ReadFile(itemPath)
 		connWithKey := ssh.ConnInfo{
@@ -830,9 +843,11 @@ var InitLocalSSHConn = &gormigrate.Migration{
 			AuthMode:   "key",
 			PrivateKey: privateKey,
 		}
-		if _, err := ssh.NewClient(connWithKey); err != nil {
+		client, err := ssh.NewClient(connWithKey)
+		if err != nil {
 			return nil
 		}
+		defer client.Close()
 		var conn model.LocalConnInfo
 		_ = copier.Copy(&conn, &connWithKey)
 		conn.PrivateKey = string(privateKey)
@@ -980,13 +995,6 @@ var UpdateWebsiteSSLAddColumn = &gormigrate.Migration{
 	},
 }
 
-var AddTensorRTLLMModel = &gormigrate.Migration{
-	ID: "20251018-add-tensorrt-llm-model",
-	Migrate: func(tx *gorm.DB) error {
-		return tx.AutoMigrate(&model.TensorRTLLM{})
-	},
-}
-
 var UpdateMonitorInterval = &gormigrate.Migration{
 	ID: "20251026-update-monitor-interval",
 	Migrate: func(tx *gorm.DB) error {
@@ -1025,18 +1033,16 @@ var UpdateCronJob = &gormigrate.Migration{
 	},
 }
 
-var UpdateTensorrtLLM = &gormigrate.Migration{
-	ID: "20251110-update-tensorrt-llm",
-	Migrate: func(tx *gorm.DB) error {
-		return tx.AutoMigrate(&model.TensorRTLLM{})
-	},
-}
-
 var AddCommonDescription = &gormigrate.Migration{
 	ID: "20251117-add-common-description",
 	Migrate: func(tx *gorm.DB) error {
 		return tx.AutoMigrate(&model.CommonDescription{})
 	},
+}
+
+var RegisterPgvectorDatabases = &gormigrate.Migration{
+	ID:      "20261210-register-pgvector-databases",
+	Migrate: repo.RegisterPgvectorDatabases,
 }
 
 var UpdateDatabase = &gormigrate.Migration{
@@ -1246,6 +1252,9 @@ var NormalizeAgentAccountVerifiedStatus = &gormigrate.Migration{
 	Migrate: func(tx *gorm.DB) error {
 		if err := tx.AutoMigrate(&model.AgentAccount{}); err != nil {
 			return err
+		}
+		if !tx.Migrator().HasColumn(&model.AgentAccount{}, "verified") {
+			return nil
 		}
 		return tx.Model(&model.AgentAccount{}).
 			Where("provider IN ?", []string{"custom", "ollama", "kimi-coding"}).
@@ -1854,13 +1863,6 @@ var AddAcceleratorMetrics = &gormigrate.Migration{
 	},
 }
 
-var AddVLLMMonitor = &gormigrate.Migration{
-	ID: "20260928-vllm-monitor",
-	Migrate: func(tx *gorm.DB) error {
-		return global.VLLMMonitorDB.AutoMigrate(&model.MonitorVLLM{})
-	},
-}
-
 var AddMonitorSettings = &gormigrate.Migration{
 	ID: "20260929-monitor-settings",
 	Migrate: func(tx *gorm.DB) error {
@@ -1869,27 +1871,11 @@ var AddMonitorSettings = &gormigrate.Migration{
 			if err := tx.Where("key = ?", key).First(&setting).Error; err != nil {
 				return err
 			}
-			for _, prefix := range []string{"GPU", "VLLM"} {
-				if err := tx.Where("key = ?", prefix+key).FirstOrCreate(&model.Setting{Key: prefix + key, Value: setting.Value}).Error; err != nil {
-					return err
-				}
+			if err := tx.Where("key = ?", "GPU"+key).FirstOrCreate(&model.Setting{Key: "GPU" + key, Value: setting.Value}).Error; err != nil {
+				return err
 			}
 		}
 		return nil
-	},
-}
-
-var AddVLLMRequestMetrics = &gormigrate.Migration{
-	ID: "20261010-vllm-request-metrics",
-	Migrate: func(tx *gorm.DB) error {
-		return global.VLLMMonitorDB.AutoMigrate(&model.MonitorVLLM{})
-	},
-}
-
-var AddVLLMSampleInterval = &gormigrate.Migration{
-	ID: "20261016-vllm-sample-interval",
-	Migrate: func(tx *gorm.DB) error {
-		return global.VLLMMonitorDB.AutoMigrate(&model.MonitorVLLM{})
 	},
 }
 
@@ -1897,5 +1883,206 @@ var AddQuickDirectory = &gormigrate.Migration{
 	ID: "20261016-add-quick-directory",
 	Migrate: func(tx *gorm.DB) error {
 		return tx.AutoMigrate(&model.QuickDirectory{})
+	},
+}
+
+var AddLocalModelAccountLink = &gormigrate.Migration{
+	ID: "20261023-add-local-model-account-link",
+	Migrate: func(tx *gorm.DB) error {
+		return tx.AutoMigrate(&model.AgentAccount{})
+	},
+}
+
+var AddOllamaModelAccountSync = &gormigrate.Migration{
+	ID: "20261026-add-ollama-model-account-sync",
+	Migrate: func(tx *gorm.DB) error {
+		if err := tx.AutoMigrate(&model.AppInstall{}); err != nil {
+			return err
+		}
+		var accounts []model.AgentAccount
+		if err := tx.Where("provider = ? AND app_install_id > 0", "ollama").Find(&accounts).Error; err != nil {
+			return err
+		}
+		for _, account := range accounts {
+			var install model.AppInstall
+			if err := tx.Preload("App").First(&install, account.AppInstallID).Error; err != nil {
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					continue
+				}
+				return err
+			}
+			if install.App.Key != "ollama" {
+				continue
+			}
+			addressType := "custom"
+			if strings.TrimRight(account.BaseURL, "/") == fmt.Sprintf("http://%s:11434/v1", install.ContainerName) {
+				addressType = "container"
+			}
+			if err := tx.Model(&model.AppInstall{}).Where("id = ?", account.AppInstallID).Updates(map[string]interface{}{
+				"sync_model_account":          true,
+				"model_account_base_url_type": addressType,
+				"model_account_base_url":      account.BaseURL,
+			}).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	},
+}
+
+var AddModelQuickJump = &gormigrate.Migration{
+	ID: "20261030-add-model-quick-jump",
+	Migrate: func(tx *gorm.DB) error {
+		return tx.Where("name = ?", "ModelServices").FirstOrCreate(&model.QuickJump{
+			Name:      "ModelServices",
+			Title:     "aiTools.model.model",
+			Recommend: 0,
+			IsShow:    true,
+			Router:    "/ai/model",
+		}).Error
+	},
+}
+
+var UpdateModelServicesQuickJumpRouter = &gormigrate.Migration{
+	ID: "20261105-update-model-services-quick-jump-router",
+	Migrate: func(tx *gorm.DB) error {
+		return tx.Model(&model.QuickJump{}).
+			Where("name = ? AND router IN ?", "ModelServices", []string{"/ai/model", "/ai/model/account"}).
+			Update("router", "/ai/model-services").Error
+	},
+}
+
+var AddAgentAccountVerificationResult = &gormigrate.Migration{
+	ID: "20261106-add-agent-account-verification-settings",
+	Migrate: func(tx *gorm.DB) error {
+		if err := tx.AutoMigrate(&model.AgentAccount{}); err != nil {
+			return err
+		}
+		return tx.Model(&model.AgentAccount{}).Where("validate_availability IS NULL").Update("validate_availability", true).Error
+	},
+}
+
+var AddGPUGroup = &gormigrate.Migration{
+	ID: "20261108-add-gpu-groups",
+	Migrate: func(tx *gorm.DB) error {
+		return tx.AutoMigrate(&model.GPUGroup{})
+	},
+}
+
+var AddCronjobURLItems = &gormigrate.Migration{
+	ID: "20261109-cronjob-url-items",
+	Migrate: func(tx *gorm.DB) error {
+		if tx.Migrator().HasColumn(&model.Cronjob{}, "URLItemsJSON") {
+			return nil
+		}
+		return tx.Migrator().AddColumn(&model.Cronjob{}, "URLItemsJSON")
+	},
+}
+
+var AddAgentAccountStatus = &gormigrate.Migration{
+	ID: "20261116-add-agent-account-status",
+	Migrate: func(tx *gorm.DB) error {
+		if err := tx.AutoMigrate(&model.AgentAccount{}); err != nil {
+			return err
+		}
+		if err := tx.Model(&model.AgentAccount{}).Where("status IS NULL OR status = ?", "").Update("status", constant.StatusPending).Error; err != nil {
+			return err
+		}
+		if tx.Migrator().HasColumn(&model.AgentAccount{}, "verified") {
+			if err := tx.Model(&model.AgentAccount{}).Where("verified = ?", true).Update("status", constant.StatusSuccess).Error; err != nil {
+				return err
+			}
+		}
+		if tx.Migrator().HasColumn(&model.AgentAccount{}, "verify_error") {
+			if err := tx.Model(&model.AgentAccount{}).Where("verify_error <> ?", "").Update("status", constant.StatusFailed).Error; err != nil {
+				return err
+			}
+		}
+		if tx.Migrator().HasColumn(&model.AgentAccount{}, "verifying") {
+			return tx.Model(&model.AgentAccount{}).Where("verifying = ?", true).Update("status", constant.StatusWaiting).Error
+		}
+		return nil
+	},
+}
+
+var AddSSLSyncDir = &gormigrate.Migration{
+	ID: "20261124-add-ssl-sync-dir",
+	Migrate: func(db *gorm.DB) error {
+		if db.Migrator().HasColumn(&model.WebsiteSSL{}, "SyncDir") {
+			return nil
+		}
+		return db.Migrator().AddColumn(&model.WebsiteSSL{}, "SyncDir")
+	},
+}
+
+var AddOllamaModelDescription = &gormigrate.Migration{
+	ID: "20261126-add-ollama-model-description",
+	Migrate: func(tx *gorm.DB) error {
+		return tx.AutoMigrate(&model.OllamaModel{})
+	},
+}
+
+var AddWebsiteSortOrder = &gormigrate.Migration{
+	ID: "20261205-add-website-sort-order",
+	Migrate: func(tx *gorm.DB) error {
+		if err := tx.AutoMigrate(&model.Website{}); err != nil {
+			return err
+		}
+		if err := tx.Model(&model.Website{}).Where("favorite IS NULL").UpdateColumn("favorite", false).Error; err != nil {
+			return err
+		}
+		var websites []model.Website
+		if err := tx.Select("id", "favorite", "created_at").
+			Order("favorite DESC, created_at DESC, id DESC").
+			Find(&websites).Error; err != nil {
+			return err
+		}
+		for index, website := range websites {
+			if err := tx.Model(&model.Website{}).
+				Where("id = ?", website.ID).
+				UpdateColumn("sort_order", index).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	},
+}
+
+var AddAppInstallRestorePending = &gormigrate.Migration{
+	ID: "20261207-add-app-install-restore-pending",
+	Migrate: func(tx *gorm.DB) error {
+		migrator := tx.Migrator()
+		if migrator.HasColumn(&model.AppInstall{}, "RestorePending") {
+			return nil
+		}
+		return migrator.AddColumn(&model.AppInstall{}, "RestorePending")
+	},
+}
+
+var AddCronjobSkippedCount = &gormigrate.Migration{
+	ID: "20261208-add-cronjob-skipped-count",
+	Migrate: func(tx *gorm.DB) error {
+		return tx.AutoMigrate(&model.JobRecords{})
+	},
+}
+
+var AddFileShareTargetPath = &gormigrate.Migration{
+	ID: "20261209-add-file-share-target-path",
+	Migrate: func(tx *gorm.DB) error {
+		migrator := tx.Migrator()
+		if migrator.HasColumn(&model.FileShare{}, "TargetPath") {
+			return nil
+		}
+		return migrator.AddColumn(&model.FileShare{}, "TargetPath")
+	},
+}
+
+var AddPbootCMSPHPExtensions = &gormigrate.Migration{
+	ID: "20261220-add-pbootcms-php-extensions",
+	Migrate: func(tx *gorm.DB) error {
+		return tx.Where("name = ?", "PbootCMS").FirstOrCreate(&model.PHPExtensions{
+			Name:       "PbootCMS",
+			Extensions: "gd,imagick,mysqli,pdo_mysql,mbstring,curl,opcache,zip",
+		}).Error
 	},
 }

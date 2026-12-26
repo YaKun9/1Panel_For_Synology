@@ -19,38 +19,20 @@ import (
 )
 
 func Init() {
-	global.LOG.Info("agent hook: init global data start")
 	initGlobalData()
-	global.LOG.Info("agent hook: init global data done")
-	global.LOG.Info("agent hook: handle cronjob status start")
 	handleCronjobStatus()
-	global.LOG.Info("agent hook: handle cronjob status done")
-	global.LOG.Info("agent hook: handle clam status start")
 	handleClamStatus()
-	global.LOG.Info("agent hook: handle clam status done")
-	global.LOG.Info("agent hook: handle record status start")
 	handleRecordStatus()
-	global.LOG.Info("agent hook: handle record status done")
-	global.LOG.Info("agent hook: handle snapshot status start")
 	handleSnapStatus()
-	global.LOG.Info("agent hook: handle snapshot status done")
-	global.LOG.Info("agent hook: handle ollama model status start")
 	handleOllamaModelStatus()
-	global.LOG.Info("agent hook: handle ollama model status done")
+	if err := repo.NewIAgentAccountRepo().InterruptVerification(); err != nil {
+		global.LOG.Errorf("reset model service verification status failed: %v", err)
+	}
 
-	global.LOG.Info("agent hook: load local dir start")
 	loadLocalDir()
-	global.LOG.Info("agent hook: load local dir done")
 
-	global.LOG.Info("agent hook: init docker config start")
 	initDockerConf()
-	global.LOG.Info("agent hook: init docker config done")
-	global.LOG.Info("agent hook: init alert task start")
-	initAlertTask()
-	global.LOG.Info("agent hook: init alert task done")
-	global.LOG.Info("agent hook: init monitor db start")
 	initMonitorDB()
-	global.LOG.Info("agent hook: init monitor db done")
 }
 
 func initGlobalData() {
@@ -94,24 +76,26 @@ func handleSnapStatus() {
 }
 
 func handleCronjobStatus() {
-	var jobRecords []model.JobRecords
-	_ = global.DB.Model(&model.Cronjob{}).Where("is_executing = ?", true).Updates(map[string]interface{}{"is_executing": false}).Error
-	_ = global.DB.Where("status = ?", constant.StatusWaiting).Find(&jobRecords).Error
+	cronjobRepo := repo.NewICronjobRepo()
+	jobRecords, err := cronjobRepo.ListRecord(repo.WithByStatus(constant.StatusWaiting))
+	if err != nil {
+		global.LOG.Errorf("load waiting cronjob records failed: %v", err)
+		return
+	}
 	for _, record := range jobRecords {
-		err := global.DB.Model(&model.JobRecords{}).Where("status = ?", constant.StatusWaiting).
-			Updates(map[string]interface{}{
-				"status":  constant.StatusFailed,
-				"message": constant.InterruptedMsg,
-			}).Error
-
+		interrupted, err := cronjobRepo.InterruptRecord(record)
 		if err != nil {
-			global.LOG.Errorf("Failed to update job ID: %v, Error:%v", record.ID, err)
+			global.LOG.Errorf("interrupt cronjob record %d failed: %v", record.ID, err)
+			continue
+		}
+		if !interrupted {
 			continue
 		}
 
-		var cronjob *model.Cronjob
-		_ = global.DB.Where("id = ?", record.CronjobID).First(&cronjob).Error
-		handleCronJobAlert(cronjob)
+		cronjob, err := cronjobRepo.Get(repo.WithByID(record.CronjobID))
+		if err == nil {
+			handleCronJobAlert(&cronjob)
+		}
 	}
 }
 
@@ -176,7 +160,7 @@ func initDockerConf() {
 	}
 }
 
-func initAlertTask() {
+func InitAlertTask() {
 	service.NewIAlertTaskHelper().ResetTask()
 }
 

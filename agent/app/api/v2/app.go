@@ -1,13 +1,20 @@
 package v2
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/1Panel-dev/1Panel/agent/app/api/v2/helper"
 	"github.com/1Panel-dev/1Panel/agent/app/dto"
 	"github.com/1Panel-dev/1Panel/agent/app/dto/request"
+	"github.com/1Panel-dev/1Panel/agent/app/model"
+	"github.com/1Panel-dev/1Panel/agent/app/service"
+	"github.com/1Panel-dev/1Panel/agent/buserr"
+	"github.com/1Panel-dev/1Panel/agent/constant"
+	"github.com/1Panel-dev/1Panel/agent/global"
 	"github.com/1Panel-dev/1Panel/agent/i18n"
 	"github.com/1Panel-dev/1Panel/agent/utils/appicon"
+	"github.com/1Panel-dev/1Panel/agent/utils/xpack"
 	"github.com/gin-gonic/gin"
 )
 
@@ -44,6 +51,43 @@ func (b *BaseApi) SyncApp(c *gin.Context) {
 	if err := helper.CheckBindAndValidate(&req, c); err != nil {
 		return
 	}
+	syncOfficialAppStore(c, req.TaskID)
+}
+
+// SyncAppStore resolves the source on the node receiving a manual dispatch.
+func (b *BaseApi) SyncAppStore(syncCustomStore func(string) (bool, error)) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var req struct {
+			TaskID string `json:"taskID" validate:"required,uuid"`
+		}
+		if err := helper.CheckBindAndValidate(&req, c); err != nil {
+			return
+		}
+		offlineStore := global.CONF.Base.IsOffline && !global.CONF.Base.IsEnterprise
+		if syncCustomStore != nil && (offlineStore || global.CONF.Base.IsEnterprise || xpack.MultiNodeProvider.IsXpack()) {
+			handled, err := syncCustomStore(req.TaskID)
+			if be, ok := err.(buserr.BusinessError); ok && be.Msg == "AppStoreIsSyncing" {
+				helper.SuccessWithMsg(c, err.Error())
+				return
+			}
+			if err != nil {
+				helper.InternalServer(c, err)
+				return
+			}
+			if handled {
+				helper.Success(c)
+				return
+			}
+		}
+		if offlineStore {
+			helper.InternalServer(c, buserr.New("ErrOfflineAppStore"))
+			return
+		}
+		syncOfficialAppStore(c, req.TaskID)
+	}
+}
+
+func syncOfficialAppStore(c *gin.Context, taskID string) {
 	res, err := appService.GetAppUpdate()
 	if err != nil {
 		helper.InternalServer(c, err)
@@ -57,7 +101,7 @@ func (b *BaseApi) SyncApp(c *gin.Context) {
 		}
 		return
 	}
-	if err = appService.SyncAppListFromRemote(req.TaskID); err != nil {
+	if err = appService.SyncAppListFromRemote(taskID); err != nil {
 		helper.InternalServer(c, err)
 		return
 	}
@@ -160,16 +204,33 @@ func (b *BaseApi) GetAppDetailByID(c *gin.Context) {
 // @Router /apps/install [post]
 // @x-panel-log {"bodyKeys":["name"],"paramKeys":[],"BeforeFunctions":[],"formatZH":"安装应用 [name]","formatEN":"Install app [name]"}
 func (b *BaseApi) InstallApp(c *gin.Context) {
+	HandleAppInstall(c, appService.Install)
+}
+
+func HandleAppInstall(c *gin.Context, installFunc func(request.AppInstallCreate, bool) (*model.AppInstall, error)) {
 	var req request.AppInstallCreate
 	if err := helper.CheckBindAndValidate(&req, c); err != nil {
 		return
 	}
-	install, err := appService.Install(req, true)
+	install, err := installFunc(req, true)
 	if err != nil {
-		helper.InternalServer(c, err)
+		RespondAppInstallError(c, install, err)
 		return
 	}
 	helper.SuccessWithData(c, install)
+}
+
+func RespondAppInstallError(c *gin.Context, install *model.AppInstall, err error) {
+	var portConflict *service.ClusterPortConflict
+	if errors.As(err, &portConflict) {
+		helper.ErrorWithDetailAndData(c, http.StatusConflict, "ErrInternalServer", err, gin.H{"portConflict": portConflict})
+		return
+	}
+	if install != nil && install.ID > 0 && constant.IsClusterApp(install.App.Key) {
+		helper.ErrorWithDetailAndData(c, http.StatusInternalServerError, "ErrInternalServer", err, gin.H{"appInstallID": install.ID})
+		return
+	}
+	helper.InternalServer(c, err)
 }
 
 // @Tags App
@@ -207,6 +268,7 @@ func (b *BaseApi) GetAppListUpdate(c *gin.Context) {
 // @Accept json
 // @Param key path string true "app key"
 // @Success 200 {file} file "app icon"
+// @Success 302 "redirect to the official icon URL"
 // @Security ApiKeyAuth
 // @Security Timestamp
 // @Router /apps/icon/:key [get]
@@ -216,9 +278,15 @@ func (b *BaseApi) GetAppIcon(c *gin.Context) {
 		helper.BadRequest(c, err)
 		return
 	}
-	iconBytes, filename, etag, err := appService.GetAppIcon(appKey)
+	iconBytes, source, etag, err := appService.GetAppIcon(appKey)
 	if err != nil {
 		helper.InternalServer(c, err)
+		return
+	}
+
+	if appicon.IsRemoteURL(source) {
+		c.Header("Cache-Control", "no-cache")
+		c.Redirect(http.StatusFound, source)
 		return
 	}
 
@@ -229,7 +297,7 @@ func (b *BaseApi) GetAppIcon(c *gin.Context) {
 
 	c.Header("Cache-Control", "public, max-age=2592000")
 
-	if etag != "" && filename != "" {
+	if etag != "" && source != "" {
 		c.Header("ETag", etag)
 		if c.GetHeader("If-None-Match") == etag {
 			c.Status(http.StatusNotModified)

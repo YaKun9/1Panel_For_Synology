@@ -47,6 +47,7 @@
                         </el-text>
                         <div
                             v-if="
+                                supports('diskWrite') &&
                                 scope == 'unpartitioned' &&
                                 diskInfo.partitions == undefined &&
                                 diskInfo.mountPoint == ''
@@ -103,7 +104,7 @@
                         <el-tag size="small" type="info" v-if="row.filesystem != ''">{{ row.filesystem }}</el-tag>
                     </template>
                 </el-table-column>
-                <el-table-column :label="$t('commons.table.operate')" width="150">
+                <el-table-column v-if="supports('diskWrite')" :label="$t('commons.table.operate')" width="150">
                     <template #default="{ row }">
                         <el-text type="info" v-if="scope === 'system'">{{ $t('disk.cannotOperate') }}</el-text>
                         <el-button
@@ -161,7 +162,7 @@
                         <el-tag size="small" type="info" v-if="row.filesystem != ''">{{ row.filesystem }}</el-tag>
                     </template>
                 </el-table-column>
-                <el-table-column :label="$t('commons.table.operate')" width="150">
+                <el-table-column v-if="supports('diskWrite')" :label="$t('commons.table.operate')" width="150">
                     <template #default="{ row }">
                         <el-text type="info" v-if="scope === 'system'">{{ $t('disk.cannotOperate') }}</el-text>
                         <el-button
@@ -190,9 +191,11 @@ import i18n from '@/lang';
 import { unmountDisk } from '@/api/modules/host';
 import { MsgSuccess } from '@/utils/message';
 import { useGlobalStore } from '@/composables/useGlobalStore';
+import { usePlatform } from '@/composables/usePlatform';
 
 const emit = defineEmits(['partition', 'search', 'mount']);
 const { isMobile } = useGlobalStore();
+const { supports } = usePlatform();
 
 defineProps({
     diskInfo: {

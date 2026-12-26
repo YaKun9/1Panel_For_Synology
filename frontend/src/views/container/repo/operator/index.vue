@@ -50,7 +50,7 @@
             </el-form-item>
             <el-form-item :label="$t('commons.table.protocol')" prop="protocol">
                 <el-radio-group v-model="dialogData.rowData!.protocol">
-                    <el-radio label="http">http</el-radio>
+                    <el-radio label="http" :disabled="!supports('dockerDaemonWrite')">http</el-radio>
                     <el-radio label="https">https</el-radio>
                 </el-radio-group>
                 <span v-if="dialogData.rowData!.protocol === 'http'" class="input-help">
@@ -82,7 +82,9 @@ import { ElForm } from 'element-plus';
 import { Container } from '@/api/interface/container';
 import { createImageRepo, updateImageRepo } from '@/api/modules/container';
 import { MsgSuccess } from '@/utils/message';
+import { usePlatform } from '@/composables/usePlatform';
 
+const { supports } = usePlatform();
 const loading = ref(false);
 
 interface DialogProps {

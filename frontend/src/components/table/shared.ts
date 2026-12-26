@@ -1,4 +1,5 @@
 import type { VNode } from 'vue';
+import type { UseTooltipProps } from 'element-plus';
 import { hasManagePermissionAccess, hasPermissionAccess, type PermissionBindingValue } from '@/utils/permission';
 
 export { flattenVNodes } from '@/components/shared/vnode';
@@ -23,9 +24,17 @@ export interface FuTableOperationButton<Row = any> {
     type?: string;
     icon?: any;
     divided?: boolean;
+    menuGroup?: string;
+    dot?: boolean | ((row: Row) => boolean);
 }
 
 export const FU_TABLE_STORAGE_PREFIX = 'FU-T-';
+
+export const TABLE_TOOLTIP_OPTIONS: Pick<UseTooltipProps, 'placement'> = {
+    placement: 'bottom',
+};
+
+export const TABLE_OVERFLOW_TOOLTIP_OPTIONS = TABLE_TOOLTIP_OPTIONS;
 
 export const isElTableColumnVNode = (vnode: VNode) => {
     const type = vnode.type as any;
@@ -47,6 +56,9 @@ export const resolveMaybeFn = <T, R>(value: R | ((row: T) => R), row: T): R => {
 export const isOperationVisible = <T>(button: FuTableOperationButton<T>, row: T) => {
     return resolveMaybeFn(button.show ?? true, row);
 };
+
+export const isOperationDivided = (button: FuTableOperationButton, previous?: FuTableOperationButton) =>
+    button.divided || (!!previous && button.menuGroup !== previous.menuGroup);
 
 export const isOperationDisabled = <T>(button: FuTableOperationButton<T>, row: T) => {
     const permissionOptions = { nodeAdmin: button.nodeAdmin === true };

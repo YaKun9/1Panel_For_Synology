@@ -6,6 +6,18 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+func (b *BaseApi) UpdateOllamaModelDescription(c *gin.Context) {
+	var req dto.UpdateDescription
+	if err := helper.CheckBindAndValidate(&req, c); err != nil {
+		return
+	}
+	if err := aiToolService.UpdateDescription(req); err != nil {
+		helper.BadRequest(c, err)
+		return
+	}
+	helper.SuccessWithData(c, nil)
+}
+
 // @Tags AI
 // @Summary Create Ollama model
 // @Accept json
@@ -73,22 +85,6 @@ func (b *BaseApi) CloseOllamaModel(c *gin.Context) {
 }
 
 // @Tags AI
-// @Summary Sync Ollama model list
-// @Success 200 {array} dto.OllamaModelDropList
-// @Security ApiKeyAuth
-// @Security Timestamp
-// @Router /ai/ollama/model/sync [post]
-// @x-panel-log {"bodyKeys":[],"paramKeys":[],"BeforeFunctions":[],"formatZH":"同步 Ollama 模型列表","formatEN":"sync Ollama model list"}
-func (b *BaseApi) SyncOllamaModel(c *gin.Context) {
-	list, err := aiToolService.Sync()
-	if err != nil {
-		helper.BadRequest(c, err)
-		return
-	}
-	helper.SuccessWithData(c, list)
-}
-
-// @Tags AI
 // @Summary Page Ollama models
 // @Accept json
 // @Param request body dto.SearchWithPage true "request"
@@ -112,6 +108,18 @@ func (b *BaseApi) SearchOllamaModel(c *gin.Context) {
 		Items: list,
 		Total: total,
 	})
+}
+
+func (b *BaseApi) SyncOllamaModelAccount(c *gin.Context) {
+	var req dto.OllamaModelAccountSync
+	if err := helper.CheckBindAndValidate(&req, c); err != nil {
+		return
+	}
+	if err := aiToolService.SyncAccount(req); err != nil {
+		helper.BadRequest(c, err)
+		return
+	}
+	helper.Success(c)
 }
 
 // @Tags AI

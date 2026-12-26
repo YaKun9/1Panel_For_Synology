@@ -8,6 +8,7 @@ import (
 	"github.com/1Panel-dev/1Panel/agent/app/model"
 	"github.com/1Panel-dev/1Panel/agent/app/repo"
 	"github.com/1Panel-dev/1Panel/agent/buserr"
+	"github.com/1Panel-dev/1Panel/agent/global"
 	"github.com/1Panel-dev/1Panel/agent/utils/encrypt"
 	"github.com/1Panel-dev/1Panel/agent/utils/ssh"
 	"github.com/jinzhu/copier"
@@ -17,15 +18,18 @@ import (
 type HostService struct{}
 
 type IHostService interface {
+	ListUsers() ([]string, error)
 	TestLocalConn(id uint) bool
-	TestByInfo(req dto.HostConnTest) bool
+	TestByInfo(req dto.HostConnTest) (bool, error)
 	GetHostByID(id uint) (*dto.HostInfo, error)
 	SearchForTree(search dto.SearchForTree) ([]dto.HostTree, error)
-	SearchWithPage(search dto.SearchPageWithGroup) (int64, interface{}, error)
+	SearchWithPage(search dto.HostSearch) (int64, interface{}, error)
 	Create(req dto.HostOperate) (*dto.HostInfo, error)
 	Update(id uint, upMap map[string]interface{}) (*dto.HostInfo, error)
+	BatchUpdateGroup(req dto.BatchHostGroup) error
 	Delete(id []uint) error
 
+	PreparePasswordless(req *dto.HostOperate) error
 	EncryptHost(itemVal string) (string, error)
 }
 
@@ -33,25 +37,33 @@ func NewIHostService() IHostService {
 	return &HostService{}
 }
 
-func (u *HostService) TestByInfo(req dto.HostConnTest) bool {
+func (u *HostService) TestByInfo(req dto.HostConnTest) (bool, error) {
+	if req.ConfigurePasswordless {
+		if req.AuthMode != "passwordless" || (req.BootstrapAuth != "password" && req.BootstrapAuth != "key") {
+			return false, fmt.Errorf("invalid passwordless setup authentication")
+		}
+		if (req.BootstrapAuth == "password" && req.Password != "") || (req.BootstrapAuth == "key" && req.PrivateKey != "") {
+			req.AuthMode = req.BootstrapAuth
+		}
+	}
 	if req.AuthMode == "password" && len(req.Password) != 0 {
 		password, err := base64.StdEncoding.DecodeString(req.Password)
 		if err != nil {
-			return false
+			return false, nil
 		}
 		req.Password = string(password)
 	}
 	if req.AuthMode == "key" && len(req.PrivateKey) != 0 {
 		privateKey, err := base64.StdEncoding.DecodeString(req.PrivateKey)
 		if err != nil {
-			return false
+			return false, nil
 		}
 		req.PrivateKey = string(privateKey)
 	}
-	if len(req.Password) == 0 && len(req.PrivateKey) == 0 {
+	if req.AuthMode != "passwordless" && len(req.Password) == 0 && len(req.PrivateKey) == 0 {
 		host, err := hostRepo.Get(repo.WithByAddr(req.Addr), hostRepo.WithByPort(req.Port))
 		if err != nil {
-			return false
+			return false, nil
 		}
 		req.Password = host.Password
 		req.AuthMode = host.AuthMode
@@ -67,10 +79,14 @@ func (u *HostService) TestByInfo(req dto.HostConnTest) bool {
 	}
 	client, err := ssh.NewClient(connInfo)
 	if err != nil {
-		return false
+		var authErr buserr.BusinessError
+		if errors.As(err, &authErr) {
+			return false, authErr
+		}
+		return false, nil
 	}
 	defer client.Close()
-	return true
+	return true, nil
 }
 
 func (u *HostService) TestLocalConn(id uint) bool {
@@ -111,7 +127,7 @@ func (u *HostService) TestLocalConn(id uint) bool {
 	return true
 }
 
-func (u *HostService) SearchWithPage(req dto.SearchPageWithGroup) (int64, interface{}, error) {
+func (u *HostService) SearchWithPage(req dto.HostSearch) (int64, interface{}, error) {
 	var options []repo.DBOption
 	if len(req.Info) != 0 {
 		options = append(options, hostRepo.WithByInfo(req.Info))
@@ -119,6 +135,10 @@ func (u *HostService) SearchWithPage(req dto.SearchPageWithGroup) (int64, interf
 	if req.GroupID != 0 {
 		options = append(options, repo.WithByGroupID(req.GroupID))
 	}
+	if req.UserFilter != "" {
+		options = append(options, hostRepo.WithByUser(req.UserFilter))
+	}
+	options = append(options, hostRepo.WithHostOrder(req.OrderBy, req.Order))
 	total, hosts, err := hostRepo.Page(req.Page, req.PageSize, options...)
 	if err != nil {
 		return 0, nil, err
@@ -255,6 +275,11 @@ func (u *HostService) Create(req dto.HostOperate) (*dto.HostInfo, error) {
 		}
 		req.Password = ""
 	}
+	if req.AuthMode == "passwordless" {
+		if err := u.PreparePasswordless(&req); err != nil {
+			return nil, err
+		}
+	}
 	var host model.Host
 	if err := copier.Copy(&host, &req); err != nil {
 		return nil, buserr.WithDetail("ErrStructTransform", err.Error(), nil)
@@ -276,6 +301,13 @@ func (u *HostService) Create(req dto.HostOperate) (*dto.HostInfo, error) {
 		return nil, buserr.WithDetail("ErrStructTransform", err.Error(), nil)
 	}
 	return &hostinfo, nil
+}
+
+func (u *HostService) BatchUpdateGroup(req dto.BatchHostGroup) error {
+	if _, err := groupRepo.Get(repo.WithByID(req.GroupID), repo.WithByType("host")); err != nil {
+		return err
+	}
+	return hostRepo.BatchUpdateGroup(req.IDs, req.GroupID)
 }
 
 func (u *HostService) Delete(ids []uint) error {
@@ -312,6 +344,39 @@ func (u *HostService) EncryptHost(itemVal string) (string, error) {
 	return keyItem, err
 }
 
+func (u *HostService) PreparePasswordless(req *dto.HostOperate) error {
+	info := ssh.ConnInfo{Addr: req.Addr, Port: int(req.Port), User: req.User, AuthMode: req.AuthMode}
+	if !req.ConfigurePasswordless {
+		client, err := ssh.NewClient(info)
+		if err != nil {
+			return err
+		}
+		client.Close()
+		req.Password, req.PrivateKey, req.PassPhrase = "", "", ""
+		return nil
+	}
+	if !global.IsMaster {
+		return fmt.Errorf("remote passwordless SSH must be configured on the master node")
+	}
+	password, err := base64.StdEncoding.DecodeString(req.Password)
+	if err != nil {
+		return err
+	}
+	privateKey, err := base64.StdEncoding.DecodeString(req.PrivateKey)
+	if err != nil {
+		return err
+	}
+	info.AuthMode = req.BootstrapAuth
+	info.Password = string(password)
+	info.PrivateKey = privateKey
+	info.PassPhrase = []byte(req.PassPhrase)
+	if err := ssh.ConfigurePasswordless(info); err != nil {
+		return err
+	}
+	req.Password, req.PrivateKey, req.PassPhrase = "", "", ""
+	return nil
+}
+
 func GetHostInfo(id uint) (*model.Host, error) {
 	host, err := hostRepo.Get(repo.WithByID(id))
 	if err != nil {
@@ -336,4 +401,8 @@ func GetHostInfo(id uint) (*model.Host, error) {
 		}
 	}
 	return &host, err
+}
+
+func (u *HostService) ListUsers() ([]string, error) {
+	return hostRepo.ListUsers()
 }

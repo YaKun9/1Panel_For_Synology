@@ -1,10 +1,13 @@
 package v2
 
 import (
-	"github.com/1Panel-dev/1Panel/agent/app/dto/request"
+	"errors"
+	"net/http"
 
 	"github.com/1Panel-dev/1Panel/agent/app/api/v2/helper"
 	"github.com/1Panel-dev/1Panel/agent/app/dto"
+	"github.com/1Panel-dev/1Panel/agent/app/dto/request"
+	"github.com/1Panel-dev/1Panel/agent/buserr"
 	"github.com/gin-gonic/gin"
 )
 
@@ -176,7 +179,19 @@ func (b *BaseApi) OperateInstalled(c *gin.Context) {
 		return
 	}
 	if err := appInstallService.Operate(req); err != nil {
+		var businessErr buserr.BusinessError
+		if req.TrackClusterLifecycle && errors.As(err, &businessErr) {
+			switch businessErr.Msg {
+			case "ErrClusterUpgradeRecoveryRequired", "ErrClusterRestoreIncomplete":
+				helper.ErrorWithDetailAndData(c, http.StatusInternalServerError, businessErr.Msg, businessErr, gin.H{"reason": businessErr.Msg})
+				return
+			}
+		}
 		helper.InternalServer(c, err)
+		return
+	}
+	if req.TrackClusterLifecycle {
+		helper.SuccessWithData(c, gin.H{"taskID": req.TaskID})
 		return
 	}
 	helper.Success(c)
@@ -203,6 +218,7 @@ func (b *BaseApi) GetServices(c *gin.Context) {
 // @Tags App
 // @Summary Search app update version by install id
 // @Accept json
+// @Param request body request.AppUpdateVersion true "request"
 // @Success 200 {array} dto.AppVersion
 // @Security ApiKeyAuth
 // @Security Timestamp
@@ -267,6 +283,7 @@ func (b *BaseApi) GetDefaultConfig(c *gin.Context) {
 // @Summary Search params by appInstallId
 // @Accept json
 // @Param appInstallId path integer true "request"
+// @Param view query string false "Use upgrade to preview the current Compose without an editable parameter form" Enums(upgrade)
 // @Success 200 {object} response.AppConfig
 // @Security ApiKeyAuth
 // @Security Timestamp
@@ -277,7 +294,11 @@ func (b *BaseApi) GetParams(c *gin.Context) {
 		helper.BadRequest(c, err)
 		return
 	}
-	content, err := appInstallService.GetParams(appInstallId)
+	getConfig := appInstallService.GetParams
+	if c.Query("view") == "upgrade" {
+		getConfig = appInstallService.GetUpgradePreview
+	}
+	content, err := getConfig(appInstallId)
 	if err != nil {
 		helper.InternalServer(c, err)
 		return

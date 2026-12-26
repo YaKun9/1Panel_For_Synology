@@ -2,6 +2,11 @@ import { getFuLocaleMessage } from '@/lang/fu';
 
 const message = {
     apiKeyManagement: {
+        reveal: 'Mostrar secreto',
+        hideSecret: 'Ocultar secreto',
+        revealHelp: 'Guarde el secreto de forma segura. Mostrarlo no reactiva claves deshabilitadas o caducadas.',
+        deleteConfirm:
+            '¿Eliminar «{0}»? Se destruirá el secreto y se quitará la clave de la lista. Se rechazarán nuevas solicitudes y se cerrarán sus terminales. Se conservará la auditoría; las tareas en ejecución no se cancelarán. Esta acción es irreversible.',
         title: 'API Key',
         manage: 'Gestionar claves API',
         personalEntry: 'Gestiona tus claves, condiciones de acceso y vinculación de la APP en Ajustes.',
@@ -16,6 +21,11 @@ const message = {
         specifiedIPs: 'IP específicas',
         anyIP: 'Cualquier IP',
         ipHelp: 'Introduce una IP o CIDR por línea. Selecciona Cualquier IP explícitamente para permitir todos los orígenes.',
+        currentIP: 'IP detectada',
+        addCurrentIP: 'Añadir a la lista permitida',
+        currentIPError: 'No se pudo detectar la IP. Comprueba los proxies de confianza y actualiza para reintentar.',
+        currentIPLimit:
+            'Añadir esta dirección superaría el límite de longitud de la lista permitida. Acorta primero la lista actual.',
         signatureWindow: 'Ventana de validez de firma',
         expiresAt: 'Caducidad de la clave',
         never: 'Nunca caduca',
@@ -23,10 +33,6 @@ const message = {
         allowAppBinding: 'Permitir vinculación de APP por QR',
         bindingDisableHelp:
             'Desactivar la vinculación por QR impide nuevas vinculaciones. Los dispositivos ya vinculados pueden seguir usando la clave hasta que se desactive, se revoque o caduque.',
-        saveSecret: 'Copia y guarda la clave ahora. Tras cerrar, la gestión normal no podrá mostrarla de nuevo.',
-        saved: 'He guardado la clave',
-        alreadyCreated:
-            'La clave ya se creó y no se mostrará de nuevo. Si se perdió la respuesta original, revócala y crea otra, o usa QR si está permitido.',
         uncertain:
             'El resultado es incierto. Reintenta con los mismos datos para evitar duplicados, o cierra y revisa la lista antes de crear otra.',
         legacyHelp:
@@ -76,6 +82,7 @@ const message = {
             enable: 'Habilitar',
             disable: 'Deshabilitar',
             confirm: 'Confirmar',
+            autoFill: 'Autocompletar',
             check: 'Comprobar',
             submit: 'Enviar',
             cancel: 'Cancelar',
@@ -160,6 +167,9 @@ const message = {
             delete: 'Eliminar',
         },
         search: {
+            nameOrDescription: '@:commons.table.name / @:commons.table.description',
+            nameOrRemark: '@:commons.table.name / @:website.remark',
+            userOrDescription: '@:commons.login.username / @:commons.table.description',
             timeStart: 'Hora de inicio',
             timeEnd: 'Hora de fin',
             timeRange: 'Hasta',
@@ -200,6 +210,7 @@ const message = {
             selectColumn: 'Seleccionar columna',
             local: 'local',
             serialNumber: 'Número de serie',
+            setGroup: 'Asignar grupo',
             manageGroup: 'Gestionar grupos',
             backToList: 'Volver a la lista',
             keepEdit: 'Continuar Editando',
@@ -262,6 +273,9 @@ const message = {
             restoreSuccess: 'Restauración completada',
         },
         login: {
+            imageLoadError: 'No se pudo cargar la imagen',
+            imageLoadErrorHint:
+                'Posibles causas: un problema de red, una imagen inexistente o un formato no compatible.',
             username: 'Usuario',
             password: 'Contraseña',
             passkey: 'Inicio de sesión con Passkey',
@@ -291,7 +305,7 @@ const message = {
             rePassword: 'La confirmación de la contraseña no coincide con la contraseña.',
             requiredInput: 'Este campo es obligatorio.',
             requiredSelect: 'Seleccione un elemento de la lista',
-            illegalChar: 'Actualmente no se admite la inyección de caracteres & ; $ \' ` ( ) " > < ｜',
+            illegalChar: "Actualmente no se admite la inyección de caracteres & ; $ ' ` ( ) \" > < {'|'}",
             illegalInput: 'Este campo no debe contener caracteres no permitidos.',
             duplicate: 'Este valor debe ser único.',
             commonName:
@@ -303,8 +317,7 @@ const message = {
             simplePassword:
                 'Este campo no debe comenzar con el carácter "_" y debe estar compuesto por letras, números y "_" con una longitud de 1 a 30.',
             dbName: 'Este campo no debe comenzar con el carácter "_" y debe estar compuesto por letras, números y "_" con una longitud de 1 a 64.',
-            imageName:
-                'Este campo debe estar compuesto por letras, números, ":", "@", "/", ".", "-", y "_" con una longitud de 1 a 256.',
+            imageName: `Este campo debe estar compuesto por letras, números, ":", "{'@'}", "/", ".", "-", y "_" con una longitud de 1 a 256.`,
             volumeName:
                 'Este campo debe estar compuesto por letras, números, ".", "-", y "_" con una longitud de 2 a 30.',
             supervisorName:
@@ -349,6 +362,7 @@ const message = {
             authBasicPassword: 'Admite letras, números y caracteres especiales comunes, longitud de 1 a 72',
             length128Err: 'La longitud no puede exceder los 128 caracteres',
             maxLength: 'La longitud no puede exceder los {0} caracteres',
+            maxBytes: 'La longitud no puede superar {0} bytes',
             vmName: 'Admite letras inglesas, números, ".", "-" y "_"; longitud de 1 a 64; debe comenzar con una letra o un número.',
             vmNetwork:
                 'Admite letras inglesas, números, ".", ":", "-" y "_"; longitud de 1 a 64; debe comenzar con una letra o un número.',
@@ -365,6 +379,9 @@ const message = {
             serviceNotStarted: 'El servicio {0} no está iniciado.',
         },
         status: {
+            autoSync: 'Sincronización automática',
+            autoSyncEnabled: 'Sincronización automática activada',
+            autoSyncDisabled: 'Sincronización automática desactivada',
             running: 'En ejecución',
             done: 'Completado',
             scanFailed: 'Incompleto',
@@ -465,9 +482,10 @@ const message = {
         ssh: 'Configuración SSH',
         firewall: 'Cortafuegos',
         ssl: 'Certificado | Certificados',
+        dnsRecord: 'Gestionar DNS',
         database: 'Base de datos | Bases de datos',
         aiTools: 'IA',
-        mcp: 'MCP',
+        mcp: 'Gestión de MCP',
         container: 'Contenedor | Contenedores',
         cronjob: 'Tarea programada | Tareas programadas',
         system: 'Sistema',
@@ -496,7 +514,7 @@ const message = {
         quickDirDelete: '¿Confirmar la eliminación de ({0})?',
         quickDir: 'Acceso rápido',
         minQuickJump: 'Agrega al menos una entrada de acceso rápido',
-        maxQuickJump: 'Puedes agregar hasta cuatro entradas de acceso rápido',
+        maxQuickJump: 'Puedes agregar hasta cinco entradas de acceso rápido',
         database: 'Database - All',
         restart_1panel: 'Reiniciar panel',
         restart_system: 'Reiniciar servidor',
@@ -590,6 +608,8 @@ const message = {
         permission: 'Cambiar permisos',
         format: 'Juego de Caracteres',
         collation: 'Intercalación',
+        mysqlNameHelper:
+            'Evite % y _ en los nombres de las bases de datos. Al conceder permisos, MySQL puede interpretar estos caracteres como comodines y dar al usuario acceso a otras bases de datos cuyos nombres coincidan.',
         collationHelper: 'Si está vacío, use la intercalación predeterminada del juego de caracteres {0}',
         permissionForIP: 'IP',
         permissionAll: 'Todos (%)',
@@ -621,6 +641,7 @@ const message = {
         loadFromRemote: 'Sincronizar desde el servidor',
         userBind: 'Vincular usuario',
         noUserBind: 'Sin vinculación',
+        connectionUser: 'Usuario de conexión',
         userAuthorization: 'Autorización de usuario',
         noUserAuthorization: 'No autorizar',
         authorizedDatabaseCount: '{0} base(s) de datos autorizada(s)',
@@ -631,9 +652,12 @@ const message = {
         revokeAuthorization: 'Revocar autorización',
         revokeAuthorizationHelper: '¿Revocar el acceso del usuario {0} a la base de datos {1}?',
         supplementPassword: 'Añadir contraseña',
-        supplementPasswordHelper: 'Solo guarda la contraseña existente en 1Panel; no cambia la contraseña en MySQL.',
-        pgBindHelper:
-            'Esta operación se utiliza para crear un nuevo usuario y vincularlo a la base de datos destino. Actualmente no se admite seleccionar usuarios ya existentes en la base de datos.',
+        supplementPasswordHelper:
+            'Solo guarda la contraseña existente en 1Panel, sin cambiar la contraseña del usuario de la base de datos.',
+        pgAuthorizationHelper:
+            'Los superusuarios acceden a todas las bases de datos de esta instancia sin vinculación. Para usuarios normales solo se gestionan permisos de base de datos, no de tablas.',
+        pgRevokeAuthorizationHelper:
+            'Revocar la autorización no elimina al usuario. Puede conservar el acceso mediante PUBLIC u otros roles.',
         pgSuperUser: 'Superusuario',
         loadFromRemoteHelper:
             'Esto sincronizará las bases de datos, los usuarios y las autorizaciones del servidor con 1Panel. ¿Desea continuar?',
@@ -776,18 +800,112 @@ const message = {
         localIP: 'IP local',
     },
     aiTools: {
+        chat: {
+            outputLimit:
+                'La respuesta alcanzó el límite de salida del modelo y está incompleta. Este intercambio no se incluirá en los siguientes mensajes. Puedes volver a enviarlo.',
+            filtered:
+                'El servicio detuvo la respuesta por el filtrado de contenido. Este intercambio no se incluirá en los siguientes mensajes. Puedes volver a enviarlo.',
+            incomplete:
+                'El modelo no terminó la respuesta. Este intercambio no se incluirá en los siguientes mensajes. Puedes volver a enviarlo.',
+            limitReached: 'Se ha alcanzado el límite de 100 turnos. Borra esta conversación para continuar.',
+            welcome: 'Inicia una nueva conversación',
+            temporary: 'La conversación es temporal y se borra al cerrar el panel o actualizar la página.',
+            title: 'Chat',
+            empty: 'Envía un mensaje para conversar con este modelo',
+            you: 'Tú',
+            thinking: 'Razonamiento',
+            placeholder: 'Enter para enviar, Shift+Enter para una nueva línea',
+            clear: 'Borrar conversación actual',
+            send: 'Enviar',
+            failed: 'Error en la solicitud de chat',
+            interrupted:
+                'La generación se detuvo o interrumpió. Este intercambio no se incluirá en los siguientes mensajes. Puedes volver a enviarlo.',
+            waiting: 'Generando…',
+        },
+        gpuGroup: {
+            singleGPU:
+                'Los grupos de GPU están destinados a equipos con varias GPU. Este nodo solo tiene una GPU y no necesita agrupación.',
+            relationTopology: 'Topología de relaciones',
+            relationHelp: 'Seleccione una GPU o un grupo para resaltar sus relaciones de pertenencia.',
+            selectionHelp:
+                'Seleccione GPU del mismo tipo de dispositivo y continúe para configurar el grupo. Las líneas discontinuas indican relaciones sin guardar.',
+            allRelations: 'Mostrar todas las relaciones',
+            pendingChanges: 'Sin guardar',
+            hardware: 'Ubicación del hardware',
+            editMembers: 'Editar miembros',
+            usageScope:
+                'Las asociaciones proceden de las configuraciones de aplicaciones gestionadas por 1Panel en este nodo; la memoria se mide para toda la GPU.',
+            usageTitle: 'Uso de GPU',
+            usageHelp:
+                'Otras implementaciones podrían usar las GPU seleccionadas. Continuar puede causar falta de memoria o reducir el rendimiento. Puede continuar.',
+            usageUnknown: 'No se pudo comprobar todo el uso de GPU. Verifique los recursos antes de continuar.',
+            usagePossible: 'Asignación por cantidad; podría usar esta GPU',
+            usageMemory: 'Memoria de GPU (usada / total)',
+            dimension: 'Dimensión',
+            namePlaceholder: 'Ej.: par de GPU para inferencia',
+            descriptionPlaceholder: 'Opcional: describa el propósito o uso del grupo',
+            selectedGPU: '{count} GPU seleccionadas',
+
+            byGroup: 'Por grupo',
+            byNUMA: 'Por NUMA',
+            ungrouped: 'Sin grupo',
+
+            unknownNode: 'Nodo NUMA desconocido',
+            unknownNodeHelp:
+                'El sistema no ha informado de la afinidad NUMA de estas GPU. La selección y agrupación de GPU siguen disponibles.',
+            memoryNode: 'Nodo de memoria',
+            selectNode: 'Seleccionar las GPU de este nodo',
+            noDevices: 'No hay GPU en este nodo',
+            affinity: 'Afinidad de CPU / memoria',
+            followGPU: 'Seguir los nodos de las GPU',
+            bindingPreview: 'Vista previa de vinculación',
+
+            overview: 'Resumen de dispositivos',
+            groups: 'Grupos de GPU',
+            history: 'Historial de supervisión',
+            source: 'Origen de GPU',
+            custom: 'Personalizada',
+            selectRequired: 'Seleccione un grupo de GPU',
+            snapshotHelp:
+                'Los despliegues guardan la configuración actual. Los cambios del grupo no actualizan los despliegues existentes automáticamente.',
+            changed: 'El grupo de origen cambió o se eliminó. Se sigue usando la configuración guardada.',
+            applyLatest: 'Aplicar la configuración más reciente',
+            deployments: 'Despliegues asociados',
+            help: 'Los grupos reutilizan ajustes de GPU y NUMA. Los dispositivos pueden pertenecer a varios grupos, sin exclusividad ni aislamiento de memoria.',
+            deleteHelp: '¿Eliminar el grupo «{name}»? Los despliegues existentes conservarán su configuración.',
+            vendor: 'Tipo de dispositivo',
+            topology: 'Topología NUMA',
+        },
         agents: {
+            feishuUpgradeNotice:
+                'Antes de actualizar se debe tratar el complemento Feishu antiguo. Se requiere una copia completa; si falla, se restauran la imagen anterior y sus datos. Un complemento sin configurar solo se desactiva.',
+            feishuRecoveryNotice:
+                'Si el cambio falla, se intentará recuperar la puerta de enlace con Feishu desactivado. No se reactivará el complemento antiguo. Se conserva la copia de configuración.',
+            feishuRecover: 'Desactivar complemento antiguo y recuperar inicio',
+            feishuRecoverConfirm:
+                '¿Guardar la configuración, desactivar el complemento Feishu antiguo sin configurar y reiniciar? Todos los canales se interrumpirán brevemente. Se conservan los archivos del complemento.',
+            feishuBuiltin: 'Feishu integrado',
+            feishuImageRequired: 'Use una imagen que incluya Feishu.',
+            feishuLegacy:
+                'El complemento anterior ya no se mantiene. Revise las sesiones, la transmisión y las menciones antes de cambiar.',
+            feishuBuiltinHint: 'Este complemento se actualiza con la imagen de OpenClaw.',
+            feishuSessionTopic: 'Separar por tema del grupo',
+            feishuSessionTopicSender: 'Separar por tema del grupo y remitente',
+            feishuSwitch: 'Cambiar al complemento integrado',
+            feishuMentionChoice: 'Elija explícitamente si se requiere una mención antes de cambiar.',
+            feishuSwitchConfirm:
+                '¿Cambiar a Feishu integrado y reiniciar? Todos los canales se interrumpirán brevemente. Las herramientas exclusivas del complemento antiguo dejarán de funcionar; la transmisión y los temas seguirán sus opciones y algunas conversaciones podrán iniciar sesiones nuevas. Se conservan credenciales, vínculos y emparejamientos.',
+
             deepSeekAccessHostHelper:
                 'Introduzca la IPv4 o el nombre de host usado en el navegador, sin protocolo, puerto ni ruta. HTTPS usa el certificado local de la aplicación.',
             deepSeekAuthHelper:
                 'Usuario: letras, números, punto, guion bajo o guion. Contraseña: al menos 12 caracteres, sin espacios al inicio o al final ni saltos de línea.',
             octopAuthHelper:
                 'Contraseña: al menos 8 caracteres con letras y números; evite contraseñas comunes. Si se rechaza al iniciar, consulte las instrucciones en los registros de la aplicación.',
-            initialCredentials: 'Credenciales iniciales; si las cambió en la aplicación, use la contraseña actual.',
             nativeAgentAccessUnavailable:
                 'La instalación existente no tiene una dirección o puerto HTTPS compatible. Revise la configuración de la aplicación.',
             agent: 'Agente',
-            account: 'Cuenta de modelo',
+            account: 'Servicio de modelo',
             batchOperation: 'Operación por lotes',
             operationType: 'Tipo de operación',
             batchAction: '{0} por lotes',
@@ -801,10 +919,10 @@ const message = {
             skillSource: 'Origen de Skill',
             skillKeyword: 'Palabra clave de Skill',
             clawHubSkillPlaceholder: 'Busque y seleccione una Skill primero',
-            noAccountHint: 'Selecciona una cuenta de modelo existente o agrega una nueva.',
-            accountCount: '{0} cuentas de modelo',
+            noAccountHint: 'Selecciona un servicio de modelo existente o agrega uno nuevo.',
+            accountCount: '{0} servicios de modelo',
             syncAgents: 'Sincronizar agentes vinculados',
-            syncAgentsHelper: 'Actualiza openclaw.json para los agentes que usan esta cuenta de modelo',
+            syncAgentsHelper: 'Actualiza openclaw.json para los agentes que usan este servicio de modelo',
             appVersion: 'Versión de la app',
             webuiPort: 'Puerto WebUI',
             tokenOrAuth: 'Token/Autenticación',
@@ -815,6 +933,7 @@ const message = {
             accountModelsHelper:
                 'Configure los modelos que esta cuenta expone a OpenClaw para el cambio y la configuración',
             accountModelsRequired: 'Configure al menos un modelo',
+            accountModelsSingle: 'Este proveedor permite configurar como máximo un modelo',
             verifyModel: 'Modelo de verificación',
             verifyModelHelper:
                 'Seleccione un modelo al que esta cuenta tenga acceso. Se usará para enviar una solicitud mínima al guardar y verificar la conexión.',
@@ -829,6 +948,9 @@ const message = {
                 'No se pudieron obtener los modelos. Se usarán los modelos predeterminados.',
             accountModelsDuplicate: 'Existen modelos duplicados en el catálogo',
             modelPool: 'Pool de modelos',
+            ollamaRegisterOnly:
+                'Solo se registran modelos ya disponibles en este servicio Ollama. No se iniciará ninguna descarga.',
+            deleteModelFiles: 'Eliminar también los archivos del modelo del servicio Ollama',
             fallbackModels: 'Modelos de respaldo',
             addFallbackModel: 'Agregar modelo de respaldo',
             fallbackModelsEmpty: 'No hay modelos de respaldo configurados',
@@ -843,7 +965,7 @@ const message = {
             useModelDefault: 'Usar valor predeterminado del modelo',
             reasoning: 'Modelo de razonamiento',
             verified: 'Verificado',
-            verifySkipped: 'Sin verificación',
+            verifySkipped: 'No requiere verificación',
             skillsTab: 'Habilidades',
             pluginsTab: 'Complementos',
             pluginsInstalled: 'Instalados',
@@ -1014,43 +1136,313 @@ const message = {
                 'Introduce la URL completa del endpoint de generación de imágenes para cuentas Custom. La ruta no se añade automáticamente. Ejemplo: {0}',
             apiTypeBaseURLMismatch:
                 'La Base URL actual parece una ruta {0}, pero está seleccionado {1}. URL recomendada: {2}',
-            validateAvailability: 'Validar disponibilidad de la cuenta',
+            validateAvailability: 'Verificar disponibilidad al guardar',
             validateAvailabilityHelper: 'Envía un mensaje mínimo antes de guardar para validar la API',
             validateImageAvailabilityHelper: 'Genera una imagen mínima antes de guardar y puede generar costes',
         },
         model: {
+            poolEditHelp: 'Obtenga modelos en línea o añádalos manualmente. Todos se pueden editar.',
+            poolUnavailable:
+                'Este tipo de proveedor y API no permite obtener modelos en línea. Añada los ID manualmente.',
+            poolEmpty: 'No hay modelos. Obténgalos en línea o añádalos manualmente.',
+            poolOverwrite:
+                'Si la consulta tiene éxito, se reemplazará toda la lista, incluidas las adiciones y ediciones manuales. ¿Continuar?',
+            poolFetchEmpty: 'No se recibieron modelos. La lista se conserva. Reintente o añádalos manualmente.',
+            poolFetchFailed:
+                'Error al obtener modelos. La lista se conserva. Revise la URL, la clave API y la red, o edite manualmente.',
+            poolSaveHelp: 'Los cambios se aplican al guardar. No se pueden quitar modelos en uso.',
+
+            accountType: 'Tipo de cuenta',
+            accountTypes: {
+                default: 'Predeterminado',
+                payAsYouGo: 'Pago por uso',
+                chinaApi: 'API de China',
+                globalApi: 'API global',
+                chinaCodingPlan: 'Coding Plan de China',
+                globalCodingPlan: 'Coding Plan global',
+                chinaTokenPlan: 'Token Plan de China',
+                globalTokenPlan: 'Token Plan global',
+                speech: 'Servicios de voz',
+                codingPlan: 'Coding Plan',
+                tokenPlan: 'Token Plan',
+                agentPlan: 'Agent Plan',
+                go: 'Go',
+                zen: 'Zen',
+            },
+            externalInspect: 'Comprobar y obtener',
+            externalHealthPassed: 'Comprobación de salud correcta',
+            externalHealthFailed: 'Falló la comprobación de salud',
+            externalServiceAddress: 'Dirección del servicio',
+            externalAddressHelper: 'Admite HTTP/HTTPS. Incluya el puerto en la dirección.',
+            externalMetricsURL: 'URL de métricas personalizada',
+            externalAccessToken: 'API Key (Bearer Token)',
+            externalAccessTokenHelper:
+                'Introduzca la clave API o el token de acceso configurado para el servicio remoto para autenticar las solicitudes a la API.',
+            metricsURLHelper: 'Déjelo vacío para usar la URL /metrics predeterminada.',
+            addExternal: 'Añadir instancia externa',
+            external: 'Externo',
+            externalTokenHelper: 'Déjelo vacío para conservar el token actual.',
+            clearAccessToken: 'Borrar token de acceso',
+            deleteExternalHelper: 'Eliminar la conexión y el historial de supervisión sin afectar al servicio externo.',
+
+            searchTitle: 'Buscar y descargar modelos',
+            searchHelper:
+                'Busca modelos en ModelScope o Hugging Face y luego despliégalos o crea una Recipe en Preparación de modelos.',
+            modelScopeSearchHelper: 'Acceso estable en China continental',
+            huggingFaceNetworkHelper:
+                'Las búsquedas y descargas de Hugging Face requieren acceso del servidor al sitio. Si no está disponible, configure una URL de espejo accesible en Configuración o seleccione ModelScope. En entornos sin conexión, cargue los modelos manualmente.',
+            huggingFaceSearchHelper: 'Amplia colección de modelos',
+            searchPlaceholder: 'Introduce el nombre o ID del repositorio, p. ej. Qwen/Qwen3-8B',
+            popularSearches: 'Búsquedas populares',
+            searchSort: 'Ordenar por',
+            onlyTokenizer: 'Solo tokenizador',
+            downloadStatus: 'Estado de descarga',
+            downloaded: 'Descargado',
+            alreadyExists: 'Ya existe',
+            downloadCompleted: 'Descarga completada',
+            localFilesMissing: 'No se encontraron los archivos locales',
+            ollamaNameHelper:
+                'Introduzca el nombre completo del modelo de la biblioteca de Ollama. Si no especifica una etiqueta, se usará latest.',
+            downloadHelper:
+                'Descargue modelos o tokenizadores de ModelScope o Hugging Face, o añada archivos locales siguiendo los {requirements}.',
+            localModelSizeHelper:
+                'Indica el tamaño actual del directorio, no que todos los archivos hayan terminado de subirse.',
+            localModelLayoutTitle: 'Ejemplos',
+            localLayoutDirect: 'Ubicación directa',
+            localLayoutGrouped: 'Por organización (opcional)',
+            serviceHelper:
+                'Conecte servicios de modelos de nubes públicas, motores de inferencia locales y puertas de enlace de IA para que los utilicen los agentes integrados de 1Panel y agentes externos como WorkBuddy.',
+            gpuType: 'Tipo de GPU',
+            vllmVersion: 'Versión de vLLM',
+            vllmImage: 'Imagen de vLLM',
+            servicePort: 'Puerto del servicio',
+            vllmAPIKeyHelper: 'Introduce una clave API para activar la autenticación. Déjalo vacío para desactivarla.',
+            numaBinding: 'Afinidad NUMA',
+            numaOff: 'Sin afinidad',
+            numaAuto: 'Automática',
+            numaManual: 'Manual',
+            numaNodes: 'Nodos NUMA',
+            numaOffHelp: 'Usa las GPU seleccionadas mientras el sistema gestiona la CPU y la memoria.',
+            numaAutoHelp: 'Vincula la CPU y la memoria al nodo NUMA de las GPU seleccionadas.',
+            numaManualHelp: 'Especifica los nodos de CPU y memoria sin cambiar la selección de GPU.',
+            numaResolved: 'Se vinculará a NUMA {node}.',
+            numaHelp: 'La selección de GPU determina qué GPU usar; la afinidad determina los nodos de CPU y memoria.',
+            numaRequirements:
+                'La imagen debe incluir numactl. Al activar la afinidad se añade SYS_NICE automáticamente si es necesario.',
+            numaUnknown:
+                'No se pudo identificar el nodo de CPU y memoria asociado a la GPU. Deje la afinidad desactivada o seleccione los nodos manualmente si conoce la distribución del hardware.',
+            numaCross: 'Las GPU seleccionadas abarcan varios nodos NUMA. Selecciónelos manualmente.',
+            numaCount: 'La afinidad automática requiere GPU específicas o todas las GPU.',
+            numaRequired: 'Seleccione al menos un nodo NUMA.',
+            numaTopologyUnavailable: 'La topología NUMA no está disponible.',
+            numaUnavailable: 'El nodo NUMA no está disponible o carece de CPU o memoria.',
+            gpuAcceleration: 'Aceleración GPU',
+            gpuMode: 'Selección de aceleradores',
+            gpuAll: 'Todos los aceleradores',
+            gpuCount: 'Especificar cantidad',
+            gpuSpecific: 'Seleccionar dispositivos',
+            gpuAllHelper: 'Usar todos los aceleradores disponibles de este tipo en el nodo actual.',
+            gpuCountHelper:
+                'El entorno de ejecución asigna la cantidad solicitada sin vincular dispositivos específicos.',
+            gpuSpecificHelper: 'Seleccione manualmente los aceleradores específicos.',
+            gpuCountRequired: 'Introduzca un entero mayor que 0',
+            gpuDevices: 'Dispositivos GPU',
+            gpuCapabilitiesHelper:
+                'Configure las capacidades de NVIDIA GPU del contenedor. Se recomienda mantener las opciones predeterminadas.\n• gpu: Permite al contenedor acceder a la GPU. Obligatorio.\n• utility: Permite consultar y supervisar el estado de la GPU, por ejemplo, con nvidia-smi.\n• compute: Permite realizar cálculos en la GPU, como CUDA. Suele ser necesario para la inferencia de modelos.',
+            gpuSelectRequired: 'Seleccione al menos un dispositivo GPU disponible.',
+            gpuCustomReadOnly: 'Se conservará la configuración personalizada de GPU del contenedor al editarlo.',
+            gpuDriverUnavailable: 'Se detectó una GPU NVIDIA, pero no está disponible. Compruebe el controlador.',
+            gpuUnsupported: 'No compatible',
+            gpuNotDetected: 'No se detectaron aceleradores compatibles',
+            gpuMissing: 'No disponible',
+            modelCategory: 'Categoría del modelo',
+            modelName: 'Nombre del modelo',
+            modelArchitecture: 'Tipo de modelo',
+            backboneParams: 'Parámetros base de MoE',
+            activeParams: 'Parámetros activos',
+            engram: 'Engram',
+            weightProvider: 'Proveedor de pesos',
+            weightFootprint: 'Tamaño de los pesos',
+            undisclosed: 'No divulgado',
+            featuredModels: 'Modelos destacados',
+            deploy: 'Desplegar',
+            approxWeightSize: 'Aprox. {0} GB',
+            services: 'Servicios de modelos',
+            addInstance: 'Añadir instancia',
+            modelScopeEndpointHelper: 'Para buscar y descargar modelos de ModelScope. Usa la URL oficial por defecto.',
+            modelTokenHelper: 'Opcional. Use un token con permisos para acceder a modelos privados o restringidos.',
+            tokenizerDir: 'Directorio de tokenizadores',
+            tokenizerDirHelper:
+                'Directorio para descargas y la lista de tokenizadores locales. Cambiarlo no mueve los archivos existentes.',
+            modelDirHelper:
+                'Directorio de descarga y listado de modelos locales. Cambiarlo no mueve los archivos existentes.',
+            featuredModelsHelper:
+                'Explora los modelos seleccionados por 1Panel, consulta sus especificaciones, casos de uso y fuentes de descarga, y elige un modelo para descargar.',
+            featuredModelsSyncHelper:
+                'La sincronización automática actualiza el catálogo de modelos destacados cada madrugada sin descargar archivos de modelos. También puedes sincronizar manualmente en cualquier momento.',
+            recipeSyncHelper:
+                'La sincronización automática actualiza las recetas sincronizadas cada madrugada sin afectar a las personalizadas. También puedes sincronizar manualmente en cualquier momento.',
+            serviceStatus: 'Estado del servicio',
+            readinessNotRunning: 'Sin ejecutar',
+            readinessWaiting: 'Esperando disponibilidad',
+            readinessPreparing: 'Preparando',
+            readinessReady: 'Listo',
+            readinessNotReady: 'No está listo',
+            readinessPreparingHelper:
+                'El contenedor se ha iniciado, pero aún no ha superado la comprobación de estado. El modelo podría seguir cargándose. Espera un momento.',
+            readinessReadyHelper:
+                'La última comprobación de estado del contenedor se ha superado. El servicio está listo.',
+            readinessNotReadyHelper:
+                'El contenedor sigue ejecutándose, pero varias comprobaciones de estado consecutivas han fallado. El servicio no está listo. Consulta los registros del contenedor.',
+            addInstanceHelper: 'Cree una instancia de vLLM para servir los modelos descargados.',
+            addService: 'Añadir',
+            onlineModel: 'Modelos en línea',
+            instanceDeployment: 'Despliegue por instancia',
+            engines: 'Motores de inferencia locales',
+            modelManagement: 'Gestión de modelos',
+            ollamaManagement: 'Gestión de Ollama',
+            vllmManagement: 'Gestión de vLLM',
+            serviceDetails: 'Detalles del servicio',
+            deleteDeploymentHelper: 'Se detendrá y eliminará esta instancia',
+            deleteDeploymentServiceHelper:
+                'Se detendrá y eliminará esta instancia junto con sus servicios de modelos asociados',
+            connectionInfo: 'Información de conexión',
+            deploymentInfo: 'Información del despliegue',
+            serviceAPIHelper: 'Este servicio ofrece una API compatible con OpenAI.',
+            serviceAddressHelper:
+                'Use la dirección del contenedor para sus aplicaciones y la dirección externa para aplicaciones del host o externas.',
+            externalAddress: 'Dirección externa',
+            createVllmInstance: 'Crear instancia de vLLM',
+            previewDeployment: 'Vista previa de la configuración',
+            deploymentOverview: 'Resumen del despliegue',
+            backToForm: 'Volver a editar',
+            composePreviewHelper:
+                'Añada campos que no estén en el formulario. Modifique los ajustes existentes en el formulario. Editar Compose no actualiza el formulario ni la sincronización de cuentas.',
+            envPreviewHelper:
+                'Las variables de entorno se generan a partir del formulario. Vuelva al formulario para modificarlas.',
+            generateCompose: 'Generar y previsualizar',
+            saveDeploy: 'Guardar y desplegar',
+            composeRegenerateHelper:
+                'El formulario ha cambiado. Regenerar Compose sobrescribirá los cambios manuales. ¿Continuar?',
+            deploymentNameHelper:
+                'Nombre de la instancia, usado en el directorio de instalación y fijo tras crearla. Configure un alias para cambiar el nombre mostrado.',
+            shmSize: 'Tamaño de la memoria compartida',
+            shmSizeHelper:
+                'Limita el tamaño de /dev/shm, donde los procesos de vLLM comparten datos. Deje el campo vacío para usar el valor predeterminado de Docker.',
+            shmSizeUnavailable:
+                'El modo IPC actual no permite configurar por separado el tamaño de la memoria compartida.',
+            shmSizeInvalid: 'Introduzca un tamaño positivo válido.',
+            hostSharedMemory: 'Se usa la memoria compartida del host',
+            deploymentAlias: 'Alias de la instancia',
+            deploymentAliasHelper:
+                'Alias opcional para la lista. Si se deja vacío, se muestra el nombre de la instancia. Cambiar el alias no reinicia el servicio.',
+            deploymentContainerNameHelper:
+                'Nombre del contenedor Docker. Por defecto coincide con la aplicación y puede configurarse por separado. Cambiarlo vuelve a crear el contenedor.',
+            imageVersion: 'Versión de la imagen',
+            deployments: 'Despliegue de modelos',
+            files: 'Preparación de modelos',
+            connectExternal: 'Conectar servicio externo',
+            recipes: 'vLLM Recipes',
+            recipeConfig: 'Configuración de Recipe',
+            selectRecipe: 'Seleccionar Recipe',
+            createRecipe: 'Crear Recipe',
+            recipeSynced: 'Sincronizado',
+            recipeCustom: 'Personalizado',
+            recipeHelper:
+                'Gestiona recetas de despliegue para distintos equipos, reutiliza argumentos de inicio para desplegar rápidamente o importa comandos desde {link}.',
+            recipeFormHelper:
+                'Vaya a {link}, seleccione el proveedor del modelo y luego el modelo de destino. Configure el hardware, la variante de cuantización, la estrategia de despliegue y otras opciones para generar el comando de inicio final.',
+            recipeArguments: 'Argumentos de inicio',
+            recipeImportCommand: 'Importar comando',
+            recipeImportPlaceholder:
+                'Pegue aquí un comando de inicio en formato pip/uv o docker. 1Panel lo analizará y completará el formulario automáticamente.',
+            recipeVariablesNotSupported:
+                'No se admiten referencias a variables en los comandos. Use valores concretos; configure las variables de entorno en su campo correspondiente.',
+            recipeImportError:
+                'No se detectó un comando de inicio válido. Pegue un comando pip/uv o docker que incluya un modelo.',
+            engineProvider: 'Motor / Proveedor',
+            endpoint: 'Punto de conexión',
+            localService: 'Local',
+            cloudService: 'Nube',
+            cloudAccount: 'Cuenta en la nube',
+            connectionStatus: 'Estado de conexión',
+            verify: 'Verificar',
+            verifying: 'Verificando',
+            verifyFailed: 'Verificación fallida',
+            verificationInfo: 'Detalles de verificación',
+            verifiedAt: 'Hora de verificación',
+            verifyModelChangeHelper:
+                'Cambiar el modelo de verificación marca el servicio como no verificado sin llamar al modelo.',
+            reverify: 'Verificar de nuevo',
+            verifyConfirm: 'Se verificará el modelo con la siguiente configuración. ¿Continuar?',
+            apiKeyHelper:
+                'Si el servicio no requiere una API Key, introduzca cualquier valor de relleno no vacío, como unused.',
+            verifyOnChangeHelper:
+                'Al activar o cambiar la conexión o el modelo de verificación, se verifica la API con un mensaje mínimo.',
+            verifyImageOnChangeHelper:
+                'Al activar o cambiar la conexión o el modelo de verificación, se genera una imagen mínima para verificar la API; pueden aplicarse cargos.',
+            unverified: 'Sin verificar',
+            manage: 'Gestionar',
+            loadFailed: 'No se pudo cargar. Actualice la página e inténtelo de nuevo.',
             model: 'Modelo',
             localModel: 'Modelos locales',
             create_helper: 'Descargar "{0}"',
-            ollama_doc: 'Puede visitar el sitio oficial de Ollama para buscar y encontrar más modelos.',
+            ollama_doc:
+                'Busque modelos en {link}. El modelo se descargará automáticamente al añadirlo. Asegúrese de que Ollama esté funcionando y de que haya suficiente espacio en disco.',
             container_conn_helper: 'Utilice esta dirección para el acceso o conexión entre contenedores',
-            ollama_sync:
-                'Al sincronizar modelos de Ollama, se detectaron los siguientes modelos que no existen. ¿Desea eliminarlos?',
             from_remote: 'Este modelo no fue descargado vía 1Panel, no hay registros de descarga relacionados.',
             no_logs: 'Los registros de descarga de este modelo han sido eliminados y no se pueden consultar.',
-            vllmVersionHelper: 'Para servidores FusionXpark GB 10, seleccione la versión -cu130.',
-            vllmDeployProfile: 'Modelo de despliegue',
-            vllmProfileFlash0731: 'DeepSeek V4 Flash 0731',
-            vllmProfileVisionExp: 'DeepSeek V4 Flash Vision Exp',
-            vllmCommandPortHelper:
-                'El comando de inicio debe usar el puerto {0}; de lo contrario, no se podrá acceder al servicio.',
-            ascendVisibleDevices: 'Dispositivos Ascend visibles (ASCEND_RT_VISIBLE_DEVICES)',
-            syncModelAccount: 'Sincronizar con cuenta de modelo',
+            composeFile: 'Archivo de Orquestación',
+            imageCategory: 'Tipo de imagen',
+            standardImage: 'Imagen estándar',
+            customImage: 'Imagen personalizada',
+            clusterHead: 'Nodo principal (ejecuta el servicio vLLM)',
+            clusterWorker: 'Nodo de trabajo {0}',
+            clusterManualIP: 'Introducir manualmente',
+            clusterIP: 'Dirección IPv4 de RoCE',
+            clusterIPHelp:
+                'Usa la IPv4 RoCE de cada nodo y habilita SSH sin contraseña desde el nodo principal a los de trabajo.',
+            vllmVersionHelper: {
+                qwen4: 'Imagen oficial de la comunidad de vLLM para ejecutar modelos Qwen4.',
+                qwen38: 'Versión personalizada para dos dispositivos NVIDIA GB10, optimizada para Qwen3.8-Flash-Next-NVFP4.',
+                ascend: 'Imagen oficial de Ascend para 910B (A2).',
+                ascendA3: 'Imagen oficial de Ascend para 910C (A3).',
+                ascendA5: 'Imagen oficial de Ascend para 950DT (A5).',
+                ascend310P: 'Imagen oficial de Ascend para 310P (Atlas 300I Duo / Atlas 200I Pro).',
+                default:
+                    'Versión estándar oficial de la comunidad vLLM con CUDA 13.0, para controladores y arquitecturas de GPU más recientes.',
+                rtxPro5000:
+                    'Versión personalizada para NVIDIA RTX Pro 5000, optimizada para DeepSeek-V4.1-Flash-1017. La imagen es mantenida por 1Panel.',
+                dspark: 'Versión personalizada para dos dispositivos NVIDIA GB10, optimizada para DeepSeek-V4-Flash. La imagen es mantenida por 1Panel.',
+                dspark4: 'Versión personalizada para cuatro dispositivos NVIDIA GB10, optimizada para {model}.',
+            },
+            syncModelAccount: 'Sincronizar con servicio de modelo',
             modelAccountAddressHelper:
                 'La dirección del contenedor es para contenedores de agentes; 127.0.0.1, IP del sistema o dirección personalizada es para AI Gateway o servicios externos.',
             containerAddress: 'Dirección del contenedor',
             customAddress: 'Dirección personalizada',
-            downloader: 'Descargador',
+            downloader: 'Descarga de modelos',
+            modelDirectoryHelper:
+                'La lista muestra de forma predeterminada los modelos descargados en el directorio configurado en Preparación de modelos > Configuración.',
+            vllmGB10Qwen38ModelHelper:
+                'Solo se admite el modelo Qwen3.8-Flash-Next-NVFP4. Ambos dispositivos necesitan el modelo completo en la misma ruta.',
+            vllmGB10DualNodeModelHelper:
+                'Solo se admite DeepSeek-V4-Flash-0731 / DeepSeek-V4-Flash-Vision-Exp. Los dos dispositivos necesitan el modelo completo en la misma ruta.',
+            vllmGB10FourNodeModelHelper:
+                'Solo se admite {model}. Los cuatro dispositivos necesitan el modelo completo en la misma ruta.',
+            modelDirectoryPlaceholder: 'Buscar modelos o introducir una ruta completa',
+            selectModel: 'Seleccionar modelo',
+            selectModelDirectory: 'Seleccionar directorio',
             modelDir: 'Directorio del modelo',
-            manualDownload: 'Descarga manual',
             modelSource: 'Fuente del modelo',
             repoID: 'ID del repositorio',
             endpointLabel: 'Endpoint de {0}',
             acceleratedEndpointLabel: 'Endpoint de aceleración de {0}',
-            tokenOptionalLabel: 'Token de {0} (opcional)',
-            searchSource: 'Buscar en {0}',
-            hfEndpointHelper:
-                'Configure un endpoint de aceleración cuando el acceso a HuggingFace sea inestable. La búsqueda, los detalles y las descargas lo utilizarán.',
+            tokenLabel: 'Token de {0}',
+            hfEndpointHelper: 'URL de espejo opcional para búsquedas, detalles y descargas de modelos de HuggingFace.',
+            sortDefault: 'Orden predeterminado',
+            sortMostParameters: 'Más parámetros',
+            sortLeastParameters: 'Menos parámetros',
             sortTrending: 'Tendencias',
             sortLikes: 'Más valorados',
             sortDownloads: 'Más descargados',
@@ -1058,9 +1450,7 @@ const message = {
             sortCreated: 'Más recientes',
             downloadsCount: 'Descargas',
             likes: 'Me gusta',
-            taskQueue: 'Cola de descargas',
             progress: 'Progreso',
-            localDownloaded: 'Descargados',
             modelInfo: 'Detalles del modelo',
             downloading: 'Descargando',
             canceled: 'Cancelado',
@@ -1093,9 +1483,9 @@ const message = {
             notInstalled: 'No instalado',
             usage: 'Uso',
             accountPool: 'Grupo de cuentas',
-            importModelAccount: 'Importar cuenta de modelo',
-            editModelAccount: 'Editar cuenta de modelo',
-            selectModelAccount: 'Seleccionar una cuenta de modelo existente',
+            importModelAccount: 'Importar servicio de modelo',
+            editModelAccount: 'Editar servicio de modelo',
+            selectModelAccount: 'Seleccionar un servicio de modelo existente',
             upstreamApiAddress: 'Dirección de API ascendente',
             priority: 'Prioridad',
             healthStatus: 'Estado de salud',
@@ -1152,8 +1542,8 @@ const message = {
             waitingQueue: 'Cola de espera actual',
             currentActiveUsers: 'Usuarios activos actuales',
             activeStreamingRequests: 'Solicitudes de streaming activas',
-            modelAccountConcurrency: 'Concurrencia de cuentas de modelo',
-            accountAvailability: 'Disponibilidad de cuentas de modelo',
+            modelAccountConcurrency: 'Concurrencia de servicios de modelo',
+            accountAvailability: 'Disponibilidad de servicios de modelo',
             capacityFull: 'Capacidad completa',
             groupConcurrency: 'Concurrencia de grupos de usuarios',
             apiKeyConcurrency: 'Concurrencia de API Keys',
@@ -1209,7 +1599,7 @@ const message = {
             esLogCircuitUntil: 'Circuito ES hasta',
             serviceOperateConfirm: '¿Confirmar {0} el servicio de gateway de IA?',
             deleteTargetConfirm: '¿Eliminar {0} {1}?',
-            deleteBackendTitle: 'Eliminar cuenta de modelo',
+            deleteBackendTitle: 'Eliminar servicio de modelo',
             userFallback: 'Usuario eliminado (ID: {0})',
             requestModel: 'Modelo solicitado',
             upstreamModel: 'Modelo upstream',
@@ -1222,7 +1612,7 @@ const message = {
             usageTrend: 'Tendencia de uso',
             distributionBy: 'Distribución por {0}',
             unmatched: 'Sin coincidencia',
-            modelAccount: 'Cuenta de modelo',
+            modelAccount: 'Servicio de modelo',
             serviceProvider: 'Proveedor',
             tokenUsage: 'Uso de tokens',
             percent: 'Porcentaje',
@@ -1364,7 +1754,7 @@ const message = {
             apiKeyCount: 'Cantidad',
         },
         skillsHub: {
-            title: 'Skills Hub',
+            title: 'Repositorio de Skills',
             upload: 'Subir Skill',
             importSkill: 'Importar Skill',
             repositoryAddress: 'Dirección del repositorio',
@@ -1495,6 +1885,8 @@ const message = {
         },
         benchmark: {
             title: 'Benchmark',
+            description:
+                'Realice pruebas de rendimiento de los servicios de modelos con distintas longitudes de solicitud y configuraciones de concurrencia para medir métricas como el rendimiento, el tiempo hasta el primer token y la latencia de las solicitudes.',
             launchCommand: 'Comando de inicio',
             retest: 'Volver a probar',
             statusRunning: 'En ejecución',
@@ -1533,6 +1925,43 @@ const message = {
             extraHeaders: 'Encabezados adicionales',
         },
         vllmMonitor: {
+            peakSummaryHelp:
+                'Las cifras grandes son los promedios del periodo seleccionado de alta concurrencia. Debajo se muestran los promedios de los {0} minutos siguientes, definidos en Después. Sirven para comparar, no como valores normales.',
+            chartHelp: {
+                running:
+                    'Número de solicitudes en proceso, sin las que están en cola. Un valor mayor indica más trabajo simultáneo, no necesariamente mejor rendimiento.',
+                generationThroughput:
+                    'Total de tokens de salida generados por segundo por el servicio. Un valor mayor indica más capacidad global, no solicitudes individuales más rápidas.',
+                timeToFirstToken:
+                    'Espera media desde la llegada de la solicitud hasta el primer token. Un valor menor significa que la respuesta empieza antes.',
+                timePerOutputToken:
+                    'Tiempo medio para generar cada token posterior al primero. Un valor menor significa que el resto del contenido se genera más rápido.',
+                averagePromptTokens:
+                    'Media de tokens de entrada por solicitud. Un valor mayor significa entradas más largas, sin ser mejor ni peor por sí mismo.',
+                averageGenerationTokens:
+                    'Media de tokens de salida por solicitud. Un valor mayor significa respuestas más largas, no una generación más rápida.',
+            },
+            averagePromptTokens: 'Tokens de entrada medios por solicitud',
+            itl: 'ITL medio',
+            peakITLHelper:
+                'Las longitudes de entrada/salida se ponderan por solicitudes; ITL por el número de muestras de intervalos de salida, usando los datos de monitorización existentes.',
+            peakMaxConcurrency: 'Máximo de solicitudes en ejecución',
+            peakAnalysis: 'Análisis de picos',
+            peakAuto: 'Buscar máxima concurrencia',
+            peakAtLeast: 'Solicitudes en ejecución ≥',
+            peakEqual: 'Solicitudes en ejecución =',
+            peakPeriods: 'Periodos de alta concurrencia',
+            peakPeriodsHelper: 'Últimos {0} de {1} periodos',
+            peakBefore: 'Antes',
+            peakAfter: 'Después',
+            peakDuring: 'Durante alta concurrencia',
+            peakAfterWindow: 'Ventana posterior',
+            peakNearby: 'Rendimiento alrededor del pico',
+            peakDuration: 'Duración entre muestras',
+            peakSingleSample: 'Una sola muestra',
+            peakSingleSampleHelp: 'Solo una muestra cumple los criterios. No se puede determinar la duración real.',
+            peakHelper:
+                'Los periodos se identifican con muestras originales; una sola muestra abarca 0 segundos. TPS se pondera por tiempo y TTFT por solicitudes. Las estadísticas se asignan a la fecha de la muestra y pueden cruzar límites. Las curvas muestran correlación temporal, no el rendimiento de las mismas solicitudes.',
             concurrency: 'Concurrencia actual',
             sampleMoment: 'Al tomar la muestra',
             sampleWindow: 'Intervalo de muestreo',
@@ -1568,16 +1997,20 @@ const message = {
             running: 'Solicitudes en ejecución',
             waiting: 'Solicitudes en espera',
             cacheUsage: 'Uso de caché KV',
-            promptThroughput: 'Rendimiento de tokens de entrada',
-            generationThroughput: 'Rendimiento de tokens de salida',
+            promptThroughput: 'Tasa de tokens de entrada',
+            generationThroughput: 'Tasa de tokens de salida',
             requestThroughput: 'Solicitudes completadas',
             timeToFirstToken: 'Latencia media del primer token',
             timePerOutputToken: 'Latencia media entre tokens',
             requestLatency: 'Latencia media de solicitud',
+            noMetrics:
+                'El endpoint de métricas es accesible, pero aún no hay métricas de vLLM compatibles. Algunas pueden aparecer solo después de la primera solicitud de inferencia.',
             unavailable:
                 'Métricas no disponibles. Compruebe que la instancia esté en ejecución y que /metrics sea accesible.',
             loadFailed: 'No se pudieron cargar los datos. Inténtelo de nuevo.',
-            helper: 'Configura la recopilación, el intervalo y la retención en los ajustes de monitorización.',
+            settings: 'Configuración de monitorización',
+            historyCollection: 'Recopilar historial',
+            helper: 'Solo afecta a esta instancia. Al desactivar, se detienen la recopilación programada y la limpieza por retención. La monitorización en tiempo real y las consultas del historial siguen disponibles.',
             cache: 'Caché KV',
             throughput: 'Solicitudes/s',
             phaseTime: 'Tiempo de precarga y decodificación',
@@ -1588,6 +2021,85 @@ const message = {
             timePerOutputTokenChart: 'Latencia entre tokens',
         },
         gpu: {
+            environment: {
+                hostGPU: 'GPU del host',
+                containerGPU: 'Compatibilidad GPU en contenedores',
+                monitorAvailable: 'Supervisión disponible',
+                monitorPartial: 'Supervisión parcial',
+                notReady: 'No está listo',
+                ready: 'Listo',
+                checkedAt: 'Última comprobación',
+                checkDetailsHelp: 'Revisa los detalles, verifica el entorno y vuelve a comprobarlo.',
+                driverActionTitle: 'Comprueba primero el controlador GPU del host',
+                driverActionHelp:
+                    'Instala o repara el controlador del dispositivo afectado antes de continuar con las comprobaciones del entorno de contenedores.',
+                driverGuide: 'Ver guía de instalación del controlador',
+                toolkitActionTitle: 'La compatibilidad GPU en contenedores no está lista',
+                toolkitActionHelp:
+                    'Instala o repara NVIDIA Container Toolkit y después comprueba la configuración de Docker.',
+                toolkitGuide: 'Ver guía de instalación de Toolkit',
+                dockerActionTitle: 'La compatibilidad NVIDIA GPU de Docker no está lista',
+                dockerActionHelp:
+                    'Comprueba la configuración del runtime NVIDIA en Docker y vuelve a realizar la comprobación.',
+                monitorUnaffected: 'Este problema no afecta a la supervisión de la GPU del host.',
+                title: 'Comprobaciones del entorno',
+                passedLabel: 'Comprobación correcta',
+                issuesLabel: 'Problemas del entorno · {count}',
+                loadFailedLabel: 'Comprobación fallida',
+                notDetectedLabel: 'Sin dispositivos detectados',
+                unknownLabel: 'Estado desconocido',
+                passed: 'Comprobaciones del entorno superadas',
+                issues: 'Problemas del entorno detectados: {count}. Siga las indicaciones para revisarlos.',
+                recheck: 'Comprobar de nuevo',
+                installGuide: 'Ver guía de instalación',
+                goContainerSettings: 'Abrir configuración de contenedores',
+                details: 'Detalles de la comprobación',
+                vendor: 'Fabricante',
+                gpuCount: 'Cantidad de GPU',
+                cardCount: 'Número de tarjetas',
+                notDetected: 'No se detectaron dispositivos GPU/NPU/XPU compatibles en el nodo actual.',
+                unknown: 'No se pudo confirmar el estado del dispositivo. Revise los detalles y vuelva a comprobarlo.',
+                loadFailed: 'No se pudo leer la información del dispositivo. Inténtelo de nuevo.',
+                notApplicable: 'No aplicable',
+                cudaHelper:
+                    'Esta es la versión de CUDA compatible con el controlador, no la versión de CUDA Toolkit instalada en el host.',
+                partialMemory: 'Algunos datos de memoria no están disponibles',
+                sharedMemory: 'Memoria del sistema compartida: {memory}',
+                driver: 'Controlador y herramientas de gestión de dispositivos',
+                nvidiaDriver: 'Controlador NVIDIA',
+                toolkit: 'NVIDIA Container Toolkit',
+                docker: 'Configuración de GPU NVIDIA en Docker',
+                statusPassed: 'Normal',
+                statusMissing: 'No detectado',
+                statusUnconfigured: 'Configuración pendiente',
+                statusFailed: 'Error de comprobación',
+                statusUnknown: 'Desconocido',
+                driverMissing:
+                    'No se detectó el controlador de {vendor}. Instale o compruebe el controlador (herramienta de detección: {tool}).',
+                driverFailed:
+                    'No se pudo leer la información del dispositivo mediante {tool}. Compruebe el estado del controlador.',
+                driverUnknown: 'No se pudo confirmar el estado del controlador del dispositivo. Compruebe {tool}.',
+                toolkitMissing:
+                    'No se detectó NVIDIA Container Toolkit. Instálelo y configúrelo antes de usar GPU NVIDIA en contenedores.',
+                toolkitFailed: 'No se pudo comprobar NVIDIA Container Toolkit. Revise los detalles del error.',
+                dockerConfigMissing:
+                    'No se detectó la entrada runtimes.nvidia en el archivo de configuración predeterminado de Docker. Complete la configuración siguiendo la documentación.',
+                dockerConfigInvalid:
+                    'La configuración del entorno de ejecución de NVIDIA en Docker no es válida. Compruebe runtimes.nvidia.path en daemon.json.',
+                dockerConfigPending:
+                    'El archivo de configuración predeterminado contiene la configuración del entorno de ejecución de NVIDIA, pero el servicio Docker actual aún no la ha cargado. Confirme el archivo de configuración, reinicie Docker y vuelva a comprobarlo.',
+                dockerConfigUnreadable:
+                    'No se pudo leer el archivo de configuración de Docker. Revise los detalles de la comprobación.',
+                dockerUnconfigured: 'La configuración de GPU NVIDIA en Docker está incompleta.',
+                dockerFailed:
+                    'No se pudo comprobar la configuración de GPU NVIDIA en Docker. Revise los detalles del error.',
+            },
+            systemMemory: 'Memoria compartida del sistema',
+            systemMemoryUsed: 'Memoria del sistema utilizada',
+            systemMemoryTotal: 'Memoria total del sistema',
+            systemMemoryAvailable: 'Memoria disponible del sistema',
+            systemMemoryHelper:
+                'Compartida por la CPU y la GPU. Muestra el uso de memoria de todo el sistema, no solo de la GPU.',
             memoryActivity: 'Actividad de lectura/escritura de memoria',
             hotspotTemperature: 'Temperatura del punto caliente',
             fanRPM: 'Velocidad del ventilador (RPM)',
@@ -1623,7 +2135,6 @@ const message = {
             historyPeak: 'Máximo',
             historyAggregated:
                 '{count} muestras agrupadas en intervalos de {seconds} segundos; los procesos solo muestran cantidades.',
-            historyRaw: '{count} muestras originales.',
             historyMetricEmpty: 'No hay datos de esta métrica en el período seleccionado',
             historyLoadFailed: 'No se pudo cargar el historial. Inténtelo de nuevo.',
             collectedAt: 'Fecha de recopilación',
@@ -1641,7 +2152,10 @@ const message = {
                 'Estos registros no tienen un ID de dispositivo estable. No se pueden verificar su identidad ni los valores ausentes.',
             pcieGeneration: 'Generación PCIe (actual / máxima)',
             pcieWidth: 'Ancho PCIe (actual / máximo)',
-            gpu: 'Monitoreo de GPU',
+            gpu: 'Gestión de GPU',
+            monitoringTitle: 'Monitoreo de GPU',
+            currentHelper:
+                'Consulte el estado en tiempo real y el uso de recursos de los dispositivos GPU/NPU/XPU del nodo actual. El resumen superior incluye todos los dispositivos; las métricas detalladas se muestran por dispositivo.',
             gpuHelper:
                 'No se detectó ningún comando de administración de GPU/XPU/NPU compatible. ¡Compruebe e inténtelo de nuevo!',
             process: 'Información del Proceso',
@@ -1697,32 +2211,27 @@ const message = {
             migModeHelper:
                 'Se utiliza para crear instancias MIG, implementando aislamiento físico de GPU en la capa de usuario.',
             migModeNA: 'No Compatible',
-            current: 'Monitoreo en Tiempo Real',
-            history: 'Registros Históricos',
+            current: 'Estado en tiempo real',
+            history: 'Datos de monitoreo',
+            viewHistory: 'Ver datos de monitoreo',
             notSupport: 'La versión actual o el controlador no admiten mostrar este parámetro.',
             processCount: 'Procesos',
         },
         mcp: {
             server: 'Servidor MCP',
-            baseUrl: 'Ruta de acceso externa',
-            baseUrlHelper: 'Por ejemplo: http://192.168.1.2:8000',
+            baseUrl: 'URL base',
+            baseUrlHelper: 'Por ejemplo: http://192.168.1.2:8000, sin la ruta MCP',
             ssePath: 'Ruta SSE',
             ssePathHelper: 'Por ejemplo: /sse, asegúrese de que no se repita con otros servidores',
-            environment: 'Variables de entorno',
-            envKey: 'Nombre de la variable',
-            envValue: 'Valor de la variable',
             externalUrl: 'Dirección de conexión externa',
             operatorHelper: 'Se realizará la operación {1} en {0}, ¿desea continuar?',
-            domain: 'Dirección de acceso predeterminada',
-            domainHelper: 'Por ejemplo: 192.168.1.1 o ejemplo.com',
             bindDomain: 'Vincular sitio web',
-            commandPlaceHolder: 'Actualmente solo se admiten comandos de inicio npx y binarios',
             importMcpJson: 'Importar configuración del servidor MCP',
             importMcpJsonError: 'La estructura de mcpServers es incorrecta',
             bindDomainHelper:
                 'Al vincular el sitio web, se modificará la dirección de acceso de todos los servidores MCP instalados y se cerrará el acceso externo a los puertos',
-            outputTransport: 'Tipo de salida',
-            streamableHttpPath: 'Ruta de transmisión',
+            outputTransport: 'Tipo de transporte',
+            streamableHttpPath: 'Ruta Streamable HTTP',
             streamableHttpPathHelper:
                 'Por ejemplo: /mcp, tenga en cuenta que no debe superponerse con otros servidores',
             npxHelper: 'Adecuado para mcp iniciado con npx o binario',
@@ -1736,18 +2245,189 @@ const message = {
             connectionSuccess: 'Conexión correcta',
             connectionFailed: 'Error de conexión',
         },
-        tensorRT: {
-            llm: 'TensorRT LLM',
-            modelDir: 'Directorio del Modelo',
-            commandHelper:
-                'Si se necesita acceso externo, establezca el puerto en el comando para que sea el mismo que el puerto de la aplicación',
-            imageAlert:
-                'Debido al gran tamaño de la imagen, se recomienda descargar manualmente la imagen al servidor antes de la instalación',
-            modelSpeedup: 'Habilitar aceleración de modelo',
-            modelType: 'Tipo de modelo',
+    },
+    panelMCP: {
+        accessTitle: 'Acceso a 1Panel MCP',
+        servicesTitle: 'Servicios MCP',
+        websiteCancelPendingBind: 'Cancelar vinculación',
+        websiteBinding: 'Vinculación de sitio web',
+        websiteBind: 'Vincular sitio web',
+        websiteBindRequested: 'Vincular un sitio tras la instalación',
+        websiteBound: 'Vinculado',
+        websiteUnbound: 'Sin vincular',
+        websitePending: 'Resultado pendiente',
+        websiteUnavailable: 'Vinculación no disponible',
+        websiteDomainInvalid: 'Introduzca un dominio válido, con un puerto opcional.',
+        websiteCertificateRequired: 'Seleccione un certificado válido que cubra este dominio.',
+        websiteCertificatesLoadFailed: 'No se pueden cargar los certificados. Actualice para reintentar.',
+        websiteCertificateEmpty: 'No hay un certificado coincidente. Solicite o importe uno.',
+        websiteUnbind: 'Desvincular y eliminar sitio web',
+        websiteUnbindConfirm:
+            '¿Desvincular y borrar el sitio y su directorio? Se conserva el certificado. Al volver a vincular se crea otro sitio.',
+        websiteUncertain: 'Resultado sin confirmar. Actualice el estado y reintente la solicitud original.',
+        websiteRetry: 'Reintentar operación pendiente',
+        websiteSettings: 'Configuración del sitio',
+        websiteCertificateUpdate: 'Cambiar certificado',
+        websiteStatusLoadFailed: 'No se puede leer el estado del vínculo. Actualice.',
+        websiteOperationFailed: 'Falló la operación del sitio. Revise su estado y configuración.',
+        websiteConflict: 'Cambió la configuración del vínculo. Actualice y revise.',
+        websiteBoundAddressHelp:
+            'La dirección se genera a partir del sitio vinculado. Adminístrela en la configuración del sitio.',
+        hideToken: 'Ocultar Token',
+        copyTokenFailed: 'No se pudo copiar el Token. Inténtelo de nuevo.',
+        exportFailed: 'No se pudo exportar la guía de conexión. Inténtelo de nuevo.',
+        rotateTokenFailed: 'No se pudo regenerar el Token. Inténtelo de nuevo.',
+        rotateTokenUncertain: 'Cambio de Token sin confirmar. Actualice y consulte el Token actual.',
+        allowedIPs: 'IP / CIDR permitidos',
+        allowedIPsPlaceholder: 'Una dirección IP o CIDR por línea; hasta 64 entradas',
+        allowedIPsInvalid:
+            'Hasta 64 IP/CIDR válidos, de hasta 64 caracteres. La lista restringida no puede estar vacía.',
+        accessPolicy: 'Política de origen de MCP',
+        accessInherit: 'Heredar la política de acceso del panel',
+        accessRestricted: 'Permitir solo las IP / CIDR indicadas',
+        accessAll: 'Permitir cualquier origen',
+        accessPolicyHelp:
+            'Controla las IP de origen sin modificar los permisos de las credenciales ni de los usuarios.',
+        accessAllConfirm: '¿Permitir que todas las IP de origen accedan a MCP?',
+        revealToken: 'Mostrar Token',
+        copyToken: 'Copiar Token',
+        rotateToken: 'Regenerar Token',
+        rotateTokenConfirm: '¿Regenerar este Token? El Token actual dejará de ser válido inmediatamente.',
+        tokenMemoryHelp: 'Proteja el Token y la guía de conexión.',
+        clientType: 'Cliente MCP',
+        genericClient: 'Cliente MCP genérico',
+        revealConfigHelp: 'Muestre el Token para generar la configuración del cliente.',
+        downloadGuide: 'Descargar guía de conexión (.md)',
+        alreadyCreated: 'Credencial creada. Consulte el Token en los detalles de conexión.',
+        nodes: 'Allowed nodes',
+        primaryNode: 'Primary node',
+        targetNode: 'Nodo de destino',
+        nodeNameUnavailable: 'Nombre del nodo no disponible',
+        selectNodes: 'Select at least one node.',
+        nodeGrantHelp: 'Se aplican permisos de nodo, herramienta y cuenta. Los nodos nuevos requieren autorización.',
+        nodeUnavailable: 'El nodo {0} no está disponible. Elimínelo antes de guardar.',
+        allCategories: 'Todas las categorías',
+        toolCategory: 'Categoría de herramientas',
+        selectedOnly: 'Solo seleccionadas',
+        bulkActions: 'Acciones por lotes',
+        toolDetails: 'Detalles',
+        hideToolDetails: 'Ocultar detalles',
+        outsideSelection: '{0} herramientas autorizadas están fuera de la vista actual',
+        selectionSummary: 'Solo lectura: {0} · Escritura: {1} · No disponibles: {2}',
+        unavailableSelected: '{0} herramientas autorizadas no están disponibles. Elimínelas antes de guardar.',
+        filteredTools: 'Matching: {0}',
+        toolFilter: 'Tool type',
+        allTools: 'All types',
+        selectVisible: 'Autorizar {0} herramientas coincidentes',
+        clearVisible: 'Revocar {0} herramientas coincidentes',
+        readOnlyVisible: 'Conservar solo lectura para {0} coincidencias',
+        bulkHelp:
+            'Las acciones incluyen coincidencias ocultas de todas las categorías e ignoran «Solo seleccionadas». Las herramientas nuevas requieren autorización.',
+        groupSelected: '{0} / {1} granted',
+        endpointUnavailable: 'Connection URL unavailable. Refresh or contact an administrator.',
+        internalEndpoint: 'Internal listening address',
+        internalEndpointHelp: 'Los clientes deben usar la URL de conexión.',
+        category: {
+            system: 'System',
+            website: 'Websites',
+            certificate: 'Certificates',
+            app: 'Applications',
+            database: 'Databases',
         },
+
+        title: '1Panel MCP',
+        credentials: 'Access credentials',
+        create: 'Create credential',
+        tools: 'Allowed tools',
+        searchTools: 'Buscar por nombre, descripción o ID',
+        selectedTools: 'Selected: {0} · Available: {1}',
+        noMatchingTools: 'No matching tools',
+        noTools: 'No tools granted',
+        readOnly: 'Read only',
+        write: 'Write',
+        writeHelp: 'Write tools modify server resources. Grant access as required.',
+        catalogUnavailable: 'Lista de herramientas no disponible. Revise el servicio y actualice.',
+        catalogEmpty: 'No tools available for authorization.',
+        catalogChanged: 'Lista de herramientas actualizada. Reabra el editor.',
+        grantsNeedReview: 'Es necesario volver a confirmar algunos permisos de herramientas.',
+        acceptToolPolicy: 'I have reviewed and confirmed the current tool authorization.',
+        removeGrant: 'Remove grant',
+        connection: 'Connection details',
+        endpoint: 'Connection URL',
+        clientConfig: 'Client configuration',
+        connectionHelp: 'Sustituya <MCP_TOKEN> en la configuración por el Token de la credencial.',
+        uncertain: 'Creación sin confirmar. Reintente en esta ventana o revise la lista antes de volver a crear.',
+        revokeConfirm: '¿Revocar «{0}»? Es irreversible y se rechazarán nuevas llamadas.',
+        deleteConfirm: '¿Eliminar «{0}»? Se invalidará de inmediato; se conserva el historial.',
+        disableConfirm: 'Disable credential “{0}”? New calls will be rejected.',
+        enableConfirm: 'Enable credential “{0}” with the current authorization?',
+        conflict: 'Los datos cambiaron. Recargue antes de enviar.',
+        invocations: 'Call records',
+        requestId: 'Request ID',
+        duration: 'Duration (ms)',
+        resultCode: 'Result code',
+        resultSuccess: 'Succeeded',
+        resultRunning: 'In progress / outcome unconfirmed',
+        resultDenied: 'Denied',
+        resultFailed: 'Failed',
+        allResults: 'Todos los estados',
+        serviceStatus: 'Service status',
+        statusUnknown: 'Unknown',
+        serviceUnsupported: 'This environment does not support 1Panel MCP deployment.',
+        serviceUnhealthy: 'Falló la comprobación del servicio. Revise registros y compatibilidad de versiones.',
+        statusUnsupported: 'Unsupported environment',
+        statusNotInstalled: 'Not installed',
+        statusStopped: 'Stopped',
+        statusRunning: 'Running',
+        statusUnhealthy: 'Unhealthy',
+        statusIncompatible: 'Incompatible version',
+        ready: 'Service ready',
+        installTitle: 'Install 1Panel MCP',
+        installEnable: 'Install and enable',
+        deleteOldImage: 'Eliminar imagen anterior',
+        deleteOldImageHelp:
+            'Tras actualizar correctamente, elimina la imagen anterior sin uso. Si la limpieza falla, la actualización se mantiene; consulte los registros de la tarea.',
+        installEmpty:
+            'El servicio 1Panel MCP aún no está instalado. Instálelo y actívelo para crear credenciales de acceso y llamar a las herramientas MCP.',
+        installWithCredentials: 'MCP no está instalado. Se conservan las credenciales; no se permiten llamadas.',
+        installTaskLog: 'Registro de instalación',
+        installNow: 'Instalar ahora',
+        upgradeTitle: 'Upgrade service',
+        serviceConfiguration: 'Service configuration',
+        versionUpgrade: 'Actualización de versión',
+        upgradeAvailable: 'La versión {0} está disponible. Haz clic para actualizar.',
+        reloadInstallConfirm: '¿Recargar y sobrescribir los ajustes sin guardar?',
+        serviceOperateConfirm: 'Confirm {0} for the 1Panel MCP service?',
+        serviceAdminOnly: 'Only super administrators can manage the MCP service.',
+        dockerImage: 'Docker image',
+        appVersion: 'Versión de la aplicación',
+        adapterVersion: 'Versión del entorno de ejecución',
+        currentAppVersion: 'Versión actual de la aplicación',
+        existingImage: 'Imagen existente',
+        selectAppVersion: 'Seleccione una versión de la aplicación',
+        versionCatalogUnavailable: 'No se encontró 1Panel MCP. Sincronice la tienda oficial y actualice la lista.',
+        noCompatibleVersions: 'No hay versiones compatibles con este panel y el nodo principal.',
+        noUpgradeVersions: 'No hay una versión más reciente disponible.',
+        versionSelectionChanged: 'La versión seleccionada cambió o fue retirada. Seleccione una versión de nuevo.',
+        versionLoadFailed: 'No se pudieron cargar las versiones. Actualice la lista para volver a intentarlo.',
+        boundWebsiteHelp: 'Manage the bound website from the website list. Delete it to disable the proxy.',
+        containerName: 'Container name',
+        imageId: 'Image ID',
+        externalUrlHelp:
+            'Déjelo vacío para usar la URL del panel. Para un proxy inverso propio, indique su URL de acceso completa.',
+        invalidUrl: 'Introduzca una URL HTTP(S) válida sin credenciales, parámetros de consulta ni fragmento.',
+        listenPort: 'Local listening port',
+        listenPortInvalid: 'Enter an integer port from 1024 to 65535.',
+        logEmpty: 'No service logs',
+        statusUnavailable: 'Service status unavailable. Refresh to retry.',
     },
     benchmarkPlan: {
+        logAutoRefresh: 'Actualización automática',
+        logWindowHelp:
+            'Solo se muestran los registros recientes. Descargue el archivo seleccionado para ver todo el contenido.',
+        prefixTokens: 'Tokens de prefijo',
+        seed: 'Semilla aleatoria',
+        report: 'Informe',
         prepareTimeoutHelp: 'Límite de preparación, excluido del tiempo límite total.',
         pointTimeoutHelp:
             'Tiempo independiente por punto, con inicio, calentamiento y solicitudes; limitado por el tiempo total restante.',
@@ -1809,9 +2489,11 @@ const message = {
         requireIdle: 'Comprobar que el servicio esté inactivo antes de comenzar',
         requireIdleHelp:
             'Consulta /metrics una vez antes del calentamiento y la prueba de carga. Se detiene si el servicio está ocupado o no se puede verificar su estado. No impide otro tráfico durante la prueba.',
-        trustRemoteCode: 'Confiar en código remoto',
+        trustRemoteCode: 'Permitir que el tokenizador ejecute su propio código',
         trustRemoteCodeHelp:
-            'Permite ejecutar código de tokenización del repositorio del modelo dentro del contenedor de pruebas. Actívelo solo si es necesario y confía en la fuente.',
+            'Algunos tokenizadores necesitan ejecutar su propio código para cargarse. Active esta opción solo si confía en su origen.',
+        trustRemoteCodeConfirm:
+            'La ejecución del código del tokenizador está desactivada. Si el tokenizador seleccionado necesita ese código, la prueba fallará al iniciarse. ¿Desea continuar?',
         tokenizerModes: { auto: 'Automático (recomendado)', slow: 'Tokenizador lento', mistral: 'Tokenizador Mistral' },
         quickDescription: 'Verifica la conectividad y la medición con una sola solicitud.',
         regularDescription: 'Cargas cortas, medias y largas para pruebas habituales de rendimiento.',
@@ -1819,6 +2501,9 @@ const message = {
             'Varios escenarios, niveles de concurrencia y repeticiones, con entradas largas y prefijos compartidos.',
         customDescription: 'Empiece con un escenario, configure sus parámetros y añada más según necesite.',
         scenarios: 'Escenarios',
+        scenarioCount: 'Escenarios ({count} en total)',
+        scenarioHelp:
+            'Cada escenario define los tokens de entrada/salida, los niveles de concurrencia y los parámetros de las solicitudes. Los niveles se prueban en secuencia; cada nivel se ejecuta según el número de repeticiones configurado y cada ejecución genera un punto de medición.',
         builtIn: 'Integrado',
         builtInHelp: 'Los esquemas integrados no se pueden editar ni eliminar. Ajuste una copia al crear una prueba.',
         modified: 'Modificado',
@@ -1853,14 +2538,110 @@ const message = {
         retry: 'Repetir puntos seleccionados',
         environment: 'Entorno',
         plan: 'Configuración fijada',
-        clientHelp:
-            'El contenedor cliente se ejecuta en el nodo principal y envía solicitudes a un servicio existente. No inicia inferencia ni requiere GPU.',
         retryHelp: 'Solo se repiten los puntos anómalos seleccionados, con los mismos parámetros y nuevas semillas.',
         secretHelp: 'Las copias no incluyen claves API ni cabeceras. Vuelva a introducirlas si es necesario.',
         resultHelp:
             'La mediana y los mínimos/máximos solo incluyen ejecuciones correctas sin anomalías. P99 es la mediana de los P99 de cada ejecución. La caché y el tráfico externo no están controlados.',
     },
+    benchmarkSettings: {
+        imagePullHelp:
+            'La imagen {image} es grande y la descarga puede tardar, según la velocidad de la red. Puede configurar un espejo del registro para acelerar la descarga. Puede cerrar el diálogo de tareas; la descarga continuará en segundo plano. Consulte el progreso en el centro de tareas.',
+        settingsHelp:
+            'Prepare la imagen de Benchmark y un plan de prueba. Podrá crear una prueba de rendimiento cuando ambos estén listos.',
+        imageAvailable: 'La imagen de Benchmark está lista ({image})',
+        imageUnavailable: 'No se encontró la imagen de Benchmark ({image})',
+        retestServiceHelp:
+            'Las nuevas pruebas conservan los parámetros de la tarea. Confirme el servicio de modelos actual; las credenciales se obtienen del servicio seleccionado.',
+        prepareHelp: 'Antes de crear una prueba, prepare la imagen Benchmark y los planes de prueba en {settings}.',
+        image: 'Imagen de Benchmark',
+        ready: 'Listo',
+        unconfigured: 'Sin configurar',
+        checkFailed: 'Error de comprobación',
+        imageMissing: 'No se encontró la imagen requerida. Descargue {image} en la gestión de imágenes.',
+        imageReady: 'La imagen de Benchmark está lista para crear pruebas.',
+        imageHelp:
+            'El sistema utiliza esta imagen para crear un contenedor independiente que ejecuta pruebas de rendimiento enviando solicitudes al servicio de modelos seleccionado.',
+        mainNodeHelp: 'Las pruebas se ejecutan en el nodo principal. Prepare la imagen y el tokenizador en ese nodo.',
+        goImages: 'Ir a la gestión de imágenes',
+        goModels: 'Ir a las descargas de modelos',
+        tokenizerHelp:
+            'Seleccione un tokenizador o modelo en el nodo principal para codificar el texto de prueba y contar tokens.',
+        tokenizerInvalid: 'Este tokenizador no está disponible. Seleccione otro o descárguelo de nuevo.',
+        schemeHelp:
+            'Los planes de prueba definen los parámetros de solicitud, la concurrencia y las reglas de ejecución. Prepare al menos un plan disponible.',
+        schemeEmpty: 'No hay planes de prueba disponibles. Cree uno primero.',
+        manageSchemes: 'Gestionar planes de prueba',
+        selectService: 'Seleccione un servicio de modelos',
+        serviceHelp: 'Seleccione un servicio y ajuste la URL si es necesario.',
+        noServices: 'No hay servicios de modelos disponibles. Añada uno primero.',
+        goModelServices: 'Ir a los servicios de modelos',
+        serviceUnsupported: 'Aún no compatible',
+        unsupportedProtocol:
+            'Este protocolo de API no es compatible: {0}. Seleccione un servicio de modelos que use OpenAI Chat Completions.',
+        unsupportedAuth:
+            'Este método de autenticación no es compatible: {0}. Seleccione un servicio que use autenticación Bearer.',
+        serviceModelsMissing:
+            'Este servicio no tiene modelos configurados. Añada modelos en la gestión de servicios de modelos.',
+        prerequisitesTitle: 'Complete primero los ajustes de la prueba',
+        prerequisitesMissing: 'Los siguientes requisitos no están listos: {0}. Complételos en los ajustes.',
+        precheckFailed:
+            'No se pudieron comprobar los requisitos de la prueba. Abra los ajustes y vuelva a comprobarlos.',
+        goSettings: 'Ir a los ajustes',
+    },
     benchmarkOverview: {
+        singleLevel: 'Solo se configuró la concurrencia {concurrency}. Pruebe otro nivel para comparar el rendimiento.',
+        tooFewRequests:
+            'En algunos niveles hay menos solicitudes por prueba que el nivel de concurrencia. Use al menos tantas solicitudes como la concurrencia y compare dos niveles válidos.',
+        tooFewResults:
+            'Se necesitan al menos dos niveles con recuentos completos, sin solicitudes fallidas y con rendimiento de salida medido para dar una recomendación.',
+        showLevels: 'Ver resultados por nivel de concurrencia',
+        taskStatus: 'Estado de la tarea',
+        scenarioRecommendation: 'Recomendaciones por escenario',
+        recommendedConcurrency: 'Concurrencia recomendada',
+        peakShare: 'Porcentaje del rendimiento máximo',
+        overallConclusion: 'Conclusión general',
+        recommendationRule:
+            'Se comparan niveles con recuentos completos y sin fallos en todas las pruebas. Con al menos dos niveles comparables, se elige la menor concurrencia que alcanza el {share} del rendimiento máximo válido del escenario.',
+        recommendationResult: {
+            common: 'Se recomienda una concurrencia común de {concurrency}. Cumple el objetivo en todos los escenarios probados.',
+            tradeoff:
+                'Los escenarios alcanzan el objetivo en niveles distintos. Compare el rendimiento y el tiempo hasta el primer token.',
+            insufficient: 'No hay suficientes niveles válidos comparables para recomendar una configuración común.',
+        },
+        outputUp: 'Aumentó el rendimiento de salida',
+        outputDown: 'Disminuyó el rendimiento de salida',
+        ttftUp: 'Aumentó el P99 del tiempo al primer token',
+        ttftDown: 'Disminuyó el P99 del tiempo al primer token',
+        tradeoff: 'Ganancia de rendimiento limitada con mayor latencia P99 del primer token',
+        reportTab: 'Resumen del informe',
+        elapsed: 'Duración de la tarea',
+        successRate: 'Tasa de solicitudes exitosas',
+        coverage: 'Puntos con recuento de solicitudes / total',
+        findings: 'Conclusiones',
+        pending: 'Las conclusiones estarán disponibles al terminar la tarea.',
+        noDifference:
+            'Entre niveles de concurrencia adyacentes comparables, los cambios en {metrics} no alcanzaron el umbral del informe.',
+        insufficient: 'Faltan niveles de concurrencia comparables o métricas válidas.',
+        failureDistribution: 'Solicitudes fallidas por carga',
+        pointDifferences: 'Diferencias entre puntos de prueba',
+        legacyPoints:
+            'Este informe antiguo no contiene puntos de prueba de carga. Consulta los resultados en el informe individual.',
+        selectTwo: 'Seleccione dos informes diferentes.',
+        compareReports: 'Comparar informes',
+        noCommonPoint: 'Ambos informes deben tener resultados válidos para la misma carga.',
+        comparison: 'Comparación de escenarios y concurrencia',
+        comparisonHelp: 'Selecciona un escenario y un nivel de concurrencia para ver las métricas de esa combinación.',
+        dataComparison: 'Comparación de datos',
+        comparedResults: 'Resultados para comparar',
+        showTestParameters: 'Mostrar parámetros de la prueba',
+        baseline: 'Resultado de referencia',
+        sharedPrefix: 'Proporción de prefijo compartido',
+        sharedPrefixHelp:
+            'Tokens de prefijo configurados respecto a la longitud de entrada; no es una tasa medida de aciertos de caché.',
+        singleRequestThroughput: 'Rendimiento de salida por solicitud',
+        singleRequestThroughputHelp:
+            'Tokens de salida de solicitudes exitosas divididos por su tiempo total de extremo a extremo, incluida la espera del primer token, en cada ejecución. Se muestra la mediana de las ejecuciones válidas, o — si faltan datos.',
+        aggregateOutputThroughput: 'Rendimiento total de salida',
         noResults: 'No hay resultados válidos. Consulte la causa del fallo y los registros.',
         noGroupResults: 'Esta combinación no tiene resultados válidos. Seleccione otro escenario o concurrencia.',
         partial: 'Resultados parciales: la prueba no se completó con éxito. Solo se incluyen puntos válidos.',
@@ -1884,20 +2665,80 @@ const message = {
         latency: 'Latencia',
         usage: 'Solicitudes y uso (ejecuciones válidas)',
     },
+    modelDownloadExtra: {
+        downloadModel: 'Descargar modelo',
+        downloadTokenizer: 'Descargar tokenizador',
+        onlineDownload: 'Descarga en línea',
+        content: 'Contenido de descarga',
+        deleteFiles: 'Eliminar también {0}',
+        deleteFilesPath: 'Eliminar archivos de {0}: {1}',
+    },
     benchmarkTokenizer: {
         title: 'Gestión de tokenizadores',
-        local: 'Registrar directorio local',
-        upload: 'Subir paquete de tokenizador',
         uploadHelp: 'Suba un ZIP / tar.gz sin pesos del modelo. Máximo: 128 MiB comprimido y 256 MiB extraído.',
-        source: 'Método de importación',
-        deleteLocal:
-            '¿Quitar el registro del tokenizador «{0}»? Se conservarán el directorio y los archivos originales.',
-        deleteUpload: '¿Eliminar el tokenizador «{0}» y sus archivos subidos? Se conservarán los informes anteriores.',
         select: 'Seleccionar un tokenizador',
         selectHelp:
             'Para pruebas sin conexión, seleccione un tokenizador gestionado. La entrada personalizada admite directorios locales o nombres de repositorios.',
+        deleteFilesHelp:
+            'Al seleccionar esta opción, también se eliminarán permanentemente el directorio {0} y todos sus archivos.',
+        deleteNameConfirm: 'Introduzca el nombre del tokenizador para confirmar la eliminación: ',
+        deleteDirectoryWarning:
+            'Este tokenizador hace referencia a un directorio existente. Al eliminar los archivos, se eliminará todo el directorio y su contenido, incluidos los archivos del modelo. Para eliminar solo el registro del tokenizador, desmarque la casilla.',
+        deleteWarning: 'Eliminar los archivos puede hacer fallar las pruebas que estén usando este tokenizador.',
+        exists: 'Existe',
+        missing: 'No existe',
     },
     container: {
+        logDisconnected:
+            'El flujo de registros se ha desconectado. Vuelve a conectarte para cargar los registros recientes y reanudar la transmisión.',
+        logsUnavailable:
+            'El contenedor no existe o se ha eliminado. Los registros del contenedor no están disponibles. Vuelva a crear el contenedor e inténtelo de nuevo.',
+        daemonLogLevel: 'Nivel de registro',
+        viewDaemonLog: 'Ver registros',
+        daemonDebug: 'Modo de depuración',
+        daemonDebugHelp:
+            'Registra la actividad detallada de Docker Engine. Desactívalo después del diagnóstico para limitar los registros.',
+        debugConfirm:
+            '¿{0} el modo de depuración y recargar la configuración sin reiniciar Docker? También pueden aplicarse otros cambios pendientes compatibles con la recarga en caliente.',
+        debugLevelConflict: 'Establece log-level en info o debug antes de activar la depuración.',
+        debugLevelWarning:
+            'Con log-level en debug, Docker puede registrar mensajes de depuración al reiniciarse incluso con la depuración desactivada.',
+        debugUnavailable: 'No se puede leer la configuración o el estado. Revisa Docker y su configuración.',
+        debugMismatch: 'El interruptor muestra el estado actual, que difiere del archivo de configuración.',
+        nvidiaSupport: 'Compatibilidad con GPU NVIDIA',
+        nvidiaHelper:
+            'Registra el entorno de ejecución de NVIDIA. Instala primero NVIDIA Container Toolkit. Asigna las GPU a cada contenedor por separado.',
+        nvidiaLocalOnly: 'Solo se admite el socket predeterminado de Docker local.',
+        nvidiaChangeHelper:
+            'Al desactivar, los contenedores que usan el entorno de NVIDIA podrían no iniciarse. Este interruptor no bloquea el acceso a la GPU.',
+        imageRemoteSearch: 'Búsqueda remota',
+        imageRemoteSearchHelper: 'Solo se pueden buscar imágenes de repositorios de Docker Hub',
+        imageRemoteSearchProxyRequired:
+            'Para buscar imágenes remotas en el entorno actual, configura primero un servidor proxy.',
+        batchUpgrade: 'Batch upgrade',
+        batchUpgradeLog: 'View log',
+        batchUpgradeCheck: 'Check task',
+        batchUpgradeRetry: 'Retry failed submissions',
+        batchUpgradeSubmitting: 'Submitting',
+        batchUpgradeSubmitFailed: 'Submission failed',
+        batchUpgradeUnknown: 'Submission unconfirmed; check the task before resubmitting',
+        batchUpgradeCanceled: 'Canceled',
+        batchUpgradeWaiting: 'Queued',
+        batchUpgradeRunning: 'Upgrading',
+        batchUpgradeSubmitted: 'Upgrade task submitted',
+        imageCheckUpdateConfigureProxy: 'Configurar',
+        imageCheckUpdateAvailableVersion: 'Versión disponible «{version}»',
+        imageCheckUpdateContentChanged: '(el contenido de la imagen ha cambiado)',
+        currentTagChanged: 'La etiqueta actual ha cambiado. Otras versiones sin comprobar.',
+        currentTagUnchanged: 'Etiqueta actual sin cambios. Otras versiones sin comprobar.',
+        imageMirrorDiffers: 'La imagen difiere de la etiqueta del espejo. Versión de origen sin confirmar.',
+        imageMirrorMatches: 'La imagen coincide con la etiqueta del espejo. Versión de origen sin confirmar.',
+        imageUpdateUnknown: 'Falló la comprobación. Estado de actualización desconocido.',
+        imageCheckUpdates: 'Buscar actualizaciones de imágenes',
+        imageCheckUpdateNow: 'Comprobar ahora',
+        imageCheckUpdateSchedule: 'Comprobación programada',
+        imageCheckUpdateDisable: 'Desactivar comprobación programada',
+
         createByCommand: 'Crear por comando',
         importContainerBackupTip: 'Importar archivo de copia de seguridad de contenedor, solo se admite .tar.gz',
         importComposeBackupTip: 'Importar archivo de copia de seguridad de compose, solo se admite .tar.gz',
@@ -1956,6 +2797,7 @@ const message = {
         fetch: 'Obtener',
         lines: 'Líneas',
         linesHelper: 'Por favor introduzca el número correcto de líneas de logs a recuperar.',
+        copySelection: 'Copiar selección',
         downloadLinesHelper: 'Seleccione o introduzca el número de líneas de log para descargar.',
         lastDay: 'Último día',
         last4Hour: 'Últimas 4 horas',
@@ -2193,7 +3035,7 @@ const message = {
         ipv6TablesHelper: 'Configuración automática de reglas iptables para Docker IPv6.',
         experimentalHelper:
             'Para habilitar ip6tables, debe activar esta configuración; de lo contrario, se ignorará ip6tables.',
-        cutLog: 'Opción de logs',
+        cutLog: 'Rotación de logs de contenedores',
         cutLogHelper1: 'La configuración actual solo afectará a los contenedores nuevos.',
         cutLogHelper2: 'Los contenedores existentes deben ser recreados para que la configuración surta efecto.',
         cutLogHelper3:
@@ -2232,11 +3074,20 @@ const message = {
         exportHelper: 'Exporta las imágenes seleccionadas en un solo archivo tar.',
     },
     cronjob: {
+        skippedCount: 'Ejecuciones programadas omitidas',
+        websiteGroupDynamicHelper:
+            'La opción «Todos» de un grupo sigue los cambios de sus miembros; los sitios seleccionados individualmente se guardan como una lista fija.',
+        websiteSelectionMissing: 'Selección no disponible',
         importHelper:
             'Las tareas programadas duplicadas se omitirán automáticamente durante la importación. Las tareas se establecerán en estado [Deshabilitado] por defecto, y en estado [Pendiente de edición] cuando la asociación de datos sea anormal.',
         changeStatus: 'Cambiar estado',
         disableMsg: 'Esto detendrá la ejecución automática de la tarea programada. ¿Desea continuar?',
         enableMsg: 'Esto permitirá la ejecución automática de la tarea programada. ¿Desea continuar?',
+        clusterBackup: 'Copia de seguridad del clúster',
+        clusterBackupImportHelper:
+            'El destino se identifica por el tipo de base de datos y el nombre del clúster. Las tareas importadas quedan desactivadas. Vuelva a configurar la contraseña del archivo y las alertas si las necesita.',
+        batchOperationFailed: 'No se pudo completar la operación para: {0}',
+        batchPartialFailure: 'No se pudo completar la operación para algunas tareas: {0}',
         taskType: 'Tipo',
         nextTime: 'Próximas 5 ejecuciones',
         record: 'Registros',
@@ -2294,6 +3145,7 @@ const message = {
         default_download_path: 'Enlace de descarga predeterminado',
         saveLocal: 'Retener respaldos locales (igual al número de copias en la nube)',
         url: 'Dirección URL',
+        userAgentInvalid: 'User-Agent no debe contener saltos de línea ni caracteres NUL',
         urlHelper: 'Por favor ingrese una dirección URL válida',
         targetHelper: 'Las cuentas de respaldo se gestionan en los ajustes del panel.',
         withImageHelper:
@@ -2344,8 +3196,15 @@ const message = {
         cleanData: 'Limpiar datos',
         cleanRemoteData: 'Eliminar datos remotos',
         cleanDataHelper: 'Elimina el archivo de respaldo generado por esta tarea.',
+        cleanClusterBackupRuns:
+            '¿Vaciar el historial de ejecución de este plan? Se conservarán los archivos de respaldo.',
         noLogs: 'Aún no hay salida de tareas...',
         errPath: '¡Error en la ruta de respaldo [{0}], no se puede descargar!',
+        websiteStartStop: 'Iniciar/detener sitio web',
+        startTime: 'Hora de inicio',
+        stopTime: 'Hora de parada',
+        websiteTimeHint: 'Recordatorio: se ejecuta una vez al día',
+        websiteTimeInvalid: 'Seleccione las horas de inicio y de parada; el inicio debe ser anterior a la parada',
         cutWebsiteLog: 'Rotación de logs del sitio',
         cutWebsiteLogHelper: 'Los archivos de log rotados se respaldarán en el directorio de respaldos de 1Panel.',
         syncIpGroup: 'Sincronizar grupos de IP de WAF',
@@ -2354,8 +3213,19 @@ const message = {
         unitHours: 'Unidad: Horas',
         alertTitle: 'Tarea programada - {0} 「{1}」 Alerta de fallo',
         library: {
+            executeScript: 'Ejecutar script',
+            targetNodes: 'Seleccionar nodos de destino',
+            switchNodeHelper:
+                'Cambiar de nodo no interrumpe la ejecución. Escriba en el terminal; la entrada solo se envía al nodo seleccionado.',
+            executorCloseHelper:
+                'Al cerrar se desconectan todos los terminales y pueden interrumpirse los scripts en ejecución. ¿Continuar?',
+            connecting: 'Conectando',
+            connected: 'Conectado',
+            disconnected: 'Desconectado',
             script: 'Script',
             syncNow: 'Sincronizar Ahora',
+            autoSyncHelper:
+                'La sincronización automática actualiza los scripts del sistema cada madrugada sin afectar a los personalizados. También puedes sincronizar manualmente en cualquier momento.',
             turnOnSync: 'Activar Sincronización Automática',
             turnOnSyncHelper:
                 'Activar la sincronización automática realizará sincronizaciones automáticas durante las primeras horas de la madrugada diariamente',
@@ -2469,8 +3339,17 @@ const message = {
         exportOptionsFailed: 'No se pudo cargar la lista de dispositivos para: {0}. Actualiza la página y reintenta.',
         selectMetrics: 'Selecciona al menos una métrica para exportar',
         selectTimeRange: 'Selecciona el intervalo de tiempo a exportar',
+        exportProgress: 'Datos obtenidos hasta {0}',
+        exportCancelled: 'Exportación cancelada',
+        exportFailed:
+            'No se pudieron obtener los datos posteriores a {0} tras varios reintentos, por lo que la exportación se detuvo. Comprueba la red o reduce el intervalo de tiempo e inténtalo de nuevo.',
     },
     terminal: {
+        passwordless: 'Sin contraseña',
+        bootstrapAuth: 'Autenticación inicial (opcional)',
+        passwordlessSetupHelper:
+            'La prueba verifica la autenticación SSH. Al guardar, se reutiliza o se genera una clave SSH para configurar el acceso sin contraseña.',
+
         showTerminalButton: 'Acceso rápido al terminal',
         showTerminalButtonHelper:
             'Al activar esta opción, se mostrará un botón de acceso rápido al terminal en la esquina inferior derecha de la página.',
@@ -2550,7 +3429,7 @@ const message = {
         scrollSensitivity: 'Sensibilidad de scroll',
         aiAssistant: 'Asistente de IA',
         aiAccountHelper:
-            'Use la cuenta de modelo seleccionada para generar y rellenar comandos. Para modelos locales como Ollama y vLLM, use una cuenta de modelo personalizada.',
+            'Use el servicio de modelo seleccionado para generar y rellenar comandos. Para modelos locales como Ollama y vLLM, use un servicio de modelo personalizado.',
         aiPrefix: 'Prefijo de activación',
         aiPrefixHelper:
             'Introduzca "prefijo + espacio" y pulse Enter para activar la generación de comandos por IA; por ejemplo: {0} ayúdame a consultar la información del disco.',
@@ -2584,6 +3463,25 @@ const message = {
             swapOff: 'El tamaño mínimo es de 40 KB. Si lo pone en 0, desactivará la partición Swap.',
         },
         device: {
+            language: 'Idioma del servidor',
+            installLanguagePack: 'Instalar traducciones pendientes ({0})',
+            confirmLanguagePack: '¿Instalar {0}? El idioma del servidor no cambiará.',
+            legacyLanguage:
+                'La configuración regional actual ({0}) no especifica UTF-8. Elige una con UTF-8 para evitar caracteres ilegibles en la terminal.',
+            languageHint:
+                'Elige una configuración regional UTF-8 para la terminal. Tras el cambio, abre una nueva sesión. Puede que tengas que reiniciar algunos servicios.',
+            switchLanguage: 'Cambiar',
+            currentLanguage: 'Idioma actual: {0}',
+            switchConfirm: '¿Cambiar el idioma del servidor a {0}?',
+            switchInstalled: 'Cambiar a un idioma instalado',
+            newLanguage: 'Instalar un idioma nuevo',
+            chooseLanguage: 'Selecciona el idioma que quieres instalar',
+            installHint: 'Usa el menú superior para cambiar entre los idiomas instalados.',
+            packQueryFailed:
+                'No se pudieron consultar los paquetes de traducción. Se pueden generar configuraciones regionales, pero algunos mensajes podrían seguir en inglés.',
+            noLanguages: 'No hay idiomas disponibles para la instalación automática.',
+            removeOverrides: 'Se eliminarán los ajustes en conflicto: {0}.',
+            terminalHint: 'Usa la terminal para instalar otros idiomas.',
             dnsHelper: 'Servidor DNS',
             dnsAlert: '¡Atención! Modificar el archivo /etc/resolv.conf lo restaurará tras reiniciar el sistema.',
             dnsHelper1: 'Si hay varios DNS, deben ir en líneas nuevas. Ejemplo:\n114.114.114.114\n8.8.8.8',
@@ -2615,6 +3513,15 @@ const message = {
             syncSiteHelper: '¿Sincronizar la hora del sistema con {0}?',
         },
         fail2ban: {
+            mode: 'Modo de detección',
+            modeHelper:
+                'Elija qué eventos de conexión SSH cuentan como fallos para bloquear una IP. Requiere Fail2ban 0.10 o posterior.',
+            modeNormal:
+                'Predeterminado: cuenta accesos fallidos, como contraseñas incorrectas o usuarios inexistentes.',
+            modeDdos: 'También cuenta conexiones que agotan el tiempo de espera o se cortan antes de iniciar sesión.',
+            modeExtra: 'También cuenta fallos por métodos de conexión que el servidor no admite.',
+            modeAggressive:
+                'Cuenta todos los casos anteriores. Es más estricto, pero puede bloquear a más usuarios legítimos.',
             sshPort: 'Puerto SSH',
             sshPortHelper: 'Fail2ban escucha el puerto SSH del host',
             unActive: 'El servicio Fail2ban no está habilitado actualmente.',
@@ -2700,6 +3607,14 @@ const message = {
         operation: 'Logs de operación',
         login: 'Logs de acceso',
         loginIP: 'IP de acceso',
+        sourceIP: 'IP de origen',
+        unauthenticated: 'Sin autenticar',
+        apiKeyAccessSuccess: 'Acceso con clave de API correcto',
+        apiKeyAccessSuccessNamed: 'Acceso con la clave de API [{name}] correcto',
+        viaAPIKey: '(mediante clave de API)',
+        viaAPIKeyNamed: '(mediante la clave de API [{name}])',
+        apiKeyAccessHelp:
+            'Por cada IP de origen, en 60 segundos se registra como máximo un acceso correcto por clave de API y un fallo de autenticación por motivo. En caso de fallo se omiten el usuario y las credenciales.',
         loginAddress: 'Dirección de acceso',
         loginAgent: 'Agente de acceso',
         loginStatus: 'Estado',
@@ -2721,10 +3636,26 @@ const message = {
         message: 'Mensaje',
         deleteLogs: 'Limpiar logs',
         resource: 'Recurso',
+        mcpCredential: {
+            create: 'Crear credencial de MCP',
+            update: 'Modificar credencial de MCP',
+            reveal: 'Mostrar token de MCP',
+            rotate: 'Regenerar token de MCP',
+            export: 'Exportar guía de conexión de MCP',
+            delete: 'Eliminar credencial de MCP',
+            fallback: 'Operación con credenciales de MCP',
+            invalidArguments: 'Solicitud inválida',
+            secretInvalid: 'No se puede descifrar el Token. Genérelo de nuevo.',
+            secretKeyUnavailable: 'Cifrado de credenciales no disponible. Inténtelo más tarde.',
+            inactive: 'La credencial está deshabilitada, caducada o revocada.',
+            policyChanged: 'El catálogo o los permisos cambiaron. Actualice y revise antes de guardar.',
+            auditUnavailable: 'Auditoría no disponible. Verifique primero el resultado de la operación.',
+        },
         detail: {
             dashboard: 'Resumen general',
             ai: 'IA',
-            skills_hub: 'Skills Hub',
+            mcp: '@:menu.mcp',
+            skills_hub: 'Repositorio de Skills',
             ai_proxy: 'Proxy de IA',
             ai_benchmark: 'Benchmark',
             groups: 'Grupo',
@@ -2754,6 +3685,7 @@ const message = {
             users: 'Gestión de usuarios',
             roles: 'Rol',
             auth: 'Autenticación de inicio de sesión',
+            api_key: '@:apiKeyManagement.title',
             auth_sources: 'Configuración de autenticación',
             alert: 'Notificaciones de alerta',
             sync: 'Sincronización de Recursos',
@@ -2795,7 +3727,7 @@ const message = {
         aiSearchHint:
             'Busca el contenido del archivo línea por línea. Usa los botones a la derecha de la fila de búsqueda y las "Condiciones avanzadas" debajo. Cuando la cuenta de IA esté activada y guardada, también se podrá generar un resumen en Markdown.',
         aiSearchAccountTitle: 'Cuenta de IA',
-        aiSearchAccountIntro: 'Elige una cuenta de modelo grande para generar resúmenes y guarda los cambios.',
+        aiSearchAccountIntro: 'Elige un servicio de modelo grande para generar resúmenes y guarda los cambios.',
         aiSearchAccountEnable: 'Activar búsqueda de IA en archivos',
         aiSearchSaveAccount: 'Guardar configuración de la cuenta',
         aiSearchSectionQuery: 'Búsqueda',
@@ -2877,6 +3809,10 @@ const message = {
         compressSuccess: 'Compresión completada correctamente',
         deCompressSuccess: 'Descompresión completada correctamente',
         deCompressDst: 'Ruta de descompresión',
+        decompressConflictPolicy: 'Archivos existentes',
+        keepExisting: 'Conservar archivos existentes',
+        decompressConflictHelper:
+            'Al conservar los archivos existentes, se omiten las entradas en conflicto. Los directorios con el mismo nombre se siguen combinando.',
         linkType: 'Tipo de enlace',
         softLink: 'Enlace simbólico',
         hardLink: 'Enlace físico',
@@ -2956,6 +3892,9 @@ const message = {
         shareMaxDownloadsHint: '0 significa sin límite',
         shareGenerate: 'Crear enlace',
         shareRegenerate: 'Volver a compartir',
+        shareTargetPath: 'Ruta real de destino',
+        shareTargetConfirm:
+            'Confirma la ruta indicada. El enlace compartido seguirá usando esta ruta aunque cambie el destino del enlace simbólico. Para compartir otro destino, cancela el enlace actual y crea uno nuevo.',
         shareClose: 'Cerrar',
         shareCancel: 'Cancelar uso compartido',
         shareCancelConfirm: '¿Seguro que quieres cancelar este uso compartido de archivo?',
@@ -3008,6 +3947,9 @@ const message = {
         clearRecycleBin: 'Vaciar',
         clearRecycleBinHelper: '¿Desea vaciar la papelera?',
         favorite: 'Favoritos',
+        favoriteProtection: 'Proteger favoritos contra el borrado',
+        favoriteProtectionHelp:
+            'Si se activa, los favoritos, el contenido de las carpetas favoritas y las carpetas que contienen favoritos no se pueden borrar ni mover a la papelera.',
         removeFavorite: '¿Eliminar de favoritos?',
         addFavorite: 'Agregar/Quitar de favoritos',
         addFavoriteAction: 'Agregar a favoritos',
@@ -3075,6 +4017,7 @@ const message = {
         existFileSize: 'Tamaño del archivo (nuevo -> viejo)',
         existFileDirHelper: 'El archivo o carpeta seleccionado tiene nombre duplicado. ¡Proceda con precaución!\n',
         coverDirHelper: '¡Las carpetas seleccionadas para reemplazo se copiarán en la ruta de destino!',
+        sameTarget: 'El origen y el destino coinciden. Elige otra carpeta u otro nombre.',
         noSuchFile: 'No se encontró el archivo o directorio. Por favor verifique e intente de nuevo.',
         setting: 'Configuración',
         showHide: 'Mostrar archivos ocultos',
@@ -3342,6 +4285,9 @@ const message = {
         S3: 'Amazon S3',
         mode: 'Modo',
         MINIO: 'MinIO',
+        RUSTFS: 'RustFS',
+        rustfsHelp:
+            'Use el puerto de la API S3 (9000 por defecto). Si RustFS es local, excluya el directorio de copias de las instantáneas.',
         SFTP: 'SFTP',
         WebDAV: 'WebDAV',
         WebDAVAlist: 'La conexión WebDAV a Alist puede consultarse en la documentación oficial',
@@ -3418,7 +4364,12 @@ const message = {
             'Si un proveedor de nube es compatible con el protocolo S3, puedes usar Amazon S3 directamente para el respaldo. ',
         domain: 'Dominio de aceleración',
         backupAccount: 'Cuenta de respaldo | Cuentas de respaldo',
+        backupCACert: 'Certificado CA (PEM)',
+        backupCACertHelp:
+            'Déjelo vacío para usar las CA del sistema. Para almacenamiento HTTPS propio, pegue su certificado CA. La verificación de certificados permanece activa.',
         loadBucket: 'Obtener bucket',
+        ossRegionHelp:
+            'Déjelo en blanco para detectar la región a partir del endpoint. Para dominios personalizados o acelerados, indique la región del bucket.',
         accountName: 'Nombre de la cuenta',
         accountKey: 'Clave de la cuenta',
         address: 'Dirección',
@@ -3753,19 +4704,26 @@ const message = {
         setting: 'Actualizar a la edición comercial permite personalizar logo, mensaje de bienvenida y más.',
         monitor: 'La edición comercial permite ver estado web en tiempo real, tendencias, logs, etc.',
         alert: 'La edición comercial permite recibir alertas SMS y ver logs, control total de eventos clave.',
-        vm: 'Actualice a la edición comercial para gestionar máquinas virtuales, imágenes, plantillas, redes virtuales y recursos de almacenamiento en 1Panel.',
         node: 'Actualizar a la edición comercial permite administrar varios servidores Linux con 1Panel.',
         nodeApp:
             'Actualizar a la edición comercial permite actualizar versiones de aplicaciones multinodo sin cambiar de nodo manualmente.',
         nodeDashboard:
             'Actualizar a la edición comercial permite la gestión centralizada de aplicaciones, sitios web, bases de datos y tareas programadas multinodo.',
+        imageExchange:
+            'Actualiza a la Edición Comercial para transferir imágenes de contenedores por lotes entre nodos.',
+        appExchange:
+            'Actualiza a la Edición Comercial para migrar aplicaciones instaladas a nodos de destino y confirmar sus dependencias de recursos.',
+        sslSync:
+            'Actualiza a la Edición Comercial para sincronizar certificados de un nodo de origen con uno o varios nodos de destino.',
+        phpExtensionsSync:
+            'Actualiza a la Edición Comercial para sincronizar plantillas de extensiones PHP con uno o varios nodos de destino.',
         fileExchange: 'La edición comercial permite transferir archivos entre varios servidores.',
         app: 'La edición comercial permite ver información de servicio, monitoreo, etc. vía app móvil.',
         cluster:
             'Actualizar a la edición comercial permite gestionar clústeres primario-réplica de MySQL/Postgres/Redis.',
-        vllm: 'Actualiza a la edición comercial para gestionar servicios vLLM en 1Panel con despliegue, configuración, operaciones del ciclo de vida y seguimiento de tareas centralizados.',
+        vllm: 'Actualiza a la edición comercial para desplegar vLLM, monitorizar servicios, consultar registros y gestionar las operaciones diarias desde un solo lugar.',
         'model-downloader':
-            'Actualiza a la edición comercial para buscar, descargar y gestionar archivos de modelos locales desde HuggingFace, ModelScope o espejos compatibles, con directorios de modelos y tareas de descarga centralizados.',
+            'Actualiza a la edición comercial para explorar modelos destacados, gestionar descargas, reutilizar vLLM Recipes y configurar los orígenes de descarga y las credenciales de acceso.',
         offLine: 'Sin conexión',
     },
     clean: {
@@ -3930,7 +4888,7 @@ const message = {
         link: 'Enlace',
         showCurrentArch: 'Arquitectura',
         syncLocalApp: 'Sincronizar app local',
-        localAppSyncToNodes: 'Incluir nodos secundarios al sincronizar apps locales',
+        localAppSyncToNodes: 'Incluir nodos secundarios al sincronizar aplicaciones',
         memoryRequiredHelper: 'La app requiere {0} de memoria',
         gpuConfig: 'Habilitar soporte GPU',
         gpuConfigHelper: 'Asegúrese de tener GPU NVIDIA, drivers y NVIDIA Docker Container Toolkit instalados',
@@ -3941,13 +4899,36 @@ const message = {
         webUIConfig:
             'No hay dirección de acceso predeterminada. Configúrela en los parámetros de la app o en la configuración del panel.',
         toLink: 'Abrir',
-        customAppHelper: 'Antes de instalar un paquete personalizado, asegúrese de no tener apps instaladas.',
+        customAppHelper:
+            'Antes de activar o desactivar el repositorio personalizado o cambiar su origen, elimina de este nodo los entornos de ejecución y las aplicaciones no locales instaladas.',
         forceUninstall: 'Desinstalar forzadamente',
         syncCustomApp: 'Sincronizar app personalizada',
         ignoreAll: 'Ignorar todas las versiones siguientes',
         ignoreVersion: 'Ignorar versión especificada',
         specifyIP: 'Vincular IP de host',
         specifyIPHelper: 'Establece la dirección/red del host para el puerto (si no sabe, no rellene)',
+        storeSettings: {
+            title: 'Configuración de la tienda de aplicaciones',
+            enabled: '{0} de {1} opciones activadas',
+            upgrade: 'Actualizaciones',
+            uninstall: 'Limpieza al desinstalar',
+            install: 'Instalación y sincronización',
+            repository: 'Repositorios e imágenes',
+            upgradeBackup:
+                'Marca por defecto la copia de seguridad para poder restaurar la aplicación tras actualizarla.',
+            upgradeDeleteImage:
+                'Marca por defecto la eliminación de imágenes antiguas al actualizar para liberar espacio.',
+            uninstallDeleteBackup:
+                'Marca por defecto la eliminación de las copias de seguridad al desinstalar la aplicación.',
+            uninstallDeleteImage:
+                'Marca por defecto la eliminación de las imágenes de contenedor al desinstalar la aplicación.',
+            installAllowPort: 'Permite por defecto el acceso externo a los puertos de la aplicación al instalarla.',
+            localSync:
+                'Al sincronizar aplicaciones manualmente en el nodo principal, todos los nodos secundarios realizan el mismo tipo de sincronización.',
+            customStore: 'Usa un repositorio local o remoto como fuente de la tienda de aplicaciones.',
+            imagePrefix:
+                'Aplica el prefijo configurado a las referencias de imágenes en el archivo Compose de la aplicación.',
+        },
         uninstallDeleteBackup: 'Desinstalar - Eliminar respaldo',
         uninstallDeleteImage: 'Desinstalar - Eliminar imagen',
         upgradeBackup: 'Respaldar app antes de actualizar',
@@ -3956,8 +4937,22 @@ const message = {
         noAppHelper:
             'No se detectó ninguna aplicación, por favor vaya al centro de tareas para ver el registro de sincronización de la tienda de aplicaciones',
         isEdirWarn: 'Se detectaron cambios en el archivo docker-compose.yml. Revise la comparación.',
+        currentTemplateUnavailable:
+            'La plantilla de la versión instalada ya no está disponible, por lo que no se puede determinar si se modificó la configuración actual. Compare la configuración actual con la versión de destino antes de actualizar.',
     },
     website: {
+        batchPHP: 'Cambiar versión de PHP',
+        batchPHPHelper:
+            'Solo se modificarán los sitios estáticos y PHP. Los demás se omitirán. No se admiten entornos PHP locales.',
+        batchPHPCount: 'Sitios seleccionados: {0}; sitios estáticos o PHP: {1}; otros: {2}.',
+        notPHP: 'No es un sitio estático ni PHP',
+        localPHP: 'No se admiten entornos PHP locales',
+        samePHP: 'Ya utiliza el entorno PHP de destino',
+        batchPHPResult: 'Resultados',
+        batchPHPStatus_success: 'Correcto',
+        batchPHPStatus_failed: 'Error',
+        batchPHPStatus_skipped: 'Omitido',
+        sslDomainMismatchWebsite: 'Los dominios del certificado no coinciden con los dominios del sitio web',
         primaryDomain: 'Dominio principal',
         otherDomains: 'Otros dominios',
         static: 'Estático',
@@ -4014,6 +5009,29 @@ const message = {
         deploySSLHelper: '¿Seguro que deseas desplegar este certificado?',
         ssl: 'Certificado | Certificados',
         dnsAccountManage: 'Gestión de proveedores DNS',
+        dnsRecordManage: 'Gestionar DNS',
+        dnsRecordAccount: 'Proveedor DNS',
+        dnsRecordZone: 'Dominio',
+        dnsRecordHost: 'Host',
+        dnsRecordValue: 'Valor',
+        dnsRecordTTL: 'TTL (segundos)',
+        dnsRecordPriority: 'Prioridad',
+        dnsRecordProxied: 'Con proxy',
+        dnsRecordRemark: 'Observación',
+        dnsRecordCreate: 'Añadir registro',
+        dnsRecordNoAccount:
+            'No se encontró ningún proveedor DNS compatible. Añada primero un proveedor Cloudflare, AliYun, AWS Route53 o TencentCloud.',
+        dnsRecordUseIP: 'Usar IP',
+        dnsRecordUseIPMismatch: 'La dirección del sistema "{0}" no es una IP válida para este tipo de registro.',
+        dnsRecordUseIPEmpty: 'La IP del servidor no está configurada. Configúrela primero en los ajustes del panel.',
+        dnsRecordValueHelper: 'Para Route 53, escriba varios valores en líneas separadas',
+        dnsRecordLine: 'Línea DNS',
+        dnsRecordSetId: 'Identificador del conjunto',
+        dnsRecordReadOnly: 'Solo lectura',
+        dnsRecordMxHelper:
+            'Indique una prioridad (0–65535) y un servidor de correo por línea, por ejemplo 10 mail.example.com.',
+        dnsRecordProxyChange: 'Cambiar a este tipo de registro desactiva el proxy de Cloudflare para este registro.',
+        dnsRecordCfTTLHelper: '0 o 1 significa automático',
         renewSSL: 'Renovar',
         renewHelper: '¿Seguro que deseas renovar el certificado?',
         renewSuccess: 'Certificado renovado',
@@ -4080,6 +5098,10 @@ const message = {
         privateKey: 'Clave privada (KEY)',
         certificate: 'Certificado (formato PEM)',
         HTTPConfig: 'Opciones HTTP',
+        HTTPSRedirectPort: 'Puerto de redirección HTTPS',
+        HTTPSRedirectPortCustom: 'Personalizado',
+        HTTPSRedirectPortManualHelper:
+            'La regla de redirección se editó manualmente o no está gestionada, por lo que no se puede modificar.',
         HTTPSOnly: 'Bloquear peticiones HTTP',
         HTTPToHTTPS: 'Redirigir a HTTPS',
         HTTPAlso: 'Permitir peticiones HTTP directas',
@@ -4240,6 +5262,8 @@ const message = {
         batchInput: 'Entrada por Lotes',
         domainNotFQDN: 'Este dominio puede no ser accesible en la red pública',
         domainInvalid: 'Formato de dominio inválido',
+        allowFirewall: 'Permitir en el cortafuegos',
+        allowFirewallHelp: 'Abre este puerto TCP al crear el sitio para todos los dominios que lo usan.',
         domainBatchHelper:
             'Un dominio por línea, formato: dominio:puerto@ssl\nEjemplo: example.com:443@ssl o example.com',
         generateDomain: 'Generar',
@@ -4270,6 +5294,9 @@ const message = {
         failTimeoutHelper:
             'La duración de la ventana de tiempo para las comprobaciones de estado del servidor. Cuando el número acumulado de fallos alcanza el umbral dentro de este período, el servidor se eliminará temporalmente y se reintentará después de la misma duración. Por defecto 10 segundos',
         staticChangePHPHelper: 'Actualmente es un sitio estático, puedes cambiarlo a PHP',
+        createDefaultIndex: 'Crear archivo {0} predeterminado',
+        createDefaultIndexHelper:
+            'Solo se crea cuando el archivo no existe en el directorio raíz del sitio web, usando la configuración de página predeterminada',
         proxyCache: 'Caché de proxy inverso',
         cacheLimit: 'Límite de espacio de caché',
         shareCache: 'Tamaño de memoria para conteo de caché',
@@ -4365,7 +5392,12 @@ const message = {
         serverNamesHashBucketSizeHelper: 'Tamaño de la tabla hash para nombres de servidor',
         clientHeaderBufferSizeHelper: 'Tamaño del buffer de cabecera solicitado por el cliente',
         clientMaxBodySizeHelper: 'Tamaño máximo de archivo subido',
-        keepaliveTimeoutHelper: 'Tiempo de espera de la conexión',
+        keepaliveTimeoutHelper: 'Tiempo de inactividad de las conexiones keep-alive del cliente',
+        proxyConnectTimeoutHelper: 'Tiempo de espera para establecer la conexión con el backend',
+        proxySendTimeoutHelper: 'Tiempo de espera para enviar la solicitud al backend',
+        proxyReadTimeoutHelper: 'Tiempo de espera de la respuesta del backend',
+        timeValueError: 'Duración no válida, p. ej. 60s, 5m, 1m30s',
+        directiveSourceHelper: 'Definido en {0}; edítelo en ese archivo',
         gzipMinLengthHelper: 'Tamaño mínimo para comprimir',
         gzipCompLevelHelper: 'Nivel de compresión',
         gzipHelper: 'Habilitar compresión para transmisión',
@@ -4373,6 +5405,7 @@ const message = {
         brotliCompLevelHelper: 'Tasa de compresión brotli, de 0 a 11',
         brotliManagedExternallyHelper:
             'Brotli está configurado manualmente en nginx.conf; el panel muestra los valores en vigor y no los sobrescribe.',
+        brotliManagedPendingHelper: 'La configuración de brotli aún no está en vigor; se aplicará al guardar.',
         brotliManagedUnavailableHelper:
             'El panel no pudo añadir automáticamente la configuración brotli gestionada a nginx.conf; los valores siguientes no tendrán efecto.',
         brotliMinLengthHelper: 'Tamaño mínimo de respuesta para comprimir con brotli',
@@ -4387,6 +5420,8 @@ const message = {
         status: 'Estado actual',
         configResource: 'Configuración',
         saveAndReload: 'Guardar y recargar',
+        batchClearProxyCacheWarn:
+            '¿Quieres vaciar la caché del proxy inverso de los {0} sitios seleccionados? La próxima solicitud de contenido que estaba en caché llegará al servidor de origen.',
         clearProxyCache: 'Limpiar caché de proxy inverso',
         clearProxyCacheWarn: 'Esta acción eliminará todos los archivos en el directorio de caché. ¿Deseas continuar?',
         create: 'Agregar nuevo módulo',
@@ -4422,13 +5457,25 @@ const message = {
             'Scripts a ejecutar antes de compilar, usualmente para descargar código fuente de módulos, instalar dependencias, etc.',
         buildHelper:
             'Los módulos dinámicos se cargan desde la configuración tras compilarse; los módulos estáticos siguen reconstruyendo OpenResty.',
-        defaultHttps: 'HTTPS Anti-manipulación',
+        defaultHttps: 'HTTPS',
+        defaultHttpsStatus: 'Estado de protección contra manipulación',
         defaultHttpsHelper1: 'Habilitar esto puede resolver problemas de manipulación de HTTPS.',
         sslRejectHandshake: 'Rechazar handshake SSL predeterminado',
         sslRejectHandshakeHelper:
             'Habilitar esto puede evitar la fuga de certificados, establecer un sitio web predeterminado invalidará esta configuración',
+        httpsRedirectCustomPort: 'Usar redirección con puerto personalizado',
+        httpsRedirectCustomPortHelper:
+            'Cuando está activado, las redirecciones de HTTP a HTTPS usan el puerto HTTPS personalizado.',
     },
     ssl: {
+        syncDir: 'Directorio de sincronización',
+        syncDirHelp:
+            'Introduzca la ruta absoluta del directorio en los nodos de destino. Se utilizará el mismo directorio en todos ellos.',
+        syncDirSingleCert:
+            'Seleccione un solo certificado al especificar un directorio para evitar sobrescribir archivos.',
+        syncDirAbsolute: 'El directorio de sincronización debe ser una ruta absoluta.',
+
+        caUploadHelp: 'Suba el archivo ZIP descargado que contiene ca.crt y ca.key (máximo 10 MB).',
         deleteConfirm:
             'Se eliminarán los siguientes certificados. Los certificados ACME se revocarán automáticamente. ¿Desea continuar?',
         deleteAndRevoke: 'Eliminar y revocar',
@@ -4487,6 +5534,10 @@ const message = {
         cfHelper: 'No uses la clave API Global',
         deprecated: 'será obsoleto',
         deprecatedHelper: 'El soporte se ha detenido y puede eliminarse en el futuro. Usa el método Tencent Cloud.',
+        hurricaneHelp:
+            'Crea un registro TXT para _acme-challenge.example.org en dns.he.net, activa las actualizaciones dinámicas y genera un token. Usa el formato example.org:token y separa las entradas con comas.',
+        hurricaneEdit:
+            'Deja el campo vacío para conservar los tokens actuales. Una nueva lista sustituye todos los tokens.',
         dnsPodRemoved: 'eliminado',
         dnsPodRemovedTip:
             'DnsPod ha sido eliminado en lego v5; esta cuenta no puede usarse para emisión o renovación de certificados. Cambia a una cuenta DNS de TencentCloud.',
@@ -4750,6 +5801,10 @@ const message = {
         reject: 'Rechazar',
         allPorts: 'Todos los Puertos',
         allProtocolHelper: 'Todos los protocolos y puertos',
+        allIPv4: 'Todas las IPv4',
+        allIPv6: 'Todas las IPv6',
+        allIPv4AndIPv6: 'Todas las IPv4 e IPv6',
+        customSource: 'Personalizado',
         sourceAddressPlaceholder: 'p. ej. 172.16.10.11, 172.16.0.0/24, 2001:db8::1 o 2001:db8::/64',
         whitelistServicePortsHelper:
             'Introduzca un único puerto (1-65535). Esto no cambia el puerto de escucha del servicio. Al cambiar el puerto en los ajustes del servicio, también se actualiza esta entrada de la lista blanca.',
@@ -4766,6 +5821,10 @@ const message = {
         editRuleConfirm: '¿Confirma que desea modificar esta regla?',
     },
     runtime: {
+        buildLog: 'Registro de compilación',
+        extensionInstallFailed: 'No se pudieron instalar algunas extensiones de PHP: {extensions}',
+        statusMessageUnavailable:
+            'No hay información detallada sobre el estado. Consulta los registros del entorno de ejecución para obtener más detalles.',
         importEnv: 'Importar variables de entorno',
         envImportError: 'Línea {0}: {1}',
         envInvalidAssignment: 'Se esperaba una asignación NOMBRE=valor válida',
@@ -4803,7 +5862,7 @@ const message = {
         runScriptHelper:
             'La lista de comandos de inicio se obtiene desde el archivo package.json en el directorio fuente.',
         open: 'Abrir',
-        operatorHelper: 'La operación {0} se ejecutará sobre el entorno de ejecución seleccionado. ¿Deseas continuar?',
+        operatorHelper: 'La operación {1} se ejecutará en {0}, ¿quieres continuar?',
         taobao: 'Taobao',
         tencent: 'Tencent',
         imageSource: 'Fuente de imagen',
@@ -4815,8 +5874,6 @@ const message = {
         customScriptHelper:
             'Por favor, ingresa el comando de inicio completo, por ejemplo: npm run start. Para comandos de inicio de PM2, por favor reemplaza con pm2-runtime, de lo contrario fallará al iniciar.',
         portError: 'No repitas el mismo puerto.',
-        systemRestartHelper:
-            'Descripción de estado: Interrupción - fallo al obtener estado debido a reinicio del sistema',
         javaScriptHelper:
             'Proporciona un comando de inicio completo. Ejemplo: "java -jar halo.jar -Xmx1024M -Xms256M".',
         javaDirHelper: 'El directorio debe contener archivos .jar, se permiten subdirectorios',
@@ -4953,6 +6010,84 @@ const message = {
         serial: 'Núm. de serie',
         noFail: 'El fallo de montaje no afecta al inicio del sistema',
     },
+    networkManage: {
+        routeDetails: 'Detalles de la ruta',
+        manageIP: 'Gestionar IP asociada',
+        connectedRoute: 'Generada a partir de la IP',
+        connectedRouteHint:
+            'El sistema genera esta ruta conectada a partir de la IP de la interfaz. No se edita por separado. Edite o elimine la IP correspondiente en los detalles de la interfaz.',
+        virtualBridgeReadOnly: 'Interfaz virtual · Solo lectura',
+        virtualBridgeReadOnlyHint:
+            'Esta interfaz virtual es de solo lectura y no participa en las comprobaciones de conectividad.',
+        loopbackReadOnly: 'La configuración de la interfaz de bucle invertido es de solo lectura.',
+        persistentSourceMissing:
+            'No se encontró una configuración persistente del sistema compatible para la interfaz {0}. Es de solo lectura.',
+        addressReadOnlyReason:
+            'Esta dirección es dinámica, no global o no tiene una configuración persistente compatible. Es de solo lectura.',
+        routeReadOnlyReason:
+            'Esta ruta es dinámica, generada por el núcleo o no tiene una configuración persistente compatible. Es de solo lectura.',
+        persistenceBackend: 'Persistencia',
+        editIP: 'Editar IP',
+        editRoute: 'Editar ruta',
+        operationRisk:
+            'Los cambios de red pueden interrumpir las conexiones. Prepare una forma alternativa de acceder al servidor.',
+        confirmInterface: 'Introduzca el nombre de interfaz {0} para confirmar.',
+        sourceAddress: 'Dirección de origen',
+        linkConnected: 'Enlace conectado',
+        linkDisconnected: 'Enlace desconectado',
+        topologySearch: 'Buscar interfaz, IP, puerta de enlace o destino',
+        topologyHint:
+            'Gestione las IP de la interfaz a la izquierda. Las tarjetas muestran destino, puerta de enlace y métrica. Pulse una tarjeta para ver los detalles; las líneas no indican conectividad verificada.',
+        direct: 'Directa',
+        defaultDestination: 'Ruta predeterminada',
+        unknownInterface: 'Interfaz sin especificar',
+        noRoutes: 'No hay rutas coincidentes',
+        readOnly: 'Solo lectura',
+        readOnlyRouteHint: 'Las rutas con varios saltos siguientes o sin una interfaz única son de solo lectura.',
+        title: 'Gestión de redes',
+        interfaces: 'Interfaces de red',
+        routes: 'Rutas',
+        addIP: 'Añadir IP',
+        ipCount: 'Número de IP',
+        interfaceID: 'ID de interfaz',
+        adminState: 'Estado administrativo',
+        linkState: 'Estado del enlace',
+        mac: 'Dirección MAC',
+        flags: 'Indicadores',
+        address: 'Dirección',
+        scope: 'Ámbito',
+        interface: 'Interfaz',
+        configStatus: 'Estado de la configuración',
+        managedApplied: 'Guardado · Activo',
+        managedPending: 'Guardado · Inactivo',
+        addressWarning:
+            'Usa la IP asignada a esta interfaz. Si la IP pública se traduce mediante NAT, introduce la IP privada.',
+        addressRisk:
+            'Una IP que ya está en uso o una longitud de prefijo incorrecta pueden interrumpir el acceso al panel o por SSH.',
+        addressWithPrefix: 'Dirección IP / longitud del prefijo',
+        interfaceSelectHint:
+            'Solo se muestran interfaces cuya configuración persistente se puede modificar. Se excluyen las interfaces de bucle local, los puentes virtuales de solo lectura y otras interfaces que no se pueden modificar.',
+        gatewayHint: 'Deje la puerta de enlace vacía para las subredes conectadas directamente.',
+        metricHint: 'Para la misma subred de destino, suelen tener prioridad las rutas con una métrica menor.',
+        defaultRouteWarning:
+            'Una ruta predeterminada puede cambiar la salida del panel, SSH y otros servicios. Prepara un acceso alternativo, como la consola de la nube.',
+        interfaceMissing: 'Falta la interfaz',
+        changeWarning:
+            'Cambiar la configuración de red puede desconectar el panel o interrumpir los servicios. Antes de continuar, asegúrate de disponer de otra forma de acceder al servidor.',
+        cidrHint:
+            'En 192.0.2.10/24, /24 corresponde a la máscara de subred 255.255.255.0. Ejemplo de IPv6: 2001:db8::10/64.',
+        addRoute: 'Añadir ruta',
+        checkRoutes: 'Comprobar accesibilidad de las rutas',
+        destination: 'Destino',
+        metric: 'Métrica',
+        routeTable: 'Tabla',
+        reachability: 'Accesibilidad',
+        reachable: 'Accesible',
+        unreachable: 'Inaccesible',
+        unchecked: 'Sin comprobar',
+        check: 'Comprobar',
+        destinationHint: 'Admite direcciones IPv4/IPv6 o redes CIDR. Ruta predeterminada: default, 0.0.0.0/0 o ::/0.',
+    },
     xpack: {
         ldap: {
             source: 'Origen',
@@ -5039,9 +6174,71 @@ const message = {
             history: 'Historial de exportación',
             setting: 'Configuración',
             page: {
-                enterprise: 'Edición Empresarial',
+                historyDeleteConfirm:
+                    '¿Eliminar los {1} registros de informes seleccionados y sus archivos del nodo «{0}»? Esta acción no se puede deshacer.',
+                historyClearConfirm:
+                    '¿Borrar todos los registros de informes finalizados y sus archivos del nodo «{0}», incluidos los correctos y fallidos, sin aplicar los filtros actuales? Se conservarán los informes en generación y el historial anterior a la actualización. Esta acción no se puede deshacer.',
+                historyDeleteResult: 'Eliminados: {0}; omitidos: {1}; fallidos: {2}.',
+                coreArchiveMasterOnly:
+                    'Se encontraron registros de informes anteriores a la actualización. Solicite a un administrador que consulte los archivos originales en el nodo principal.',
+                legacyHistoryReports: 'Informes anteriores a la actualización',
+                legacyHistoryManageHint: 'Consulte y gestione aquí los informes anteriores a la actualización.',
+                legacyHistoryIntegrityHint: 'La integridad del archivo se verifica al descargarlo.',
+                legacyHistoryListFailed:
+                    'No se pudieron cargar los informes anteriores. Actualice la lista e inténtelo de nuevo.',
+                legacyHistoryDownloadFailed:
+                    'La descarga falló. Compruebe el estado del archivo o inténtelo más tarde.',
+                legacyHistoryFileExists: 'El archivo existe',
+                legacyHistoryFileMissing: 'Archivo ausente',
+                legacyHistoryFileUnavailable: 'Archivo no disponible',
+                legacyHistoryNoFile: 'Sin archivo',
+                legacyHistoryFileMissingHint:
+                    'El archivo original ya no existe y no se puede descargar. Puede eliminar su registro.',
+                legacyHistoryFileUnavailableHint:
+                    'La ruta o los datos de verificación del archivo no son válidos. No se puede descargar.',
+                legacyHistoryNoFileHint: 'Este registro de generación no tiene un archivo de informe asociado.',
+                legacyHistoryRemove: 'Eliminar',
+                legacyHistoryRemoveSelected: 'Eliminar seleccionados ({0})',
+                legacyHistoryRemoveAll: 'Borrar todo',
+                legacyHistorySelectedScope:
+                    '¿Eliminar los {0} informes anteriores seleccionados y sus archivos? Esta acción no se puede deshacer.',
+                legacyHistorySelectionChanged:
+                    'El conjunto de informes ha cambiado. Actualice la lista y vuelva a seleccionar.',
+                legacyHistoryQueryFailed: 'No se pudo consultar el historial de informes anterior a la actualización.',
+                legacyHistoryCleanup: 'Limpiar informes anteriores',
+                legacyHistoryCleanupScope:
+                    '¿Eliminar todos los informes anteriores y archivos del nodo principal, incluido el historial antiguo de todos los nodos? Esta acción no se puede deshacer.',
+                legacyHistoryCleanupFailed: 'La limpieza no se completó. Actualice la lista antes de reintentarlo.',
+                legacyHistoryCleanupPartial:
+                    'No se pudieron limpiar {0} registros antiguos. Revise los permisos de archivos o los registros del nodo principal antes de reintentarlo.',
+                legacyHistoryCleanupSuccess: 'Se han eliminado los informes anteriores seleccionados.',
+
+                introContactAdmin:
+                    'Contacte con un administrador para resolver los problemas de licencia o actualización del nodo.',
+                introDescription:
+                    'Consulte el estado de ejecución, los riesgos de seguridad y las tareas de este nodo, con exportación de informes e informes diarios automáticos.',
+                introNodeOverview: 'Resumen del nodo',
+                introReportExport: 'Exportación de informes',
+                introDaily: 'Informes diarios automáticos',
+                introSecurityDescription:
+                    'Revise los riesgos de recursos del host, seguridad de acceso y certificados web, con puntuaciones y motivos de deducción.',
+                introNodeDescription:
+                    'Consulte las aplicaciones, los contenedores, las tareas programadas y las alertas de este nodo.',
+                introExportDescription: 'Exporte informes en formato PDF, HTML o Markdown para archivarlos.',
+                introDailyDescription:
+                    'Al activarse, genera un informe diario a las 09:00 en la zona horaria local del nodo.',
+                introNodeManagement: 'Ir a la gestión de nodos',
+
+                licenseRequired:
+                    'Se requiere una licencia válida para ver informes e historial. Renueve o importe una licencia válida.',
+                agentUpgradeRequired:
+                    'Actualice el Agent de este nodo a una versión compatible con los informes de operaciones locales.',
+                contextFailed:
+                    'No se pudo cargar la información del informe de este nodo. Compruebe la conexión del nodo y los permisos de lectura de informes.',
+                generationPending:
+                    'Esta solicitud sigue en curso. Compruebe su estado en el historial de informes antes de volver a generar el informe.',
+
                 reportNode: 'Nodo de informe',
-                selectReportNode: 'Seleccionar nodo de informe',
                 currentNode: 'Actual',
                 scoreMeta: '{0} puntos deducidos · {1} riesgos',
                 hostAddress: 'Dirección del host',
@@ -5120,9 +6317,16 @@ const message = {
                 statSslDesc: '{0} certificados verificados',
                 statContainerDesc: '{0} contenedores verificados',
                 assetHostDesc: 'Uso máximo de disco {0}%',
-                assetWebsiteDesc: '{0} certificados por vencer, {1} sitios web anómalos',
+                assetWebsiteDesc: '{0} certificados vencidos o próximos a vencer, {1} sitios web anómalos',
                 assetResourceDesc: '{0} aplicaciones anómalas, {1} contenedores anómalos',
-                assetCronjobDesc: '{0} registros de fallos en los últimos 7 días, {1} tareas deshabilitadas',
+
+                scoreDataUnavailable:
+                    'Faltan datos clave, por lo que no se muestra la puntuación. Los riesgos conocidos siguen en la lista. Actualice e inténtelo de nuevo.',
+                scoreDataProvisional: 'Faltan datos o son aproximados. Esta puntuación es provisional.',
+                reportWindow: 'Periodo del informe: {0} a {1} ({2})',
+                snapshotScoreScope:
+                    'La puntuación del host usa mediciones actuales; las tendencias de 24 horas se muestran aparte. La exportación manual vuelve a recopilar datos y los valores pueden cambiar.',
+                assetCronjobDesc: '{0} registros de fallos en las últimas 24 horas, {1} tareas deshabilitadas',
                 app: 'Aplicaciones',
                 website: 'Sitios web',
                 websiteSsl: 'Sitios web / Certificados',
@@ -5327,7 +6531,6 @@ const message = {
                 statAlertDesc: '{0} tareas habilitadas · {1} canales',
                 assetAlertDesc: '{0} registros fallidos, {1} registros pendientes de sincronización',
                 failedExecutionRecords: 'Registros de ejecución fallidos',
-                taskID: 'ID de tarea',
                 executeTime: 'Tiempo de ejecución',
                 backupTasks: 'Tareas de copia de seguridad',
                 systemMetrics: 'Métricas de ejecución',
@@ -5349,13 +6552,11 @@ const message = {
                 dataSource: 'Fuente de datos',
                 noHighUsagePeriod: 'Sin períodos de alto uso',
                 monitorDisabledOrNoData: 'El monitoreo del host está deshabilitado o no hay datos disponibles',
-                systemHealthStatus: 'Estado de riesgo de ejecución del host en las últimas 24 h',
+                systemHealthStatus: 'Estado de riesgo de ejecución del host',
                 mainReasons: 'Causas principales',
                 viewHostMonitor: 'Ver monitoreo del host',
-                systemHealthAttentionDesc:
-                    '{0} elementos de riesgo detectados en las últimas 24 horas. Priorice los picos de recursos y el uso de disco.',
-                systemHealthNormalDesc:
-                    'Las métricas de ejecución del host estuvieron normales en las últimas 24 horas',
+                systemHealthAttentionDesc: 'Esta evaluación detectó {0} riesgos. Revise las métricas siguientes.',
+                systemHealthNormalDesc: 'Esta evaluación no detectó riesgos de ejecución del host.',
                 monitorEnabled: 'Monitoreo habilitado',
                 cpuCoreUsage: '{0} / {1} núcleos',
                 load1Minute: 'Carga 1 min',
@@ -5386,7 +6587,7 @@ const message = {
                 wafSourceIpTop: 'IPs fuente WAF TOP5',
                 wafAffectedSiteTop: 'Sitios afectados TOP5',
                 sslRisk: 'Riesgos de certificados',
-                sslExpiring: 'Certificados por vencer',
+                sslExpiring: 'Riesgos de vencimiento de certificados',
                 includedInReport: 'Incluido en el informe',
                 needRenewal: 'Renovación recomendada',
                 fromExpireInfo: 'Desde información de vencimiento',
@@ -5512,7 +6713,9 @@ const message = {
                 receiver: 'Destinatario',
                 systemThreshold: 'Umbral del sistema',
                 metric: 'Métrica',
-                currentRule: 'Regla actual',
+                currentRule: 'Cumple los criterios',
+                criteriaMet: 'Cumple',
+                criteriaNotMet: 'No cumple',
                 hostMonitor: 'Monitoreo del host',
                 monitorInterval: 'Intervalo de monitoreo',
                 exportSettings: 'Configuración de exportación',
@@ -6822,6 +8025,41 @@ const message = {
             nodeContent3: 'Supervisa en tiempo real el estado operativo de cada nodo',
             nodeTitle4: 'Conexión Remota Rápida',
             nodeContent4: 'Conecta directamente a la terminal remota de un nodo con un clic',
+            imageExchangeTitle1: 'Seleccionar imágenes de origen',
+            imageExchangeContent1:
+                'Consulta las imágenes de contenedores del nodo de origen y selecciona las que quieras transferir.',
+            imageExchangeTitle2: 'Distribuir imágenes',
+            imageExchangeContent2: 'Transfiere las imágenes seleccionadas a uno o varios nodos de destino.',
+            imageExchangeTitle3: 'Ver registros de transferencia',
+            imageExchangeContent3:
+                'Consulta el progreso y los resultados de la transferencia de imágenes en los registros de tareas.',
+            appExchangeTitle1: 'Seleccionar una aplicación',
+            appExchangeContent1:
+                'Consulta las aplicaciones instaladas en el nodo de origen y selecciona una para migrarla.',
+            appExchangeTitle2: 'Confirmar dependencias',
+            appExchangeContent2:
+                'Antes de migrar, confirma los nodos de destino y los recursos necesarios, como las bases de datos.',
+            appExchangeTitle3: 'Migrar aplicaciones',
+            appExchangeContent3:
+                'Transfiere las copias de seguridad de las aplicaciones a los nodos de destino para restaurarlas y consulta los resultados en los registros de tareas.',
+            sslSyncTitle1: 'Seleccionar certificados',
+            sslSyncContent1:
+                'Consulta los detalles de los certificados del nodo de origen y selecciona los que quieras sincronizar.',
+            sslSyncTitle2: 'Sincronizar entre nodos',
+            sslSyncContent2:
+                'Sincroniza los certificados seleccionados con los nodos de destino, excluyendo automáticamente el nodo de origen.',
+            sslSyncTitle3: 'Confirmar tareas de sincronización',
+            sslSyncContent3:
+                'Revisa los nodos de destino y los certificados antes de ejecutar la tarea y consulta los resultados en los registros de tareas.',
+            phpExtensionsSyncTitle1: 'Seleccionar una plantilla',
+            phpExtensionsSyncContent1:
+                'Consulta los nombres de las plantillas y sus listas de extensiones en el nodo de origen y selecciona una plantilla para sincronizarla.',
+            phpExtensionsSyncTitle2: 'Sincronizar plantillas',
+            phpExtensionsSyncContent2:
+                'Sincroniza la plantilla seleccionada con los nodos de destino, excluyendo automáticamente el nodo de origen.',
+            phpExtensionsSyncTitle3: 'Comprobar plantillas existentes',
+            phpExtensionsSyncContent3:
+                'Se omiten las plantillas con el mismo nombre y contenido. Si el contenido es diferente, se informa del conflicto sin sobrescribirlo.',
             fileExchangeTitle1: 'Transmisión con Autenticación por Claves',
             fileExchangeContent1: 'Autenticación vía claves SSH para garantizar seguridad en la transmisión.',
             fileExchangeTitle2: 'Sincronización de Archivos Eficiente',
@@ -6850,30 +8088,27 @@ const message = {
             clusterTitle3: 'Estado de Replicación',
             clusterContent3:
                 'Muestra estado de replicación maestro-esclavo y retrasos, ayudando a diagnosticar problemas de sincronización',
-            modelDownloaderTitle1: 'Descubrimiento de modelos',
+            modelDownloaderTitle1: 'Modelos destacados',
             modelDownloaderContent1:
-                'Busca repositorios de modelos de HuggingFace directamente y consulta descargas, me gusta, detalles y archivos.',
-            modelDownloaderTitle2: 'Descargas aceleradas',
+                'Explora modelos destacados, filtra por familia y proveedor de pesos, consulta los detalles e inicia descargas.',
+            modelDownloaderTitle2: 'Descarga de modelos',
             modelDownloaderContent2:
-                'Configura un endpoint de aceleración de HuggingFace y HF Token para el sitio oficial, espejos y modelos privados.',
-            modelDownloaderTitle3: 'Seguimiento de tareas',
+                'Descarga modelos de Hugging Face y ModelScope, consulta el progreso, cancela o reintenta tareas y gestiona los archivos locales.',
+            modelDownloaderTitle3: 'vLLM Recipes',
             modelDownloaderContent3:
-                'Consulta la cola, el estado, el progreso y los errores de descarga, con soporte para cancelar, reintentar y limpiar registros.',
-            modelDownloaderTitle4: 'Gestión local',
+                'Explora y sincroniza Recipes oficiales, gestiona recetas personalizadas y reutiliza parámetros de despliegue compatibles con cada modelo.',
+            modelDownloaderTitle4: 'Configuración',
             modelDownloaderContent4:
-                'Gestiona directorios de modelos locales en un solo lugar, incluyendo rutas, tamaños, fechas y eliminación de modelos no usados.',
-            vllmTitle1: 'Gestión centralizada',
+                'Configura el directorio de descarga, las direcciones de origen, los tokens de acceso y la sincronización automática de modelos destacados.',
+            vllmTitle1: 'Despliegue de modelos',
             vllmContent1:
-                'Centralice la gestión de instancias vLLM distribuidas y supervise versiones, estado de ejecución y directorios de trabajo desde una única plataforma.',
-            vllmTitle2: 'Despliegue rápido',
+                'Selecciona el directorio del modelo y la imagen del contenedor, configura GPU, puertos y parámetros de inicio, y crea instancias de vLLM.',
+            vllmTitle2: 'Monitorización del servicio',
             vllmContent2:
-                'Configure y despliegue servicios vLLM en minutos mediante formularios visuales, sin necesidad de complejas operaciones manuales.',
-            vllmTitle3: 'Operación eficiente',
+                'Consulta el estado de las instancias, el número de solicitudes, el rendimiento y la latencia del servicio de modelos.',
+            vllmTitle3: 'Operaciones diarias',
             vllmContent3:
-                'Realice la creación, edición, inicio, detención, reinicio y eliminación de instancias desde una sola interfaz para simplificar la operación diaria.',
-            vllmTitle4: 'Control avanzado',
-            vllmContent4:
-                'Personalice puertos, contenedores, comandos de arranque y archivos Compose con opciones avanzadas para lograr implementaciones más flexibles y estandarizadas.',
+                'Inicia, detén, reinicia y elimina instancias, consulta registros, abre terminales y realiza el seguimiento de las tareas.',
         },
         node: {
             master: 'Nodo Principal',
@@ -6891,6 +8126,13 @@ const message = {
                 'Los nodos seleccionados comenzarán a actualizarse automáticamente después de que se complete la actualización del nodo maestro, sin necesidad de operación manual.',
             nodeUpgradePackageManage: 'Gestión de Paquetes de Instalación',
             nodeUpgradePackageClean: 'Limpiar',
+            packageSource: 'Origen del paquete',
+            packageFromMaster: 'Nodo principal',
+            packageFromNode: 'Paquete existente',
+            packagePath: 'Ruta del paquete en el nodo secundario',
+            packagePathHelper:
+                'Introduzca la ruta absoluta de un paquete .tar.gz en el nodo secundario. La versión debe coincidir con el nodo principal y la arquitectura con el nodo secundario. Se conserva el paquete original; los archivos auxiliares que falten se transfieren desde el nodo principal.',
+            packagePathInvalid: 'Introduzca una ruta absoluta al archivo del paquete en el nodo secundario',
             nodeUpgradePackageFormatHelper:
                 'Solo se admiten paquetes de instalación `1panel-agent_v*_*` o `1panel-v*-linux-*`',
             nodeUpgradePackageHostConfirm: 'Se seleccionará el archivo del servidor {0}. ¿Continuar?',
@@ -7000,6 +8242,13 @@ const message = {
             appUpgradeHelper: 'Hay {0} aplicaciones que necesitan ser actualizadas',
             dashboardSetting: 'Configuración del resumen',
             keepOneDashboardComponent: 'Mantenga al menos una sección del resumen',
+            currentNode: 'Nodo actual',
+            quickSwitch: 'Cambio rápido',
+            allNodes: 'Todos los nodos',
+            nodeSearchPlaceholder: 'Buscar por nombre o dirección del nodo',
+            currentNodeNotInResults: 'El nodo actual no está en esta página de resultados',
+            upgradableApps: 'Aplicaciones actualizables',
+            quickSwitchMore: 'Ver todos los nodos coincidentes',
             addPanel: 'Añadir panel',
             addPanelHelper: 'Tras añadir el panel, podrás acceder rápidamente en [Resumen - Paneles].',
             panel: 'Panel 1Panel',
@@ -7013,6 +8262,7 @@ const message = {
             local: 'Ruta Local',
             remote: 'Enlace Remoto',
             imagePrefix: 'Prefijo de Imagen',
+            disableImagePrefixConfirm: '¿Desea desactivar el prefijo de imagen y borrar el valor actual?',
             imagePrefixHelper:
                 'Función: Personaliza el prefijo de la imagen y modifica el campo image en el archivo compose. Ejemplo: si el prefijo es 1panel/custom, la imagen de MaxKB pasará a ser 1panel/custom/maxkb:v1.10.0',
             closeHelper: 'Cancelar el uso del repositorio de apps personalizadas',
@@ -7054,6 +8304,9 @@ const message = {
             siteEndTime: 'Expiración de sitio web',
             panelPwdEndTime: 'Expiración de contraseña del panel',
             panelUpdate: 'Nueva versión de panel disponible',
+            appUpdate: 'Aviso de nuevas versiones de aplicaciones',
+            appUpdateHelper:
+                'Se cuentan las aplicaciones de «Tienda de aplicaciones → Actualizaciones». Se excluyen las aplicaciones y versiones ignoradas.',
             cpu: 'Alerta de CPU',
             memory: 'Alerta de memoria',
             load: 'Alerta de carga',
@@ -7120,6 +8373,7 @@ const message = {
             timeRule: 'Tiempo restante menor a {0} días (si no se gestiona, se reenviará al día siguiente)',
             panelUpdateRule:
                 'Al detectar nueva versión del panel se envía una alerta (si no se gestiona, se reenviará al día siguiente)',
+            appUpdateRule: 'Enviar hasta {0} avisos al día cuando haya actualizaciones de aplicaciones disponibles',
             avgRule: 'Uso medio de {1} supera {2}% en {0} minutos, genera alerta, {3} envíos/día',
             diskRule: 'Uso de disco en {0} supera {1}{2}, genera alerta, {3} envíos/día',
             allDiskRule: 'Uso de disco supera {0}{1}, genera alerta, {2} envíos/día',
@@ -7326,6 +8580,45 @@ const message = {
             menu: 'Sincronización de Recursos',
             file: 'Transferencia de archivos',
             fileSyncConfirm: '¿Transferir el archivo/carpeta {1} del nodo {0} al directorio {3} del nodo {2}?',
+            model: 'Sincronización de modelos',
+            modelNodeHint:
+                'Los nodos de Community Edition no admiten el envío de modelos y se excluyen. «Todos» incluye solo los nodos secundarios compatibles.',
+            modelHint:
+                'Los modelos se envían al directorio configurado en cada nodo de destino. Se omiten las rutas existentes.',
+            transferMode: 'Modo de transferencia',
+            serial: 'Secuencial',
+            parallel: 'En paralelo',
+            concurrentNodes: 'Nodos simultáneos',
+            modelAll: 'Se enviarán los siguientes modelos a todos los nodos secundarios. ¿Continuar?',
+            modelSelected: 'Se enviarán los siguientes modelos a {0}. ¿Continuar?',
+            fileBatchDesc:
+                'Seleccione archivos o carpetas de cualquier nodo y distribúyalos a varios nodos de destino.',
+            fileSourceTitle: 'Seleccionar archivos de origen',
+            fileSourceNode: 'Nodo de origen',
+            fileTargetDirectory: 'Directorio de destino',
+            fileBatchPath: 'Establecer directorios de destino en lote',
+            fileApplyPath: 'Aplicar a los nodos seleccionados',
+            fileSelectedCount: '{0} elementos seleccionados',
+            fileSelectedTargets: '{0} nodos seleccionados',
+            fileSelectionHint:
+                'Las carpetas se copian completas con su nombre original y conservan su estructura interna.',
+            fileRules:
+                'Se aplican las reglas de transferencia existentes: los archivos con el mismo nombre pueden actualizarse y los demás archivos del directorio de destino se conservan.',
+            fileBatchSummary: 'Distribuir {0} elementos a {1} nodos de destino',
+            fileTaskHint:
+                'Al confirmar, se crea una tarea de distribución que puede consultar en la gestión de tareas.',
+            fileBatchConfirm:
+                'Revise los nodos y las rutas de destino a continuación. Los archivos con el mismo nombre pueden sobrescribirse.',
+            fileTargetHint:
+                'Puede establecer un directorio por nodo. No se pueden seleccionar nodos desconectados, con comprobaciones fallidas o sin rsync.',
+            fileChecking: 'Comprobando',
+            fileCheckFailed: 'Error de comprobación',
+            fileRsyncMissing: 'rsync no está instalado',
+            filePathRequired: 'Introduzca una ruta absoluta para el directorio de destino que comience por /.',
+            fileConflictHint:
+                'Estos orígenes comparten nombres de destino. Deje solo un origen por nombre. La selección se actualiza para todos los nodos de destino.',
+            fileDeselect: 'Deseleccionar',
+            fileSourceChanged: 'El nodo de origen ha cambiado. Vuelva a seleccionar los archivos.',
 
             image: 'Transferencia de imágenes',
             imageBatchDesc:
@@ -7333,6 +8626,14 @@ const message = {
             imageBatchConfirmPrefix: 'Se enviarán {0} imágenes a {1} nodos, creando {2} tareas.',
 
             ssl: 'Sincronización de certificados',
+            phpExtensions: 'Sincronización de plantillas de extensiones PHP',
+            phpExtensionsTitle: 'Sincronización de plantillas de extensiones',
+            phpExtensionsDesc:
+                'Selecciona un nodo de origen para sincronizar su plantilla de extensiones PHP con los nodos de destino.',
+            phpExtensionsList: 'Extensiones PHP',
+            phpExtensionsConfirm: 'Se sincronizarán {0} plantillas de extensiones PHP con {1} nodos.',
+            phpExtensionsConflictHint:
+                'Se omiten las plantillas idénticas. Las plantillas con el mismo nombre y contenido diferente se notifican como conflictos y no se sobrescriben.',
             sslBatchDesc:
                 'Después de seleccionar el nodo de origen, los certificados especificados pueden sincronizarse con el entorno actual del panel.',
             sslBatchConfirmPrefix: 'Se sincronizarán {0} certificados a {1} nodos, creando {2} tareas.',
@@ -7364,8 +8665,7 @@ const message = {
             submitSuccess: 'La tarea de sincronización se ha enviado correctamente.',
         },
         vm: {
-            countLimitHelper:
-                'La edición Professional permite crear hasta {0} máquinas virtuales. Enterprise no limita la cantidad.',
+            countLimitHelper: 'La edición actual permite crear hasta {0} máquinas virtuales.',
             vm: 'Máquina virtual',
             title: 'Gestión de máquinas virtuales',
             healthCheck: 'Comprobación de estado',
@@ -7507,6 +8807,11 @@ const message = {
             createFromTemplate: 'Crear desde plantilla',
             template: 'Plantilla',
             templateName: 'Nombre de la plantilla',
+            dataDisks: 'Discos de datos',
+            dataDiskHelper:
+                'Los discos de datos se crean vacíos. Puede elegir un grupo de almacenamiento para cada disco; el tipo de bus es el mismo que el del disco del sistema. Se pueden añadir hasta 9 discos.',
+            templateSystemDiskHelper:
+                'Las plantillas copian solo el disco del sistema, sin los datos de otros discos. Al crear una VM desde una plantilla puede añadir discos de datos vacíos. Revise los montajes de /etc/fstab y las rutas de bases de datos o aplicaciones que dependan de esos discos. Los UUID pueden cambiar; el panel no modifica automáticamente la configuración del invitado.',
             convertToTemplate: 'Convertir en plantilla',
             sourceVM: 'VM de origen',
             templateSize: 'Tamaño de la plantilla',
@@ -7627,7 +8932,7 @@ const message = {
             currentSnapshot: 'Actual',
             snapshotEmpty: 'No hay instantáneas',
             snapshotHelper:
-                'Una instantánea guarda el estado actual de la VM como punto de restauración. Los cambios posteriores se registran en un archivo delta sin modificar el disco original. Al restaurarla, la VM vuelve a ese momento.',
+                'Las instantáneas guardan y restauran juntos todos los discos administrados con escritura, sin incluir la memoria. Apague la VM antes de restaurar; los discos deben coincidir con la instantánea. Los discos compartidos o no compatibles con escritura impiden crear instantáneas.',
             snapshotOperationHelper:
                 'La instantánea actual no se puede eliminar. Las instantáneas solo se pueden restaurar cuando la máquina virtual está apagada.',
             snapshotRecoverConfirm:
@@ -7661,16 +8966,183 @@ const message = {
             dir: 'Directorio local',
         },
         cluster: {
+            planNextRun: 'Próxima ejecución',
+            planScheduleCustomHelp:
+                'Utiliza una expresión cron de cinco campos como {0} o un intervalo como {1} o {2}.',
+            planAlertNoTargets: 'No hay planes de copia de seguridad de clústeres disponibles.',
+            planAlertReselectTask:
+                'El clúster asociado a la tarea original «{0}» no está disponible. Seleccione otra tarea.',
+            planAlertNoChannels: 'No hay canales de notificación de alertas disponibles.',
+            planAlertUpgradeRequired:
+                'Actualice Core para crear alertas de copia de seguridad de clústeres desde esta página.',
+            planAlertUnavailable: 'No se pueden cargar los canales de alerta del nodo principal en este momento.',
+            planPasswordKeep: 'Deje el campo en blanco para conservar la contraseña guardada.',
+            planPasswordClear: 'Borrar la contraseña guardada',
+            planUploadWarning: 'Completado con advertencias',
+            planBackupResponseInvalid:
+                'No se pudieron cargar las copias de seguridad del plan. Compruebe que el Core del panel esté actualizado y vuelva a intentarlo.',
             cluster: 'Alta disponibilidad de aplicaciones',
             name: 'Nombre del clúster',
             addCluster: 'Añadir clúster',
-            installNode: 'Instalar nodo',
-            master: 'Nodo maestro',
-            slave: 'Nodo esclavo',
-            replicaStatus: 'Estado maestro-esclavo',
             unhealthyDeleteError: 'El nodo tiene estado anómalo, revisa la lista e inténtalo de nuevo',
-            replicaStatusError: 'Error al obtener estado, revisa el nodo maestro',
-            masterHostError: 'La IP del nodo maestro no puede ser 127.0.0.1',
+            noAvailableMasterVersion: 'No hay una plantilla de instancia primaria disponible en este nodo.',
+            backups: 'Copias del clúster',
+            importBackup: 'Importar copia',
+            allClusters: 'Todos los clústeres',
+            archivePassphrase: 'Contraseña de la copia',
+            clusterUpgradeTarget: 'Versión de destino',
+            clusterUpgradeTargetHelp: 'Las versiones disponibles son compatibles con todos los miembros del clúster.',
+            clusterUpgradeOrder: 'Orden de actualización',
+            clusterUpgradeOrderHelp:
+                'Actualiza los miembros de tipo {0} uno por uno y después el de tipo {1}. Se omiten los miembros que ya tienen la versión de destino.',
+            clusterUpgradeAtTarget: 'Versión de destino alcanzada',
+            legacyCluster: 'Clúster antiguo',
+            legacyClusterHelp:
+                'El mantenimiento habitual sigue disponible. Añadir miembros, gestionar contraseñas, crear copias de seguridad y actualizar requieren un clúster nuevo.',
+            noBackupEligibleClusters: 'No hay clústeres aptos para crear una copia de seguridad.',
+            clusterUpgradeStoppedReplica:
+                'Inicie la {0} y espere a que la replicación esté en buen estado antes de actualizar.',
+            noClusterUpgrade: 'No hay versiones de actualización compatibles disponibles.',
+            clusterUpgradeLoadFailed: 'No se pudieron cargar los planes de actualización del clúster.',
+            clusterUpgradeStart: 'Iniciar actualización',
+            clusterUpgradeConfirm: '¿Actualizar el clúster «{0}» a la versión {1}?',
+            clusterUpgradeWindow:
+                'Las conexiones con la base de datos pueden interrumpirse brevemente durante la actualización.',
+            clusterUpgradeBackup: 'Crear una copia de seguridad de {0} antes de actualizar',
+            clusterUpgradeBackupHelp:
+                'La copia se crea y se verifica antes de la detención. Puedes verla en Copias de seguridad del clúster.',
+            clusterUpgradePullImageHelp:
+                'Descarga la imagen de destino en cada nodo antes de la detención. Si desmarcas esta opción, cada nodo necesita una imagen local utilizable.',
+            clusterUpgradeDeleteImage: 'Eliminar las imágenes antiguas tras actualizar correctamente',
+            clusterUpgradeDeleteImageHelp:
+                'Se conservan las imágenes referenciadas por contenedores o compartidas con la versión de destino.',
+            restoreToNew: 'Restaurar en un clúster nuevo',
+            restoreTarget: 'Destino de la restauración',
+            restoreToOriginal: 'Restaurar en el clúster original',
+            upgradeRecoveryRequired: 'Requiere recuperación',
+            restoreUpgradeBackup: 'Restaurar la copia previa a la actualización',
+            upgradeRecoveryBackupUnavailable:
+                'No se encontró la copia de esta actualización. Consulta las copias existentes del clúster.',
+            upgradeRecoveryOriginalUnavailable:
+                'Es posible que la actualización haya modificado los datos originales. Restaura la copia como un clúster nuevo.',
+            restoreOriginalUnavailable: 'Esta copia no tiene un clúster original apto para la restauración.',
+            restoreOriginalWarning:
+                'Se interrumpirán las conexiones de la base de datos. El clúster original volverá al estado de la copia y las réplicas se sincronizarán de nuevo.',
+            restoreOriginalConfirm: 'Escriba el nombre del clúster {0} para confirmar la sobrescritura.',
+            restoreNewAdminPassword: 'Nueva contraseña de administrador',
+            restoreNewReplicationUser: 'Nuevo usuario de replicación',
+            restoreNewReplicationPassword: 'Nueva contraseña de replicación',
+            restoreReplicationUserFormat: 'Usa letras ASCII, números o _. Empieza con una letra o _.',
+            restoreReplicationUserReserved: 'Este nombre de usuario está reservado.',
+            restoreCredentialPasswordFormat:
+                'Las contraseñas admiten hasta 512 bytes UTF-8 y no pueden contener caracteres de control.',
+            archiveImportHint:
+                'Solo se admiten copias de seguridad de clúster en formato .tar.gz creadas en Alta disponibilidad de aplicaciones. El archivo debe contener manifest.json.',
+            archiveImportCrossServerHint:
+                'Puedes importar copias de seguridad creadas en otros servidores y restaurarlas como nuevos clústeres en el nodo de importación. Ese nodo debe admitir el tipo y la versión de la base de datos de la copia.',
+            archiveImportPasswordHint: 'Si la copia está cifrada, introduce la contraseña original al restaurarla.',
+            validateArchive: 'Validar copia',
+            backupDataSize: 'Tamaño de los datos',
+            appStoreOnly: 'Instale y actualice esta aplicación en Alta disponibilidad de aplicaciones.',
+            noMatchingReplicaVersion:
+                'En este nodo no hay una plantilla de réplica con la misma versión que la instancia primaria.',
+            installNode: 'Servidor de despliegue',
+            master: 'Base de datos principal',
+            slave: 'Base de datos de réplica',
+            redisMaster: 'Instancia principal',
+            redisReplica: 'Réplica',
+            replicaStatus: 'Detalles de replicación',
+            replicaStatusError: 'No se pudo consultar la replicación',
+            replicaSource: 'Origen de replicación',
+            replicaDiagnostics: 'Detalles del diagnóstico',
+            replicationReasons: {
+                instanceNotRunning: 'La instancia no está en ejecución',
+                replicaNotConfigured: 'La replicación no está configurada para esta instancia',
+                replicationThreadStopped: 'El hilo receptor o aplicador se ha detenido',
+                replicationThreadConnecting: 'Conectando con el origen de replicación',
+                unexpectedRole: 'La instancia se ejecuta actualmente como primaria',
+                walReceiverAbsent: 'No hay ningún proceso receptor de WAL en ejecución',
+                fullSyncInProgress: 'Se está realizando una sincronización completa',
+                primaryLinkDown: 'Se ha interrumpido la conexión con el origen de replicación',
+            },
+            masterHostError: 'La dirección principal no puede ser 127.0.0.1',
+            emptyTitle: 'No hay clústeres de {0} configurados',
+            emptyDescription:
+                'En «{2}», selecciona un servidor de despliegue y una versión para crear la {0}. Tras el despliegue, puedes añadir una {1} de la misma versión y consultar el estado de la replicación, los parámetros de la instancia y los registros.',
+            loadFailed: 'No se pudieron cargar los clústeres',
+            refreshFailed: 'Error al actualizar. Se muestran los datos de {0}.',
+            addReplica: 'Añadir {0}',
+            masterUnavailable: 'La instancia principal no está disponible. Comprueba su servidor.',
+            replication: 'Replicación',
+            replicationStatus: 'Estado de replicación',
+            configuredReplicas: '{0} instancias de tipo {1} configuradas',
+            addReplicaPending: 'Falta añadir {0}',
+            checkedAt: 'Comprobado a las {0}',
+            roleParameters: 'Parámetros de {0}',
+            parametersFailed: 'No se pudieron consultar los parámetros',
+            instanceParameters: 'Parámetros de instancia',
+            passwordManagement: 'Gestión de contraseñas',
+            passwordRotate: 'Cambiar la contraseña de administrador',
+            passwordRepair: 'Reparar credenciales',
+            passwordRepairRequired:
+                'No se pudo confirmar el último cambio de contraseña. Repare primero las credenciales.',
+            passwordOperationHelp:
+                'El sistema verificará las credenciales de la base de datos y el estado de replicación de los miembros del clúster.',
+            passwordContainerRecreate:
+                'Al aplicar la configuración de inicio actualizada, es posible que se vuelvan a crear los contenedores de los miembros del clúster y se interrumpan brevemente las conexiones a la base de datos.',
+            passwordAffectedMembers: 'Miembros afectados',
+            passwordCurrent: 'Contraseña actual de {0}',
+            passwordCheckFailed: 'No se pudo verificar si el clúster admite cambios de contraseña',
+            passwordTaskSubmitted: 'Tarea de cambio de contraseña enviada',
+            replicationParameters: 'Configuración de replicación de datos',
+            replicationUserHelp:
+                'La base de datos de réplica utiliza esta cuenta para conectarse a la base de datos principal y sincronizar los datos.',
+            replicationPasswordHelp:
+                'Sirve para autenticar al usuario de replicación. Al añadir una base de datos de réplica, utiliza la contraseña configurada para esta cuenta en la base de datos principal.',
+            configureRole: 'Configurar {0}',
+            sameHost: 'Las dos instancias están en el mismo servidor. Un fallo del servidor afectará a ambas.',
+            versionLocked: 'Coincide con la versión principal actual.',
+            unset: 'Sin configurar',
+            noParameters: 'Esta instancia no tiene parámetros para mostrar',
+            lagSeconds: 'Retraso de replicación (segundos)',
+            offsetBytes: 'Desplazamiento de replicación (bytes)',
+            memberOperationConfirm: '¿Aplicar «{1}» al miembro «{0}» del clúster?',
+            taskQueued: 'Tarea aceptada',
+            removeRecord: 'Eliminar registro',
+            removeClusterRecordNotice: 'Se eliminará el registro del clúster.',
+            removeMemberRecordNotice: 'Se eliminará el registro del miembro.',
+            deleteImageHelper:
+                'Elimina del nodo las imágenes de este miembro del clúster. Se omiten las imágenes que aún usan contenedores. Si falla la limpieza, la desinstalación continúa.',
+            deleteClusterBackups: 'Eliminar las copias de seguridad de este clúster',
+            deleteClusterBackupsHelper:
+                'Tras desinstalar correctamente, se eliminarán todas las copias de seguridad de este clúster, incluidas las previas a una actualización.',
+            primaryRemovalBlocked:
+                'Desinstale primero todas las instancias de tipo «{0}» de este clúster. Si alguna instancia ya no existe, elimine su registro.',
+            taskAwaitingConfirmation: 'Pendiente de confirmación del servidor',
+            taskConfirmationNotice:
+                'Se espera la confirmación de {0}. Cuando se registre la tarea, podrás consultarla en el centro de tareas de ese servidor o en los registros de la tarjeta.',
+            taskRecordUnavailable:
+                'No se pudo obtener el registro de la tarea. Comprueba el resultado del envío y el estado del servidor de despliegue.',
+            taskRunning: 'Tarea en curso',
+            taskFailed: 'La operación falló. Consulta el registro de la tarea.',
+            parameters: 'Parámetros',
+            primaryMissing: 'No se encontró el registro de la instancia principal.',
+            replicaSourceAddress: 'Dirección de {0}',
+            replicaSourcePort: 'Puerto de {0}',
+            replicaSourceAddressHelp:
+                'Introduce una dirección IP o un nombre de host accesible desde el servidor de despliegue seleccionado y su puerto asignado.',
+            replicaSourceContainerHelp:
+                'Usa el puerto interno con el nombre del contenedor principal, o el puerto asignado con una dirección IP o un nombre de host.',
+            replicationState: {
+                pending: 'Pendiente',
+                waitingForInstance: 'Esperando a que la instancia esté lista',
+                healthy: 'Correcta',
+                syncing: 'Sincronizando',
+                lagging: 'Con retraso',
+                disconnected: 'Desconectada',
+                unknown: 'Desconocida',
+                unavailable: 'No disponible',
+            },
         },
     },
     template: {
@@ -7719,6 +9191,41 @@ const message = {
 };
 
 export default {
+    networkCheck: {
+        maxHops: 'Límite de saltos ({0}) alcanzado sin confirmar la llegada',
+        limit: 'Tiempo máximo (s)',
+        normal: 'Sin pérdida de paquetes',
+        loss: 'Pérdida de paquetes {0}',
+        noReply: 'Sin respuesta',
+        reached: 'Destino alcanzado',
+        unconfirmed: 'Fin de la prueba sin confirmar la llegada',
+        unreachable: 'Destino inaccesible',
+        refused: 'Conexión rechazada',
+        reset: 'Conexión restablecida por el par',
+        resolution: 'Error de resolución DNS',
+        certificate: 'Error de verificación del certificado',
+        connected: 'Conectado',
+        resolved: 'Resuelto',
+        packets: 'Enviados {0}, recibidos {1}',
+        hops: 'Último salto {0}',
+        redacted: 'El historial solo guarda el origen. Revise la ruta y los parámetros antes de repetir la prueba.',
+        ttfb: 'Tiempo hasta el primer byte, incluida la conexión.',
+        result: 'Resultado',
+        title: 'Diagnóstico de red',
+        target: 'Destino',
+        run: 'Iniciar comprobación',
+        count: 'Número de paquetes',
+        record: 'Tipo de registro',
+        empty: 'Introduce un destino e inicia una comprobación para ver los resultados.',
+        recent: 'Comprobaciones recientes',
+        clear: 'Borrar',
+        server: 'IP del servidor DNS',
+        redirect: 'Seguir redirecciones (máx. 5)',
+        hint: 'Las comprobaciones se ejecutan desde el nodo actual. HTTP utiliza GET.',
+        completed: 'Completado',
+        failed: 'Error',
+        timeout: 'Tiempo de espera agotado',
+    },
     ...getFuLocaleMessage('es-ES'),
     ...message,
 };

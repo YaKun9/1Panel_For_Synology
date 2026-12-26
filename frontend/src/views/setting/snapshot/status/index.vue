@@ -1,6 +1,6 @@
 <template>
     <DrawerPro v-model="drawerVisible" :header="$t('setting.recoverDetail')" @close="handleClose" size="small">
-        <el-form label-position="top" v-loading="loading">
+        <el-form label-position="top" v-loading="loading" :disabled="!canRestore">
             <span class="card-title">{{ $t('commons.button.recover') }}</span>
             <el-divider class="divider" />
             <div v-if="!snapInfo.recoverStatus && !snapInfo.lastRecoveredAt">
@@ -94,7 +94,7 @@
                         </el-tag>
                         <el-button
                             style="margin-left: 15px"
-                            :disabled="snapInfo.rollbackStatus !== 'Success'"
+                            :disabled="!canRestore || snapInfo.rollbackStatus !== 'Success'"
                             @click="rollbackSnapshot"
                         >
                             {{ $t('setting.rollback') }}
@@ -119,11 +119,12 @@
             </div>
         </el-form>
     </DrawerPro>
-    <SnapRecover ref="recoverRef" />
+    <SnapRecover v-if="canRestore" ref="recoverRef" />
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import { usePlatform } from '@/composables/usePlatform';
 import { Setting } from '@/api/interface/setting';
 import { ElMessageBox } from 'element-plus';
 import i18n from '@/lang';
@@ -132,6 +133,8 @@ import { MsgSuccess } from '@/utils/message';
 import { loadOsInfo } from '@/api/modules/dashboard';
 import SnapRecover from '@/views/setting/snapshot/recover/index.vue';
 import { newUUID } from '@/utils/id';
+const { supports } = usePlatform();
+const canRestore = computed(() => supports('snapshotRestore'));
 const drawerVisible = ref(false);
 const snapInfo = ref();
 const loading = ref();
@@ -167,7 +170,7 @@ const recoverSnapshot = async (isNew: boolean) => {
                 size: snapInfo.value.size,
                 freeSize: res.data.diskSize,
             };
-            recoverRef.value.acceptParams(params);
+            recoverRef.value?.acceptParams(params);
         })
         .catch(() => {
             loading.value = false;
@@ -180,6 +183,7 @@ const rollbackSnapshot = async () => {
         cancelButtonText: i18n.global.t('commons.button.cancel'),
         type: 'info',
     }).then(async () => {
+        if (!canRestore.value) return;
         loading.value = true;
         let taskID = newUUID();
         await snapshotRollback({ id: snapInfo.value.id, isNew: false, reDownload: false, secret: '', taskID: taskID })

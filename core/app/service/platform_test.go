@@ -7,6 +7,9 @@ import (
 
 func TestDSMBlocksUpstreamReplacementBeforeDBOrDownload(t *testing.T) {
 	t.Setenv("ONEPANEL_PLATFORM", "synology")
+	if info, err := (&UpgradeService{}).SearchUpgrade(); err != nil || info == nil || *info != (dto.UpgradeInfo{}) {
+		t.Fatalf("unexpected upgrade offer: %+v, %v", info, err)
+	}
 	if err := (&UpgradeService{}).Upgrade(dto.Upgrade{}); err == nil {
 		t.Fatal("upgrade allowed")
 	}

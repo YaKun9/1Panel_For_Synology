@@ -7,6 +7,7 @@ import (
 	"math"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -27,7 +28,7 @@ func (c Client) LoadInfo() (*Info, error) {
 }
 
 func (c Client) LoadInfoContext(ctx context.Context) (*Info, error) {
-	cmdMgr := cmd.NewCommandMgr(cmd.WithContext(ctx), cmd.WithTimeout(5*time.Second))
+	cmdMgr := cmd.NewCommandMgr(cmd.WithContext(ctx), cmd.WithTimeout(2*time.Second))
 	data, err := cmdMgr.RunWithStdout(xpuSMICommand, "discovery", "-j")
 	if err != nil {
 		return nil, fmt.Errorf("calling %s failed: %w", xpuSMICommand, err)
@@ -93,6 +94,7 @@ func (c Client) loadDeviceInfo(ctx context.Context, device discoveryDevice, wg *
 	xpu := Device{
 		ProcessStatus: "unavailable",
 		Basic: Basic{
+			DrmDevice:     device.DrmDevice,
 			UUID:          device.UUID,
 			DeviceID:      device.DeviceID,
 			DeviceName:    device.DeviceName,
@@ -107,7 +109,7 @@ func (c Client) loadDeviceInfo(ctx context.Context, device discoveryDevice, wg *
 	var wgCmd sync.WaitGroup
 	wgCmd.Add(2)
 
-	cmdMgr := cmd.NewCommandMgr(cmd.WithContext(ctx), cmd.WithTimeout(5*time.Second))
+	cmdMgr := cmd.NewCommandMgr(cmd.WithContext(ctx), cmd.WithTimeout(2*time.Second))
 	go func() {
 		defer wgCmd.Done()
 		xpuData, xpuErr = cmdMgr.RunWithStdout(xpuSMICommand, "discovery", "-d", strconv.Itoa(device.DeviceID), "-j")
@@ -120,65 +122,118 @@ func (c Client) loadDeviceInfo(ctx context.Context, device discoveryDevice, wg *
 
 	wgCmd.Wait()
 
-	if xpuErr != nil {
-		mu.Lock()
-		res.Warnings = append(res.Warnings, fmt.Sprintf("xpu-smi device %d: %v", device.DeviceID, xpuErr))
-		res.Devices = append(res.Devices, xpu)
-		mu.Unlock()
-		return
-	}
-
 	var info discoveryDevice
-	if err := json.Unmarshal([]byte(xpuData), &info); err != nil {
-		mu.Lock()
-		res.Warnings = append(res.Warnings, fmt.Sprintf("xpu-smi device %d output: %v", device.DeviceID, err))
-		res.Devices = append(res.Devices, xpu)
-		mu.Unlock()
-		return
-	}
-
-	xpu.Basic.DriverVersion = info.DriverVersion
-
-	bytes, err := strconv.ParseInt(info.MemoryPhysicalSizeByte, 10, 64)
-	if err != nil {
-		global.LOG.Warnf("Error parsing memory size for device %d, err: %v", device.DeviceID, err)
-		xpu.Basic.Memory = info.MemoryPhysicalSizeByte
+	if xpuErr != nil {
+		xpu.ReadError = fmt.Sprintf("xpu-smi device %d: %v", device.DeviceID, xpuErr)
+	} else if err := json.Unmarshal([]byte(xpuData), &info); err != nil {
+		xpu.ReadError = fmt.Sprintf("xpu-smi device %d output: %v", device.DeviceID, err)
 	} else {
-		xpu.Basic.Memory = formatMemoryBytes(bytes)
+		if info.DrmDevice != "" {
+			xpu.Basic.DrmDevice = info.DrmDevice
+		}
+		xpu.Basic.DriverVersion = info.DriverVersion
+
+		bytes, err := strconv.ParseInt(string(info.MemoryPhysicalSizeByte), 10, 64)
+		if err != nil {
+			global.LOG.Warnf("Error parsing memory size for device %d, err: %v", device.DeviceID, err)
+			xpu.Basic.Memory = string(info.MemoryPhysicalSizeByte)
+		} else {
+			xpu.Basic.Memory = formatMemoryBytes(bytes)
+		}
+		freeBytes, err := strconv.ParseInt(string(info.MemoryFreeSizeByte), 10, 64)
+		if err != nil {
+			xpu.Basic.FreeMemory = string(info.MemoryFreeSizeByte)
+		} else {
+			xpu.Basic.FreeMemory = formatMemoryBytes(freeBytes)
+		}
 	}
-	freeBytes, err := strconv.ParseInt(info.MemoryFreeSizeByte, 10, 64)
-	if err != nil {
-		xpu.Basic.FreeMemory = info.MemoryFreeSizeByte
-	} else {
-		xpu.Basic.FreeMemory = formatMemoryBytes(freeBytes)
+	if xpu.ReadError != "" {
+		xpu.Warnings = append(xpu.Warnings, xpu.ReadError)
 	}
 
 	if statsErr != nil {
-		mu.Lock()
-		res.Warnings = append(res.Warnings, fmt.Sprintf("xpu-smi stats %d: %v", device.DeviceID, statsErr))
-		mu.Unlock()
-	} else {
-		var stats DeviceStats
-		if err := json.Unmarshal([]byte(statsData), &stats); err != nil {
-			mu.Lock()
-			res.Warnings = append(res.Warnings, fmt.Sprintf("xpu-smi stats %d output: %v", device.DeviceID, err))
-			mu.Unlock()
-		} else {
-			loadStats(&xpu.Stats, stats.DeviceLevel)
-			for _, tile := range stats.TileLevel {
-				item := TileStats{TileID: tile.TileID}
-				loadStats(&item.Stats, tile.DataList)
-				xpu.Tiles = append(xpu.Tiles, item)
-			}
-		}
+		xpu.Warnings = append(xpu.Warnings, fmt.Sprintf("xpu-smi stats %d: %v", device.DeviceID, statsErr))
+	} else if err := readDeviceStats([]byte(statsData), &xpu); err != nil {
+		xpu.Warnings = append(xpu.Warnings, fmt.Sprintf("xpu-smi stats %d output: %v", device.DeviceID, err))
 	}
 
 	mu.Lock()
 	if res.DriverVersion == "" {
-		res.DriverVersion = info.DriverVersion
+		res.DriverVersion = xpu.Basic.DriverVersion
 	}
 	res.Devices = append(res.Devices, xpu)
 	mu.Unlock()
+}
+
+func readDeviceStats(data []byte, device *Device) error {
+	var stats DeviceStats
+	if err := json.Unmarshal(data, &stats); err != nil {
+		return err
+	}
+	if stats.DeviceIndex != nil && stats.DeviceLevel == nil && stats.TileLevel == nil {
+		metricsByTile := make(map[int][]DeviceLevelMetric)
+		for _, metric := range []struct {
+			raw  json.RawMessage
+			name string
+		}{
+			{stats.Power["gpu_power_w"], "XPUM_STATS_POWER"},
+			{stats.Frequency["gpu_frequency_mhz"], "XPUM_STATS_GPU_FREQUENCY"},
+			{stats.Frequency["media_frequency_mhz"], "XPUM_STATS_MEDIA_ENGINE_FREQUENCY"},
+			{stats.Temperature["gpu_core_celsius"], "XPUM_STATS_GPU_CORE_TEMPERATURE"},
+			{stats.Temperature["memory_celsius"], "XPUM_STATS_MEMORY_TEMPERATURE"},
+			{stats.Memory["used_mib"], "XPUM_STATS_MEMORY_USED"},
+			{stats.Memory["util_percent"], "XPUM_STATS_MEMORY_UTILIZATION"},
+			{stats.Memory["bandwidth_percent"], "XPUM_STATS_MEMORY_BANDWIDTH_UTILIZATION"},
+			{stats.Utilization["gpu_percent"], "XPUM_STATS_GPU_UTILIZATION"},
+			{stats.Utilization["compute_percent"], "XPUM_STATS_ENGINE_GROUP_COMPUTE_ALL_UTILIZATION"},
+			{stats.Utilization["media_percent"], "XPUM_STATS_ENGINE_GROUP_MEDIA_ALL_UTILIZATION"},
+			{stats.Utilization["copy_percent"], "XPUM_STATS_ENGINE_GROUP_COPY_ALL_UTILIZATION"},
+		} {
+			if len(metric.raw) == 0 || metric.raw[0] != '{' {
+				continue
+			}
+			var samples map[string]json.RawMessage
+			if err := json.Unmarshal(metric.raw, &samples); err != nil {
+				return err
+			}
+			for key, raw := range samples {
+				suffix, ok := strings.CutPrefix(key, "tile_")
+				id, err := strconv.Atoi(suffix)
+				if !ok || err != nil || id < 0 {
+					continue
+				}
+				var sample struct {
+					Current *float64 `json:"current"`
+				}
+				switch raw[0] {
+				case '{':
+					err = json.Unmarshal(raw, &sample)
+				case '"', 'n':
+					continue
+				default:
+					err = json.Unmarshal(raw, &sample.Current)
+				}
+				if err != nil {
+					return fmt.Errorf("%s %s: %w", metric.name, key, err)
+				}
+				metricsByTile[id] = append(metricsByTile[id], DeviceLevelMetric{MetricsType: metric.name, Value: sample.Current})
+			}
+		}
+		for id, metrics := range metricsByTile {
+			stats.TileLevel = append(stats.TileLevel, TileMetrics{TileID: id, DataList: metrics})
+			if len(metricsByTile) == 1 {
+				stats.DeviceLevel = metrics
+			}
+		}
+		sort.Slice(stats.TileLevel, func(i, j int) bool { return stats.TileLevel[i].TileID < stats.TileLevel[j].TileID })
+	}
+	loadStats(&device.Stats, stats.DeviceLevel)
+	for _, tile := range stats.TileLevel {
+		item := TileStats{TileID: tile.TileID}
+		loadStats(&item.Stats, tile.DataList)
+		device.Tiles = append(device.Tiles, item)
+	}
+	return nil
 }
 
 func loadStats(stats *Stats, metrics []DeviceLevelMetric) {

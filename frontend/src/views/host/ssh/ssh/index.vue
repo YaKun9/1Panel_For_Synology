@@ -9,7 +9,7 @@
                         <el-tag class="float-left" effect="dark" type="success">SSH</el-tag>
                         <Status class="mt-0.5" :status="form.isActive ? 'enable' : 'disable'" :msg="form.message" />
                     </div>
-                    <div class="mt-0.5">
+                    <div v-if="canManageSSH" class="mt-0.5">
                         <el-button
                             v-if="form.isActive"
                             type="primary"
@@ -66,7 +66,13 @@
             <template #main>
                 <el-row class="mt-10" v-if="confShowType === 'base'">
                     <el-col :xs="24" :sm="20" :md="20" :lg="10" :xl="10">
-                        <el-form :model="form" label-position="right" ref="formRef" label-width="120px">
+                        <el-form
+                            :model="form"
+                            :disabled="!canManageSSH"
+                            label-position="right"
+                            ref="formRef"
+                            label-width="120px"
+                        >
                             <el-form-item :label="$t('ssh.port')" prop="port">
                                 <el-input disabled v-model="form.port">
                                     <template #append>
@@ -135,7 +141,12 @@
                 </el-row>
 
                 <div v-if="confShowType === 'all'">
-                    <el-alert type="info" :closable="false" :title="$t('ssh.confFileOrderHelper')" />
+                    <el-alert
+                        v-if="canManageSSH"
+                        type="info"
+                        :closable="false"
+                        :title="$t('ssh.confFileOrderHelper')"
+                    />
                     <el-select v-model="allConfMode" class="mt-2 mini-form-item" @change="changeAllConfMode">
                         <el-option
                             v-for="item in sshConfOptions"
@@ -145,6 +156,8 @@
                         ></el-option>
                     </el-select>
                     <CodemirrorPro
+                        v-if="platformReady"
+                        :readonly="!canManageSSH"
                         :heightDiff="459"
                         :minHeight="350"
                         class="mt-5"
@@ -153,6 +166,7 @@
                         placeholder="# The SSH configuration file does not exist or is empty (/etc/ssh/sshd_config)"
                     ></CodemirrorPro>
                     <el-button
+                        v-if="canManageSSH"
                         v-permission
                         v-node-admin
                         :disabled="loading"
@@ -187,7 +201,10 @@ import { MsgSuccess } from '@/utils/message';
 import { loadSSHFile, getSSHInfo, operateSSH, updateSSH, updateSSHByFile } from '@/api/modules/host';
 import { ElMessageBox, FormInstance } from 'element-plus';
 import CodemirrorPro from '@/components/codemirror-pro/index.vue';
+import { usePlatform } from '@/composables/usePlatform';
 
+const { supports, platformReady } = usePlatform();
+const canManageSSH = computed(() => supports('sshSettings'));
 const loading = ref(false);
 const formRef = ref();
 const confShowType = ref('base');

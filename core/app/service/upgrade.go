@@ -90,7 +90,7 @@ func NewIUpgradeService() IUpgradeService {
 }
 
 func (u *UpgradeService) SearchUpgrade() (*dto.UpgradeInfo, error) {
-	if global.CONF.Base.IsOffline {
+	if global.CONF.Base.IsOffline || platform.Require(platform.PanelUpdate) != nil {
 		return &dto.UpgradeInfo{}, nil
 	}
 	var upgrade dto.UpgradeInfo

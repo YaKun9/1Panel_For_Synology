@@ -1,5 +1,7 @@
 package constant
 
+import "slices"
+
 const (
 	ContainerPrefix = "1Panel-"
 
@@ -12,9 +14,11 @@ const (
 	AppHermesAgent       = "hermes-agent"
 	AppDeepSeekHarness   = "deepseek-harness"
 	AppOctop             = "octop"
+	AppPanelMCP          = "1panel-mcp"
 	AppMysql             = "mysql"
 	AppMariaDB           = "mariadb"
 	AppPostgresql        = "postgresql"
+	AppPgvector          = "pgvector"
 	AppRedis             = "redis"
 	AppPostgres          = "postgres"
 	AppMongodb           = "mongodb"
@@ -32,6 +36,14 @@ const (
 	HostIP        = "HOST_IP"
 	ContainerName = "CONTAINER_NAME"
 )
+
+func ClusterAppKeys() []string {
+	return []string{AppMysqlCluster, AppPostgresqlCluster, AppRedisCluster}
+}
+
+func IsClusterApp(key string) bool {
+	return slices.Contains(ClusterAppKeys(), key)
+}
 
 type AppOperate string
 

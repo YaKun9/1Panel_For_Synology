@@ -34,13 +34,14 @@
                     <el-option :label="$t('setting.GoogleDrive')" value="GoogleDrive"></el-option>
                     <el-option :label="$t('setting.ALIYUN')" value="ALIYUN"></el-option>
                     <el-option :label="$t('setting.MINIO')" value="MINIO"></el-option>
+                    <el-option :label="$t('setting.RUSTFS')" value="RUSTFS"></el-option>
                     <el-option :label="$t('setting.WebDAV')" value="WebDAV"></el-option>
                     <el-option :label="$t('setting.SFTP')" value="SFTP"></el-option>
                     <el-option :label="$t('setting.KODO')" value="KODO"></el-option>
                     <el-option :label="$t('setting.UPYUN')" value="UPYUN"></el-option>
                 </el-select>
                 <span v-if="isALIYUNYUN()" class="input-help">{{ $t('setting.ALIYUNHelper') }}</span>
-                <span v-if="dialogData.rowData?.type === 'GoogleDrive' && !isFxplay" class="input-help">
+                <span v-if="dialogData.rowData?.type === 'GoogleDrive'" class="input-help">
                     {{ $t('setting.googleHelper', [$t('setting.' + dialogData.rowData?.type)]) }}
                     <el-link
                         style="font-size: 12px; margin-left: 5px"
@@ -84,7 +85,7 @@
                 :rules="Rules.requiredInput"
             >
                 <el-input v-model="dialogData.rowData!.varsJson['address']" />
-                <span class="input-help" v-if="!isFxplay">
+                <span class="input-help">
                     {{ $t('setting.WebDAVAlist') }}
                     <el-link
                         style="font-size: 12px; margin-left: 5px"
@@ -162,7 +163,7 @@
                 <el-input v-else v-model.trim="dialogData.rowData!.varsJson['region']" />
             </el-form-item>
             <el-form-item
-                v-if="dialogData.rowData!.type === 'S3'"
+                v-if="['S3', 'RUSTFS'].includes(dialogData.rowData!.type)"
                 label="Region"
                 prop="varsJson.region"
                 :rules="Rules.requiredInput"
@@ -183,6 +184,22 @@
                         </el-select>
                     </template>
                 </el-input>
+                <span v-if="dialogData.rowData!.type === 'RUSTFS'" class="input-help">
+                    {{ $t('setting.rustfsHelp') }}
+                </span>
+            </el-form-item>
+            <el-form-item v-if="dialogData.rowData!.type === 'OSS'" label="Region" prop="varsJson.region">
+                <el-input v-model.trim="dialogData.rowData!.varsJson['region']" clearable placeholder="cn-hangzhou" />
+                <span class="input-help">{{ $t('setting.ossRegionHelp') }}</span>
+            </el-form-item>
+            <el-form-item v-if="supportsCustomCA" :label="$t('setting.backupCACert')" prop="varsJson.caCertPEM">
+                <el-input
+                    v-model="dialogData.rowData!.varsJson['caCertPEM']"
+                    type="textarea"
+                    :rows="5"
+                    :spellcheck="false"
+                />
+                <span class="input-help">{{ $t('setting.backupCACertHelp') }}</span>
             </el-form-item>
             <el-form-item v-if="hasAccessKey()" label="Bucket" prop="bucket" :rules="Rules.requiredInput">
                 <el-checkbox v-model="dialogData.rowData!.bucketInput" :label="$t('container.input')" />
@@ -300,7 +317,7 @@
                         <el-button class="append-button" @click="loadFromTokenForAliyun()">
                             {{ $t('setting.analysis') }}
                         </el-button>
-                        <span class="input-help" v-if="!isFxplay">
+                        <span class="input-help">
                             {{ $t('setting.analysisHelper') }}
                             <el-link
                                 style="font-size: 12px; margin-left: 5px"
@@ -327,7 +344,7 @@
                         <el-radio-button :value="false">{{ $t('setting.isNotCN') }}</el-radio-button>
                         <el-radio-button :value="true">{{ $t('setting.isCN') }}</el-radio-button>
                     </el-radio-group>
-                    <span class="input-help" v-if="!isFxplay">
+                    <span class="input-help">
                         {{ $t('setting.onedrive_helper') }}
                         <el-link
                             style="font-size: 12px; margin-left: 5px"
@@ -418,14 +435,14 @@ import { ElForm } from 'element-plus';
 import { Backup } from '@/api/interface/backup';
 import FileList from '@/components/file-list/index.vue';
 import { addBackup, checkBackup, editBackup, getClientInfo, listBucket } from '@/api/modules/backup';
-import { cities } from './../helper';
+import { cities, objectStorageTypes } from '../helper';
 import { dateFormat } from '@/utils/date';
 import { deepCopy } from '@/utils/misc';
 import { spliceHttp, splitHttp } from '@/utils/validate';
 import { MsgError, MsgSuccess } from '@/utils/message';
 import { Base64 } from 'js-base64';
 import { useGlobalStore } from '@/composables/useGlobalStore';
-const { docsUrl, isFxplay, isProductPro } = useGlobalStore();
+const { docsUrl, isProductPro } = useGlobalStore();
 
 const loading = ref(false);
 type FormInstance = InstanceType<typeof ElForm>;
@@ -452,10 +469,27 @@ const dialogData = ref<DialogProps>({
     title: '',
 });
 
+const supportsCustomCA = computed(() => {
+    const row = dialogData.value.rowData;
+    if (!row) return false;
+    if (['S3', 'MINIO', 'RUSTFS'].includes(row.type)) return domainProto.value === 'https';
+    return row.type === 'WebDAV' && /^https:\/\//i.test(String(row.varsJson?.['address'] || '').trim());
+});
+
 const formWatcher = computed(() => {
     const { type, isPublic, accessKey, bucket, credential, backupPath, bucketInput, varsJson } =
         dialogData.value.rowData || {};
-    return { type, isPublic, accessKey, bucket, credential, backupPath, bucketInput, varsJson };
+    return {
+        type,
+        isPublic,
+        accessKey,
+        bucket,
+        credential,
+        backupPath,
+        bucketInput,
+        varsJson,
+        protocol: domainProto.value,
+    };
 });
 const startWatcher = () => {
     if (stopWatch.value) {
@@ -497,7 +531,7 @@ const acceptParams = (params: DialogProps): void => {
         }
         let httpItem = splitHttp(itemJson);
         dialogData.value.rowData!.varsJson['endpointItem'] = httpItem.url;
-        domainProto.value = httpItem.proto;
+        domainProto.value = httpItem.proto || (dialogData.value.rowData!.type === 'OSS' ? 'http' : '');
     }
     if (dialogData.value.rowData!.rememberAuth) {
         dialogData.value.rowData!.accessKey = Base64.decode(dialogData.value.rowData!.accessKey);
@@ -591,10 +625,7 @@ const isALIYUNYUN = () => {
     let itemType = dialogData.value.rowData!.type;
     return itemType === 'ALIYUN';
 };
-const hasAccessKey = () => {
-    let itemType = dialogData.value.rowData!.type;
-    return itemType === 'COS' || itemType === 'KODO' || itemType === 'MINIO' || itemType === 'OSS' || itemType === 'S3';
-};
+const hasAccessKey = () => objectStorageTypes.includes(dialogData.value.rowData!.type);
 const hasPassword = () => {
     let itemType = dialogData.value.rowData!.type;
     return itemType === 'SFTP' || itemType === 'WebDAV';
@@ -617,6 +648,9 @@ const changeType = async () => {
         case 'COS':
         case 'OSS':
             dialogData.value.rowData.varsJson['scType'] = 'Standard';
+            break;
+        case 'RUSTFS':
+            dialogData.value.rowData.varsJson['region'] = 'us-east-1';
             break;
         case 'S3':
             dialogData.value.rowData.varsJson['scType'] = 'STANDARD';

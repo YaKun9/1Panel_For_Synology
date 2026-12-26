@@ -21,7 +21,8 @@ import { ref, shallowRef, watch, onActivated, onBeforeUnmount, nextTick, compute
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { FitAddon } from '@xterm/addon-fit';
-import { decodeBase64, encodeBase64 } from '@/utils/base64';
+import { encodeBase64 } from '@/utils/base64';
+import { Base64 } from 'js-base64';
 import { TerminalStore } from '@/store';
 import { MsgError } from '@/utils/message';
 import { checkStreamAuth } from '@/utils/stream-auth';
@@ -31,7 +32,7 @@ const { currentNode } = useGlobalStore();
 
 // session: agent side session id known (fresh or reattached)
 // expired: the agent no longer has the session; a reconnect must open a new one
-const emit = defineEmits(['session', 'expired', 'reconnect']);
+const emit = defineEmits(['session', 'expired', 'reconnect', 'connection']);
 
 // Close codes of the agent's session protocol (agent/utils/terminal/session.go).
 const CLOSE_SESSION_NOT_FOUND = 4404;
@@ -307,6 +308,7 @@ function resizeTerminal() {
 const initWebSocket = async (endpoint_: string, args: string = '') => {
     const token = ++initWebSocketToken;
     closing = false;
+    emit('connection', 'connecting');
     wsEndpoint = endpoint_;
     wsArgs = args;
     const href = window.location.href;
@@ -333,6 +335,7 @@ const initWebSocket = async (endpoint_: string, args: string = '') => {
         reconnecting = false;
         revalidating = false;
         sessionId.value = '';
+        emit('connection', 'disconnected');
         showWebSocketAuthError(authError);
         emit('expired');
         return;
@@ -342,7 +345,9 @@ const initWebSocket = async (endpoint_: string, args: string = '') => {
     }
     terminalSocket.value = new WebSocket(conn);
     terminalSocket.value.onopen = runRealTerminal;
-    terminalSocket.value.onmessage = onWSReceive;
+    // A UTF-8 character may span multiple SSH reads. Never share decoder state across sockets.
+    const decoder = new TextDecoder();
+    terminalSocket.value.onmessage = (event) => onWSReceive(event, decoder);
     terminalSocket.value.onclose = closeRealTerminal;
     terminalSocket.value.onerror = errorRealTerminal;
     heartbeatTimer.value = setInterval(() => {
@@ -365,8 +370,9 @@ const showWebSocketAuthError = (message: string) => {
 
 const runRealTerminal = () => {
     webSocketReady.value = true;
+    emit('connection', 'connected');
     changeTerminalSize();
-    term.value?.focus();
+    if (terminalElement.value?.clientWidth) term.value?.focus();
     // a reattached shell already ran its init command
     if (initCmd.value !== '' && !sessionId.value) {
         hideInitCmdEcho.value = true;
@@ -409,12 +415,12 @@ const flushPromptBuffer = (message: string) => {
     return visible;
 };
 
-const onWSReceive = (message: MessageEvent) => {
+const onWSReceive = (message: MessageEvent, decoder: TextDecoder) => {
     const wsMsg = JSON.parse(message.data);
     switch (wsMsg.type) {
         case 'cmd': {
             if (wsMsg.data) {
-                let receiveMsg = decodeBase64(wsMsg.data);
+                let receiveMsg = decoder.decode(Base64.toUint8Array(wsMsg.data), { stream: true });
                 if (hideInitCmdEcho.value) {
                     receiveMsg = stripInitCmdEchoLine(receiveMsg);
                 }
@@ -466,6 +472,7 @@ const errorRealTerminal = (ex: any) => {
 };
 
 const closeRealTerminal = (ev: CloseEvent) => {
+    emit('connection', 'disconnected');
     clearAINotice();
     webSocketReady.value = false;
     if (heartbeatTimer.value) {
@@ -679,6 +686,7 @@ defineExpose({
     getLatency: () => latency.value,
     // re-fit after the element was moved back into a visible container
     refit: () => changeTerminalSize(),
+    focus: () => term.value?.focus(),
 });
 
 onBeforeUnmount(() => {

@@ -51,17 +51,6 @@ func Run() {
 		}
 	}
 
-	var vllmStatus, vllmInterval model.Setting
-	if err := global.DB.Where("key = ?", "VLLMMonitorStatus").First(&vllmStatus).Error; err != nil {
-		global.LOG.Errorf("Load vLLM monitoring status failed: %v", err)
-	} else if vllmStatus.Value == constant.StatusEnable {
-		if err := global.DB.Where("key = ?", "VLLMMonitorInterval").First(&vllmInterval).Error; err != nil {
-			global.LOG.Errorf("Load vLLM monitoring interval failed: %v", err)
-		} else if err := service.StartVLLMMonitor(vllmInterval.Value); err != nil {
-			global.LOG.Errorf("Start vLLM monitoring failed: %v", err)
-		}
-	}
-
 	if _, err := global.Cron.AddJob("@daily", job.NewWebsiteJob()); err != nil {
 		global.LOG.Errorf("can not add  website corn job: %s", err.Error())
 	}
@@ -78,7 +67,11 @@ func Run() {
 		global.LOG.Errorf("generate random hour failed: %v", err)
 		hourRand = big.NewInt(0)
 	}
-	if _, err := global.Cron.AddJob(fmt.Sprintf("%v %v * * *", minuteRand.Int64(), hourRand.Int64()), job.NewAppStoreJob()); err != nil {
+	appSyncSchedule := fmt.Sprintf("%v %v * * *", minuteRand.Int64(), hourRand.Int64())
+	if _, err := global.Cron.AddJob(appSyncSchedule, job.NewContainerImageCheckUpdateJob()); err != nil {
+		global.LOG.Errorf("cannot add container image update cron job: %v", err)
+	}
+	if _, err := global.Cron.AddJob(appSyncSchedule, job.NewAppStoreJob()); err != nil {
 		global.LOG.Errorf("can not add  appstore corn job: %s", err.Error())
 	}
 	if _, err := global.Cron.AddJob("0 3 */31 * *", job.NewBackupJob()); err != nil {
@@ -110,9 +103,15 @@ func Run() {
 		global.LOG.Errorf("start my cronjob failed, err: %v", err)
 	}
 	for i := 0; i < len(cronJobs); i++ {
-		entryIDs, err := service.NewICronjobService().StartJob(&cronJobs[i], false)
-		if err != nil {
-			global.LOG.Errorf("start %s job %s failed, err: %v", cronJobs[i].Type, cronJobs[i].Name, err)
+		// Clear stale entry IDs even for unsupported jobs so disabling or
+		// deleting one cannot remove an unrelated job in this process.
+		var entryIDs string
+		if service.CheckCronjobPlatform(cronJobs[i].Type) == nil {
+			var err error
+			entryIDs, err = service.NewICronjobService().StartJob(&cronJobs[i], false)
+			if err != nil {
+				global.LOG.Errorf("start %s job %s failed, err: %v", cronJobs[i].Type, cronJobs[i].Name, err)
+			}
 		}
 		if err := repo.NewICronjobRepo().Update(cronJobs[i].ID, map[string]interface{}{"entry_ids": entryIDs}); err != nil {
 			global.LOG.Errorf("update cronjob %s %s failed, err: %v", cronJobs[i].Type, cronJobs[i].Name, err)
@@ -137,8 +136,7 @@ func syncBeforeStart() {
 		global.LOG.Errorf("load remote time with [%s] failed, err: %v", ntpSite.Value, err)
 		return
 	}
-	ts := ntime.Format(constant.DateTimeLayout)
-	if err := ntp.UpdateSystemTime(ts); err != nil {
+	if err := ntp.UpdateSystemTime(ntime); err != nil {
 		global.LOG.Errorf("failed to synchronize system time with [%s], err: %v", ntpSite.Value, err)
 	}
 	global.LOG.Debugf("synchronize system time with [%s] successful!", ntpSite.Value)
