@@ -25,7 +25,7 @@ jobs:
       GOARCH: amd64
       GOAMD64: v1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
           fetch-depth: ${{ (inputs.revision || github.ref_type == 'tag') && '0' || '1' }}
@@ -46,12 +46,12 @@ jobs:
             version="$GITHUB_REF_NAME"
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: agent/go.mod
           cache-dependency-path: |
@@ -79,7 +79,7 @@ jobs:
           go -C agent test -tags=synology ./utils/vm/helper ./utils/compose
       - name: Package and validate
         run: python3 scripts/synology/package_release.py "$VERSION"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: github.event_name == 'push' && github.ref_type == 'tag'
         with:
           name: synology-release
@@ -96,7 +96,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: synology-release
           path: dist

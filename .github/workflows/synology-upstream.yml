@@ -18,7 +18,7 @@ jobs:
     outputs:
       revision: ${{ steps.sync.outputs.revision }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
       - id: sync
