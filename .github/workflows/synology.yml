@@ -1,0 +1,111 @@
+name: Synology CI and Release
+on:
+  push:
+    branches: [myself_v2]
+    tags: ['v2.[0-9]+.[0-9]+-synology', 'v2.[0-9]+.[0-9]+-synology.[0-9]+']
+  pull_request:
+    branches: [myself_v2]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      revision:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      CGO_ENABLED: '0'
+      GOOS: linux
+      GOARCH: amd64
+      GOAMD64: v1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ (inputs.revision || github.ref_type == 'tag') && '0' || '1' }}
+      - name: Check the proposed upstream merge
+        if: inputs.revision != ''
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          git -c user.name=CI -c user.email=ci@example.invalid merge --no-edit --no-commit --no-ff "$REVISION"
+      - name: Select package version
+        shell: bash
+        run: |
+          version="v2.0.0-ci.${GITHUB_SHA:0:12}"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v2\.[0-9]+\.[0-9]+-synology(\.[0-9]+)?$ ]]
+            git merge-base --is-ancestor HEAD origin/myself_v2
+            version="$GITHUB_REF_NAME"
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: agent/go.mod
+          cache-dependency-path: |
+            agent/go.sum
+            core/go.sum
+      - name: Test deployment tooling and platform
+        run: |
+          python3 -m unittest discover -s scripts/synology -p 'test_manage.py'
+          go -C platform test ./...
+      - name: Build embedded web UI
+        working-directory: frontend
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: |
+          npm ci --no-audit --no-fund
+          node --test tests/*.test.mjs
+          npm run build:pro
+          test -s ../core/cmd/server/web/index.html
+          test -d ../core/cmd/server/web/assets
+      - name: Compile DSM binaries and test Synology support
+        run: |
+          mkdir -p build
+          go -C core build -trimpath -ldflags="-s -w" -o ../build/1panel-core ./cmd/server
+          go -C agent build -tags=synology -trimpath -ldflags="-s -w" -o ../build/1panel-agent ./cmd/server
+          go -C agent test -tags=synology ./utils/vm/helper ./utils/compose
+      - name: Package and validate
+        run: python3 scripts/synology/package_release.py "$VERSION"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        with:
+          name: synology-release
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'YaKun9/1Panel_For_Synology'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: synology-release
+          path: dist
+      - name: Publish GitHub Release
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c *.sha256
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+          test "$sha" = "$GITHUB_SHA"
+          gh release create "$GITHUB_REF_NAME" *.tar.gz *.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag --title "1Panel $GITHUB_REF_NAME (Synology amd64)" --notes "适用于群晖 DSM x86-64。请先校验 SHA256，解压后按 [手动部署说明](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/scripts/synology/README.md) 操作。"

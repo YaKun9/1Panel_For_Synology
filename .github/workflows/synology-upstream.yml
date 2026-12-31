@@ -1,0 +1,68 @@
+name: Synology upstream
+on:
+  schedule:
+    - cron: '23 1 * * *'
+  workflow_dispatch:
+
+permissions: {}
+concurrency: synology-upstream
+
+jobs:
+  sync:
+    if: github.repository == 'YaKun9/1Panel_For_Synology' && github.ref == 'refs/heads/myself_v2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      revision: ${{ steps.sync.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          upstream=1Panel-dev/1Panel
+          base=myself_v2
+          tag=$(gh api "repos/$upstream/releases?per_page=100" |
+            jq -er '[.[] | select(.draft == false and .prerelease == false) |
+              .tag_name | select(test("^v2[.][0-9]+[.][0-9]+$"))] |
+              max_by(ltrimstr("v") | split(".") | map(tonumber))')
+          branch="sync/1panel-$tag"
+          git fetch --no-tags "https://github.com/$upstream.git" "refs/tags/$tag"
+          sha=$(git rev-parse 'FETCH_HEAD^{commit}')
+          if git merge-base --is-ancestor "$sha" HEAD; then
+            echo "$tag already included" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=all&base=$base&head=$GITHUB_REPOSITORY_OWNER:$branch" --jq '.[0].html_url // empty')
+          if [[ -n "$existing" ]]; then
+            echo "Already proposed: $existing" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          remote=$(git ls-remote --heads origin "refs/heads/$branch" | cut -f1)
+          if [[ -z "$remote" ]]; then
+            git push origin "$sha:refs/heads/$branch"
+          elif [[ "$remote" != "$sha" ]]; then
+            echo "::error::Existing sync branch differs from $tag. Check it manually."
+            exit 1
+          fi
+          url=$(gh api -X POST "repos/$GITHUB_REPOSITORY/pulls" -f base="$base" -f head="$branch" \
+            -f title="同步 1Panel 正式版 $tag" \
+            -f body="上游 https://github.com/$upstream/releases/tag/$tag ($sha)。请检查 DSM 适配及 [自动构建]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)，使用合并提交保留上游历史。合并不会部署。" --jq .html_url)
+          echo "$url" >> "$GITHUB_STEP_SUMMARY"
+          echo "revision=$sha" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: sync
+    if: needs.sync.outputs.revision != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/synology.yml
+    with:
+      revision: ${{ needs.sync.outputs.revision }}
