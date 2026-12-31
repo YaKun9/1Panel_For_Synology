@@ -62,7 +62,8 @@ jobs:
     needs: sync
     if: needs.sync.outputs.revision != ''
     permissions:
-      contents: read
+      # The called workflow declares a tag-only publisher. Its build stays read-only.
+      contents: write
     uses: ./.github/workflows/synology.yml
     with:
       revision: ${{ needs.sync.outputs.revision }}
